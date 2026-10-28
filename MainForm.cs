@@ -1,0 +1,408 @@
+using System.Collections.Concurrent;
+
+namespace LiveMeter;
+
+/// <summary>One finished (or interrupted) battle found on disk, summarised for the Battles tab.</summary>
+sealed class BattleInfo
+{
+    public string Path = "", Folder = "", Feed, Name = "", Top = "", Team = "", Enemy = "";
+    public long? Score;
+    public DateTime Started;
+    public bool Settled;
+    public double Length, Damage, Dps;
+}
+
+sealed class MainForm : Form, IBackdrop
+{
+    Bitmap backdrop;
+    public Bitmap Image => backdrop;
+    readonly Engine engine = new();
+    readonly Hero hero = new();
+    readonly Segment tabs = new("Damage", "Buff uptime", "Skills", "Damage taken", "Battles", "Report");
+    readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top") { Toggle = true }, backToLive = new("Back to live");
+    readonly Field filter = new("Filter by buff or character");
+    readonly Pill allBuffs = new("All holders and system buffs") { Toggle = true };
+    readonly Table damage, buffs, skills, taken, battles;
+    readonly ReportView report = new();
+    readonly GlassControl footer = new GlassControl { Height = 28 };
+    readonly System.Windows.Forms.Timer timer = new() { Interval = 100 }; // the logger writes each hit at once, so this is the whole delay
+    readonly string settingsFile = Path.Combine(AppContext.BaseDirectory, "livemeter-folder.txt");
+    string logsRoot = "", feedPath = "", footerText = "";
+    Tail feed, state;
+    long lastScan, lastRows, lastRowAt;
+    Table[] views; bool customSize; string lastHero = "", lastBig = "";
+
+    // Battles tab: every earlier battle on disk, summarised in the background; opening one shows it in the other tabs
+    List<(string path, DateTime created, long length)> feeds = new();
+    readonly ConcurrentDictionary<string, BattleInfo> summaries = new();
+    readonly HashSet<string> queued = new();
+    List<BattleInfo> battleItems = new();
+    ReportData currentReport;
+    Engine viewing; string viewingName = "", viewingPath = ""; bool loadingView; int autoOpen = -1;
+
+    public MainForm(string[] args)
+    {
+        Text = "Live damage meter"; BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.Font(9.5f);
+        AutoScaleMode = AutoScaleMode.None; DoubleBuffered = true; // sizes are scaled by hand, per monitor
+        ClientSize = new Size(980, 600); MinimumSize = new Size(560, 420);
+        Load += (_, _) => { if (customSize) return; float k = DeviceDpi / 96f; ClientSize = new Size((int)(980 * k), (int)(600 * k)); MinimumSize = new Size((int)(560 * k), (int)(420 * k)); };
+
+        damage = new Table(new Col("CHARACTER", 0, true), new Col("DAMAGE", 96, priority: 6), new Col("SHARE", 64, priority: 5),
+            new Col("DPS", 84, priority: 9, emphasis: true), new Col("DPS 10 S", 84, priority: 8), new Col("CRIT", 62, priority: 4),
+            new Col("HITS", 62, priority: 3), new Col("DAZE", 70, priority: 2), new Col("ANOMALY", 78, priority: 1)) { Empty = "Waiting for the first hit" };
+        buffs = new Table(new Col("BUFF", 0, true), new Col("HOLDER", 120, true, priority: 1), new Col("UPTIME", 80, priority: 9, emphasis: true),
+            new Col("ACTIVE", 62, priority: 5), new Col("APPLIED", 74, priority: 4), new Col("SECONDS", 78, priority: 3)) { Empty = "No buffs yet", BoldFirst = false };
+        skills = new Table(new Col("SKILL", 0, true), new Col("CHARACTER", 120, true, priority: 4), new Col("DAMAGE", 96, priority: 9, emphasis: true),
+            new Col("SHARE", 64, priority: 5), new Col("HITS", 62, priority: 3)) { Empty = "No skills yet", BoldFirst = false };
+        taken = new Table(new Col("TARGET", 0, true), new Col("DAMAGE TAKEN", 120, priority: 9, emphasis: true), new Col("SHARE", 64, priority: 5)) { Empty = "Nothing taken", BoldFirst = false };
+        battles = new Table(new Col("BATTLE", 0, true), new Col("STARTED", 124, true, priority: 4), new Col("TEAM", 230, true, priority: 8),
+            new Col("ENEMY", 200, true, priority: 7), new Col("LENGTH", 62, priority: 3), new Col("DAMAGE", 88, priority: 5), new Col("SCORE", 80, priority: 6), new Col("TEAM DPS", 92, priority: 9, emphasis: true))
+            { Empty = "No earlier battles found yet", BoldFirst = true, Clickable = true };
+        views = new[] { damage, buffs, skills, taken, battles };
+
+        foreach (Control c in new Control[] { hero, tabs, reset, folder, pin, backToLive, filter, allBuffs, damage, buffs, skills, taken, battles, report, footer }) { c.BackColor = Theme.Bg; Controls.Add(c); }
+        footer.Content = PaintFooter;
+        tabs.SelectedChanged += (_, _) => { LayoutAll(); Refresh2(); };
+        reset.Click += (_, _) => { engine.Reset(); Refresh2(); };
+        folder.Click += (_, _) => PickFolder();
+        pin.Click += (_, _) => TopMost = pin.Checked;
+        backToLive.Click += (_, _) => { viewing = null; viewingName = viewingPath = ""; report.SetData(null); currentReport = null; if (tabs.Selected == 5) tabs.Selected = 0; LayoutAll(); Refresh2(); };
+        allBuffs.Click += (_, _) => Refresh2();
+        filter.Box.TextChanged += (_, _) => Refresh2();
+        battles.RowClicked += i => { if (battles.TagAt(i) is BattleInfo b) OpenBattle(b); };
+
+        logsRoot = Find();
+        Resize += (_, _) => { Rebuild(); LayoutAll(); };
+        HandleCreated += (_, _) => Theme.Chrome(Handle);
+        Shown += (_, _) => ActiveControl = null; // nothing should look focused on launch
+        Rebuild();
+        LayoutAll();
+        timer.Tick += (_, _) => Tick(); timer.Start();
+        Screenshot(args);
+    }
+
+    // Developer aid: LiveMeter.exe --tab 4 --shot out.png [--size 980x600] [--open 0] renders the window to a file and exits.
+    void Screenshot(string[] args)
+    {
+        int Arg(string name) => Array.IndexOf(args, name);
+        int t = Arg("--tab"); if (t >= 0 && t + 1 < args.Length && int.TryParse(args[t + 1], out var tab)) tabs.Selected = Math.Clamp(tab, 0, 5);
+        int sz = Arg("--size"); if (sz >= 0 && sz + 1 < args.Length) { customSize = true; var p = args[sz + 1].Split('x'); ClientSize = new Size(int.Parse(p[0]), int.Parse(p[1])); }
+        int op = Arg("--open"); if (op >= 0 && op + 1 < args.Length && int.TryParse(args[op + 1], out var which)) autoOpen = which;
+        int sc = Arg("--scroll"); if (sc >= 0 && sc + 1 < args.Length && float.TryParse(args[sc + 1], out var scrollTo)) report.InitialScroll = scrollTo;
+        int hv = Arg("--hover"); PointF? hoverAt = null; if (hv >= 0 && hv + 1 < args.Length) { var hp = args[hv + 1].Split(','); hoverAt = new PointF(float.Parse(hp[0]), float.Parse(hp[1])); }
+        int sh = Arg("--shot"); if (sh < 0 || sh + 1 >= args.Length) return;
+        var path = args[sh + 1];
+        var once = new System.Windows.Forms.Timer { Interval = autoOpen >= 0 ? 7500 : 3500 };
+        once.Tick += (_, _) =>
+        {
+            once.Stop();
+            if (hoverAt is PointF at) report.DevHover(at.X, at.Y);
+            using var bmp = new Bitmap(Width, Height);
+            DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
+            bmp.Save(path); Close();
+        };
+        once.Start();
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        var oldSize = Size;
+        base.OnDpiChanged(e);
+        float k = DeviceDpi / 96f; MinimumSize = new Size((int)(560 * k), (int)(420 * k));
+        // Windows Forms keeps the same pixel size when sizes are scaled by hand, so scale it by the DPI ratio here
+        double ratio = (double)e.DeviceDpiNew / e.DeviceDpiOld;
+        Bounds = new Rectangle(e.SuggestedRectangle.Location, new Size((int)(oldSize.Width * ratio), (int)(oldSize.Height * ratio)));
+        Rebuild(); LayoutAll(); Invalidate(true);
+    }
+
+    void Rebuild()
+    {
+        if (ClientSize.Width < 2 || ClientSize.Height < 2) return;
+        if (backdrop != null && backdrop.Width == Math.Max(2, ClientSize.Width / 2) && backdrop.Height == Math.Max(2, ClientSize.Height / 2)) return;
+        var old = backdrop; backdrop = Theme.MakeBackdrop(ClientSize.Width, ClientSize.Height); old?.Dispose();
+        Invalidate(true);
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        if (backdrop == null) { e.Graphics.Clear(Theme.Bg); return; }
+        e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+        e.Graphics.DrawImage(backdrop, ClientRectangle, 0, 0, backdrop.Width, backdrop.Height, GraphicsUnit.Pixel);
+    }
+
+    void LayoutAll()
+    {
+        float s = DeviceDpi / 96f; int pad = (int)(20 * s), w = ClientSize.Width - pad * 2, y = pad;
+        hero.SetBounds(pad, y, w, (int)(104 * s)); y += hero.Height + (int)(14 * s);
+        tabs.SetBounds(pad, y, tabs.TotalWidth, (int)(36 * s));
+        int x = ClientSize.Width - pad, h = (int)(30 * s), top = y + (int)(3 * s);
+        var buttons = viewing != null || loadingView ? new[] { pin, folder, reset, backToLive } : new[] { pin, folder, reset };
+        foreach (var b in buttons) { var sz = b.GetPreferredSize(Size.Empty); x -= sz.Width; b.SetBounds(x, top, sz.Width, h); x -= (int)(8 * s); }
+        // keep the toolbar buttons clear of the tabs on a narrow window
+        bool room = x > tabs.Right;
+        pin.Visible = folder.Visible = reset.Visible = room;
+        backToLive.Visible = room && (viewing != null || loadingView);
+        y += tabs.Height + (int)(10 * s);
+        bool onBuffs = tabs.Selected == 1;
+        filter.Visible = allBuffs.Visible = onBuffs;
+        if (onBuffs)
+        {
+            int ah = (int)(30 * s), aw = allBuffs.GetPreferredSize(Size.Empty).Width;
+            allBuffs.SetBounds(pad + w - aw, y, aw, ah);
+            filter.SetBounds(pad, y, Math.Max(120, w - aw - (int)(8 * s)), (int)(32 * s));
+            y += (int)(42 * s);
+        }
+        int fh = (int)(28 * s);
+        footer.SetBounds(pad, ClientSize.Height - pad / 2 - fh, w, fh);
+        for (int i = 0; i < views.Length; i++)
+        {
+            views[i].Visible = i == tabs.Selected;
+            views[i].SetBounds(pad, y, w, Math.Max(40, footer.Top - y - (int)(6 * s)));
+        }
+        report.Visible = tabs.Selected == 5;
+        report.SetBounds(pad, y, w, Math.Max(40, footer.Top - y - (int)(6 * s)));
+        footer.Invalidate();
+    }
+
+    void PaintFooter(Graphics g)
+    {
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        bool live = Environment.TickCount64 - lastRowAt < 4000 && feedPath.Length > 0;
+        var color = viewing != null || loadingView ? Theme.Accent : live ? Theme.Good : feedPath.Length > 0 ? Theme.Warn : Theme.Faint;
+        using (var glow = new SolidBrush(Theme.A(color, 60))) g.FillEllipse(glow, 0, footer.Height / 2f - 6.5f, 13, 13);
+        using (var b = new SolidBrush(color)) g.FillEllipse(b, 3, footer.Height / 2f - 3.5f, 7, 7);
+        Theme.Draw(g, footerText, Theme.Font(9f, FontStyle.Regular, DeviceDpi), Theme.Dim, new Rectangle(22, 0, footer.Width - 22, footer.Height));
+    }
+
+    string Find()
+    {
+        try { if (File.Exists(settingsFile)) { var p = File.ReadAllText(settingsFile).Trim(); if (Directory.Exists(p)) return p; } } catch { }
+        var dir = AppContext.BaseDirectory;
+        for (int i = 0; i < 4 && dir != null; i++, dir = Path.GetDirectoryName(dir))
+            if (Directory.Exists(Path.Combine(dir, "Combat Logs"))) return Path.Combine(dir, "Combat Logs");
+        return "";
+    }
+
+    void PickFolder()
+    {
+        using var d = new FolderBrowserDialog { Description = "Select the \"Combat Logs\" folder (next to kaysan.exe)" };
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        var p = Path.GetFileName(d.SelectedPath) == "Combat Logs" ? d.SelectedPath : Directory.Exists(Path.Combine(d.SelectedPath, "Combat Logs")) ? Path.Combine(d.SelectedPath, "Combat Logs") : d.SelectedPath;
+        logsRoot = p; feedPath = ""; feeds.Clear(); summaries.Clear(); queued.Clear(); battleItems = new(); try { File.WriteAllText(settingsFile, p); } catch { }
+    }
+
+    /// <summary>Every live feed under Combat Logs, including the hidden .diagnostics folder where a battle sits until the server settles it.</summary>
+    List<(string path, DateTime created, long length)> Scan()
+    {
+        var list = new List<(string, DateTime, long)>();
+        if (logsRoot.Length == 0 || !Directory.Exists(logsRoot)) return list;
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(logsRoot, "damage-live-*.tsv", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = 0 /* .diagnostics is a hidden folder */ }))
+            {
+                var info = new FileInfo(f);
+                list.Add((f, info.CreationTime, info.Length));
+            }
+        }
+        catch { }
+        return list;
+    }
+
+    /// <summary>Every settled battle's combat-log.json: older battles have no live feed, but the report only needs this file.</summary>
+    List<(string folder, DateTime created, long length)> ScanLogs()
+    {
+        var list = new List<(string, DateTime, long)>();
+        if (logsRoot.Length == 0 || !Directory.Exists(logsRoot)) return list;
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(logsRoot, "combat-log.json", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = 0 }))
+            { var info = new FileInfo(f); list.Add((Path.GetDirectoryName(f)!, info.CreationTime, info.Length)); }
+        }
+        catch { }
+        return list;
+    }
+    List<(string folder, DateTime created, long length)> logs = new();
+
+    bool IsLobby(string path) => path.Contains(Path.DirectorySeparatorChar + "lobby" + Path.DirectorySeparatorChar);
+
+    void Tick()
+    {
+        long ms = Environment.TickCount64;
+        if (ms - lastScan > 1500)
+        {
+            lastScan = ms;
+            feeds = Scan(); logs = ScanLogs();
+            var n = feeds.Count == 0 ? "" : feeds.OrderByDescending(f => f.created).First().path;
+            if (n.Length > 0 && n != feedPath && (feedPath.Length == 0 || !File.Exists(feedPath) || File.GetCreationTimeUtc(n) > File.GetCreationTimeUtc(feedPath)))
+            {
+                feedPath = n; engine.Reset(); feed = new Tail(n);
+                state = new Tail(Path.Combine(Path.GetDirectoryName(n)!, "state.tsv"));
+            }
+            UpdateBattles();
+        }
+        if (feed != null)
+        {
+            foreach (var l in feed.Read()) engine.Feed(l);
+            foreach (var l in state.Read()) engine.State(l);
+        }
+        if (engine.FeedRows != lastRows) { lastRows = engine.FeedRows; lastRowAt = ms; }
+        Refresh2();
+    }
+
+    // ---- earlier battles ----
+
+    void UpdateBattles()
+    {
+        string live = feedPath.Length > 0 ? Path.GetFileName(feedPath) : "";
+        // one entry per battle folder: its live feed when it has one, and its combat-log.json when it has been summarised
+        var folders = new Dictionary<string, (string feed, DateTime created, long length)>();
+        foreach (var (path, created, length) in feeds)
+        {
+            if (Path.GetFileName(path) == live || IsLobby(path) || length < 400) continue; // the battle in progress is the live view; a lobby file holds no hits
+            folders[Path.GetDirectoryName(path)!] = (path, created, length);
+        }
+        foreach (var (folder, created, length) in logs)
+        {
+            if (live.Length > 0 && File.Exists(Path.Combine(folder, live))) continue; // the battle that is still being shown live
+            folders[folder] = folders.TryGetValue(folder, out var have) ? (have.feed, have.created, length + have.length) : (null, created, length);
+        }
+        var items = new List<BattleInfo>();
+        foreach (var (folder, (feedFile, created, length)) in folders)
+        {
+            var key = folder + "|" + length;
+            if (summaries.TryGetValue(key, out var info)) { items.Add(info); continue; }
+            if (!queued.Add(key)) continue;
+            var fo = folder; var fe = feedFile; var c = created;
+            Task.Run(() => { var s = Summarize(fo, fe, c); if (s != null) summaries[key] = s; });
+        }
+        battleItems = items.OrderByDescending(i => i.Started).ToList();
+        if (autoOpen >= 0 && battleItems.Count > autoOpen) { var b = battleItems[autoOpen]; autoOpen = -1; OpenBattle(b); }
+    }
+
+    /// <summary>Summarise one battle folder for the list: from its combat-log.json when it has one (so the numbers agree with its report), else from its live feed.</summary>
+    static BattleInfo Summarize(string folder, string feedFile, DateTime created)
+    {
+        try
+        {
+            var leaf = Path.GetFileName(folder); leaf = char.ToUpper(leaf[0]) + leaf[1..];
+            bool settled = !folder.Contains(".diagnostics");
+            var info = new BattleInfo { Path = feedFile ?? folder, Folder = folder, Feed = feedFile, Settled = settled, Name = settled ? leaf : leaf + " (not settled)", Started = ReportData.ReadStart(folder) ?? created, Score = ReportData.ReadScore(folder) };
+            ReportData rd = null;
+            if (File.Exists(Path.Combine(folder, "combat-log.json"))) try { rd = ReportData.Load(folder, info.Name); } catch { }
+            if (rd != null && rd.TotalDamage > 0)
+            {
+                info.Length = rd.Duration; info.Damage = rd.TotalDamage; info.Dps = rd.Dps; info.Score = rd.Score ?? info.Score;
+                info.Team = string.Join(", ", rd.Members.Where(m => !m.Bangboo).Select(m => m.Name));
+                info.Top = rd.Members.OrderByDescending(m => m.Damage).Select(m => m.Name).FirstOrDefault() ?? "";
+                info.Enemy = rd.Enemy.StartsWith("Monster_") ? ReportData.Pretty(rd.Enemy[8..]) : rd.Enemy; // older logs carry the raw code name
+                return info;
+            }
+            if (feedFile == null) return null;
+            var e = new Engine { Frozen = true };
+            var t = new Tail(feedFile);
+            for (List<string> g; (g = t.Read()).Count > 0;) foreach (var l in g) e.Feed(l);
+            if (e.FeedRows == 0) return null;
+            var (_, fight, rows) = e.Damage();
+            var team = rows.FirstOrDefault(r => r.Name == "Team");
+            if (team == null || team.Damage <= 0) return null;
+            var chars = rows.Where(r => r.Name != "Team" && !r.Name.StartsWith("Counter") && !r.Name.StartsWith("Anomalies") && !r.Name.EndsWith("(Bangboo)")).OrderByDescending(r => r.Damage).Select(r => r.Name).ToList();
+            info.Length = fight; info.Damage = team.Damage; info.Dps = team.Dps; info.Team = string.Join(", ", chars); info.Top = chars.FirstOrDefault() ?? "";
+            var foe = e.Enemies.Values.Select(a => a.Name).FirstOrDefault(); if (foe != null) info.Enemy = ReportData.Pretty(foe.Replace("Monster_", ""));
+            return info;
+        }
+        catch { return null; }
+    }
+
+    static string When(DateTime t) => (t.Date == DateTime.Today ? "Today " : t.ToString("MMM d") + " ") + t.ToString("h:mm tt");
+
+    void OpenBattle(BattleInfo info)
+    {
+        loadingView = true; viewingPath = info.Folder; viewingName = info.Name + " (" + When(info.Started) + ")";
+        LayoutAll(); Refresh2();
+        var folder = info.Folder; var feedFile = info.Feed;
+        Task.Run(() =>
+        {
+            var e = new Engine { Frozen = true };
+            if (feedFile != null) { var t = new Tail(feedFile); for (List<string> g; (g = t.Read()).Count > 0;) foreach (var l in g) e.Feed(l); }
+            var s = new Tail(Path.Combine(folder, "state.tsv")); for (List<string> g; (g = s.Read()).Count > 0;) foreach (var l in g) e.State(l);
+            ReportData rd = null; try { rd = ReportData.Load(folder, info.Name); } catch { }
+            BeginInvoke(() => { if (viewingPath != folder) return; viewing = e; loadingView = false; currentReport = rd; report.SetData(rd); tabs.Selected = rd != null ? 5 : 0; LayoutAll(); Refresh2(); });
+        });
+    }
+
+    static string N(double v) => v >= 1e6 ? (v / 1e6).ToString("0.00") + "M" : v >= 1e4 ? (v / 1e3).ToString("0.0") + "k" : v.ToString("N0");
+    static string Clock(double s) => $"{(int)s / 60}:{(int)s % 60:00}";
+
+    void Refresh2()
+    {
+        var eng = viewing ?? engine;
+        var (now, fight, rows) = eng.Damage();
+        var team = rows.FirstOrDefault(r => r.Name == "Team");
+        hero.Label = viewing != null ? "TEAM DPS  ·  " + viewingName.ToUpper() : loadingView ? "LOADING " + viewingName.ToUpper() : "TEAM DPS";
+        hero.Big = fight > 0 ? N(team?.Dps ?? 0) : "—";
+        hero.Stats = new[]
+        {
+            ("DAMAGE", N(team?.Damage ?? 0)), ("FIGHT", fight > 0 ? Clock(fight) : "0:00"),
+            ("LAST 10 S", N(team?.RollDps ?? 0)), ("CRIT", $"{team?.CritPct ?? 0:0}%"),
+        };
+        // a settled battle with a report: use the report's own damage, length and DPS so every tab tells the same story
+        var rep = viewing != null ? currentReport : null;
+        if (rep != null)
+        {
+            hero.Big = N(rep.Dps);
+            hero.Stats = new[] { ("DAMAGE", N(rep.TotalDamage)), ("FIGHT", Clock(rep.Duration)), ("SCORE", rep.Score is long sc ? sc.ToString("N0") : "-"), ("CRIT", $"{rep.CritPct:0}%") };
+        }
+        var stats = string.Join('|', hero.Stats.Select(s => s.value)) + hero.Label;
+        if (stats != lastHero || hero.Big != lastBig) { lastHero = stats; lastBig = hero.Big; hero.Invalidate(); }
+
+        footerText = loadingView ? "Loading " + viewingName + "…" :
+            viewing != null ? $"Viewing {viewingName}  ·  {(currentReport?.Hits.Count ?? (int)eng.FeedRows):N0} hits  ·  {(currentReport?.Buffs.Count ?? (int)eng.StateRows):N0} buffs" :
+            logsRoot.Length == 0 ? "Pick the Combat Logs folder next to kaysan.exe with “Logs folder…”" :
+            feedPath.Length == 0 ? "Watching for a battle. Start one with the new zzzanalpromax.dll." :
+            $"{Path.GetFileName(Path.GetDirectoryName(feedPath))}  ·  {engine.FeedRows:N0} hits  ·  {engine.StateRows:N0} buff events";
+        footer.Invalidate();
+
+        double top = rows.Where(r => r.Name != "Team").Select(r => r.Damage).DefaultIfEmpty(1).Max();
+        if (tabs.Selected == 0)
+            damage.SetRows(rows.OrderBy(r => r.Name == "Team" ? 0 : 1).Select(r => new Row
+            {
+                Cells = new[] { r.Name, N(r.Damage), r.Share.ToString("0.0") + "%", N(r.Dps), N(r.RollDps), r.CritPct.ToString("0") + "%", r.Hits.ToString("N0"), N(r.Daze), N(r.Buildup) },
+                Bar = r.Name == "Team" ? -1 : top > 0 ? r.Damage / top : 0, Color = Theme.For(r.Name), Dot = r.Name != "Team", Strong = r.Name == "Team",
+            }).ToList());
+        else if (tabs.Selected == 1)
+        {
+            var list = eng.Buffs(allBuffs.Checked, filter.Box.Text.Trim()).Take(400).ToList();
+            buffs.SetRows(list.Select(b => new Row
+            {
+                Cells = new[] { b.Buff, b.Holder, b.UptimePct.ToString("0.0") + "%", b.Active ? "● on" : "", b.Applications.ToString("N0"), b.Seconds.ToString("0.0") + " s" },
+                Bar = b.UptimePct / 100, Color = Theme.Accent,
+            }).ToList());
+        }
+        else if (tabs.Selected == 2)
+        {
+            var list = eng.Skills();
+            double max = list.Select(s => s.Damage).DefaultIfEmpty(1).Max();
+            skills.SetRows(list.Select(s => new Row
+            {
+                Cells = new[] { s.Skill, s.Agent, N(s.Damage), s.Share.ToString("0.0") + "%", s.Hits.ToString("N0") },
+                Bar = max > 0 ? s.Damage / max : 0, Color = Theme.For(s.Agent),
+            }).ToList());
+        }
+        else if (tabs.Selected == 3)
+        {
+            var list = eng.TakenRows(); double sum = list.Sum(t => t.dmg), max = list.Select(t => t.dmg).DefaultIfEmpty(1).Max();
+            taken.SetRows(list.Select(t => new Row
+            {
+                Cells = new[] { t.who, N(t.dmg), sum > 0 ? (t.dmg / sum * 100).ToString("0.0") + "%" : "" },
+                Bar = max > 0 ? t.dmg / max : 0, Color = Theme.Warn,
+            }).ToList());
+        }
+        else if (tabs.Selected == 5) { }
+        else
+            battles.SetRows(battleItems.Select(b => new Row
+            {
+                Cells = new[] { b.Name, When(b.Started), b.Team, b.Enemy.Length > 0 ? b.Enemy : "-", Clock(b.Length), N(b.Damage), b.Score is long sc ? sc.ToString("N0") : "-", N(b.Dps) },
+                Bar = -1, Color = Theme.Accent, Dot = viewing != null && viewingPath == b.Folder, Tag = b,
+            }).ToList());
+    }
+}

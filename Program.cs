@@ -1,0 +1,57 @@
+using System.Globalization;
+using System.Text;
+
+namespace LiveMeter;
+
+static class Program
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        // Headless check: LiveMeter.exe --dump <damage-live.tsv> <state.tsv|-> <out.txt>
+        if (args.Length >= 4 && args[0] == "--dump") return Dump(args[1], args[2], args[3]);
+        if (args.Length >= 3 && args[0] == "--reportdump") return ReportDump(args[1], args[2]);
+        ApplicationConfiguration.Initialize();
+        Application.Run(new MainForm(args));
+        return 0;
+    }
+
+    static int ReportDump(string folder, string outFile)
+    {
+        var r = ReportData.Load(folder, "Battle");
+        if (r == null) { File.WriteAllText(outFile, "no combat-log.json"); return 1; }
+        var sb = new StringBuilder(); var ci = CultureInfo.InvariantCulture;
+        sb.AppendLine($"score={r.Score} start={ReportData.ReadStart(folder)}");
+        sb.AppendLine($"duration={r.Duration} enemy={r.Enemy} totalDamage={r.TotalDamage:F0} dps={r.Dps:F0}");
+        foreach (var m in r.Members) sb.AppendLine($"member {m.Name} M{m.Mindscape} weapon={ReportData.WeaponName(m.WeaponId)} R{m.WeaponRefine} sets=[{string.Join(",", m.DiscSets.Select(ReportData.SetName))}] mains=[{string.Join("/", m.Mains)}] subs=[{string.Join("/", m.Subs)}] dmg={m.Damage:F0} share={m.Share:F1}%");
+        sb.AppendLine("-- stun"); foreach (var s in r.Stun) sb.AppendLine($"{s.Agent}	{s.Hits}	{s.Damage:F0}	{s.InStun:F0}	{s.OutStun:F0}	{(s.Damage > 0 ? s.InStun / s.Damage * 100 : 0):F1}%");
+        sb.AppendLine("-- anomalies"); foreach (var a in r.Anomalies) sb.AppendLine($"{a.Kind} ({a.Mv}%)	{a.Hits}	{a.Damage:F0}	{a.Agent}");
+        sb.AppendLine("-- categories: " + string.Join(", ", r.Categories));
+        sb.AppendLine("-- skills (first 12)"); foreach (var s in r.Skills.Take(12)) sb.AppendLine($"{s.Agent}	{s.Skill}	{s.SkillId}	{s.Category}	{s.Hits}	{s.Damage:F0}	{s.Daze:F2}");
+        sb.AppendLine($"-- buffs ({r.Buffs.Count})"); foreach (var b in r.Buffs.Take(40)) sb.AppendLine($"{b.Name}	{b.Holder}	{b.Group}	{b.Effect}	{b.Uptime:F1}%	dmg {b.DamageShare:F0}% build {b.BuildupShare:F0}%");
+        File.WriteAllText(outFile, sb.ToString());
+        return 0;
+    }
+
+    static int Dump(string feed, string state, string outFile)
+    {
+        var e = new Engine();
+        var tf = new Tail(feed); for (List<string> g; (g = tf.Read()).Count > 0;) foreach (var l in g) e.Feed(l);
+        if (state != "-") { var ts = new Tail(state); for (List<string> g; (g = ts.Read()).Count > 0;) foreach (var l in g) e.State(l); }
+        var sb = new StringBuilder();
+        var (now, fight, rows) = e.Damage();
+        sb.AppendLine($"feedRows={e.FeedRows} stateRows={e.StateRows} now={now:F3} fight={fight:F3} firstHit={e.FirstHit:F3}");
+        foreach (var r in rows)
+            sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{r.Name}\tdmg={r.Damage:F0}\tshare={r.Share:F1}\tdps={r.Dps:F0}\thits={r.Hits}\tcrit%={r.CritPct:F1}\tdaze={r.Daze:F0}\tbuildup={r.Buildup:F0}"));
+        sb.AppendLine("-- taken " + e.TakenTotal.ToString("F0", CultureInfo.InvariantCulture));
+        foreach (var (who, d) in e.TakenRows()) sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{who}\t{d:F0}"));
+        sb.AppendLine("-- buffs");
+        foreach (var b in e.Buffs(false, "").Take(600))
+            sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{b.Holder}\t{b.Buff}\tuptime={b.UptimePct:F1}\tapplied={b.Applications}\tsec={b.Seconds:F1}"));
+        sb.AppendLine("-- skills");
+        foreach (var s in e.Skills().Take(15))
+            sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{s.Agent}\t{s.Skill}\t{s.Damage:F0}\t{s.Share:F1}\t{s.Hits}"));
+        File.WriteAllText(outFile, sb.ToString());
+        return 0;
+    }
+}
