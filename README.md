@@ -63,3 +63,7 @@ The result is `publish\LiveMeter.exe`: a single file you can copy anywhere. `dot
 - It supports the CNBetaWin3.4.1 client only, like the logger.
 - Older battles made before the live feed existed still open: their report only needs `combat-log.json`.
 - `codenames.json` maps the game's internal character names to display names. It is the same table the logger's summaries use.
+
+## Licence
+
+Licensed under the **GNU Affero General Public License, version 3** (see [LICENSE](LICENSE)), the same licence as the logger it works with.
