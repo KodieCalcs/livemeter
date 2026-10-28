@@ -398,14 +398,14 @@ sealed class ReportView : GlassControl
 
     // ---- tables ----
     /// <summary>A card with a table: row lines, row highlight on hover, and a tooltip with the whole row spelled out under its headings.</summary>
-    float DrawTable(Graphics g, float y, float W, string title, string[] heads, float[] widths, bool[] left, List<string[]> rows, Func<int, Color> rowColor = null)
+    float DrawTable(Graphics g, float y, float W, string title, string[] heads, float[] widths, bool[] left, List<string[]> rows, Func<int, Color> rowColor = null, int flex = 0)
     {
         float row = 30 * S, head = 40 * S + 26 * S, h = head + rows.Count * row + 10 * S;
         if (!Vis(y, h)) return y + h;
         CardBox(g, 0, y, W, h, title);
-        float avail = W - 32 * S, fixedW = widths.Skip(1).Sum() * S, x0 = 16 * S;
+        float avail = W - 32 * S, fixedW = Enumerable.Range(0, widths.Length).Where(c => c != flex).Sum(c => widths[c]) * S, x0 = 16 * S;
         var xs = new float[heads.Length]; var ws = new float[heads.Length];
-        float x = x0; for (int c = 0; c < heads.Length; c++) { ws[c] = c == 0 ? avail - fixedW : widths[c] * S; xs[c] = x; x += ws[c]; }
+        float x = x0; for (int c = 0; c < heads.Length; c++) { ws[c] = c == flex ? avail - fixedW : widths[c] * S; xs[c] = x; x += ws[c]; }
         // a left-aligned column right after a right-aligned one gets a gap, so the two never read as one
         for (int c = 1; c < heads.Length; c++) if (left[c] && !left[c - 1]) { xs[c] += 18 * S; ws[c] -= 18 * S; }
         for (int c = 0; c < heads.Length; c++) Txt(g, heads[c], Caps, Theme.Faint, xs[c], y + 40 * S, ws[c] - 6 * S, 22 * S, !left[c]);
@@ -415,10 +415,15 @@ sealed class ReportView : GlassControl
             float ry = y + head + i * row; if (!Vis(ry, row)) continue;
             var rr = new RectangleF(10 * S, ry, W - 20 * S, row);
             if (IsHover(rr)) Theme.Fill(g, new RectangleF(rr.X, Y(rr.Y), rr.Width, rr.Height), 6 * S, Theme.White(9));
-            for (int c = 0; c < heads.Length; c++) Txt(g, rows[i][c], c == 0 ? Bold : Body, c == 0 ? Theme.Text : Theme.Dim, xs[c], ry, ws[c] - 6 * S, row, !left[c]);
+            for (int c = 0; c < heads.Length; c++)
+            {
+                // an agent's name is in that agent's colour wherever it appears; the main column (the thing the row is about) is bold
+                var text = rows[i][c]; bool isAgent = data.Members.Any(m => m.Name == text);
+                Txt(g, text, c == flex ? Bold : Body, isAgent ? MemberColor(text) : c == flex ? Theme.Text : Theme.Dim, xs[c], ry, ws[c] - 6 * S, row, !left[c]);
+            }
             using (var pen = new Pen(Theme.White(14))) g.DrawLine(pen, x0, Y(ry) + row - 1, W - 16 * S, Y(ry) + row - 1);
             var cells = rows[i];
-            Region(rr, new Tip(cells[0], Enumerable.Range(1, heads.Length - 1).Where(c => cells[c].Length > 0).Select(c => $"{heads[c]}:  {cells[c]}").ToArray(), rowColor?.Invoke(i) ?? Color.Empty));
+            Region(rr, new Tip(cells[flex], Enumerable.Range(0, heads.Length).Where(c => c != flex && cells[c].Length > 0).Select(c => $"{heads[c]}:  {cells[c]}").ToArray(), rowColor?.Invoke(i) ?? Color.Empty));
         }
         return y + h;
     }
@@ -433,16 +438,16 @@ sealed class ReportView : GlassControl
     float AnomalyTable(Graphics g, float y, float W)
     {
         double total = data.TotalDamage;
-        var rows = data.Anomalies.Select(a => new[] { a.Kind + (a.Mv > 0 ? $" ({a.Mv:0.##}%)" : ""), Fmt.Full(a.Hits), Fmt.Full(a.Damage), total > 0 ? Fmt.Pct(a.Damage / total * 100) : "", a.Daze.ToString("0.00"), a.Agent }).ToList();
-        return DrawTable(g, y, W, "Anomaly damage", new[] { "Anomaly", "Hits", "Damage", "Share", "Daze", "Applied by" }, new float[] { 0, 60, 130, 80, 80, 130 },
-            new[] { true, false, false, false, false, true }, rows, i => CatColor(data.Anomalies[i].Kind));
+        var rows = data.Anomalies.Select(a => new[] { a.Agent, a.Kind + (a.Mv > 0 ? $" ({a.Mv:0.##}%)" : ""), Fmt.Full(a.Hits), Fmt.Full(a.Damage), total > 0 ? Fmt.Pct(a.Damage / total * 100) : "", a.Daze.ToString("0.00") }).ToList();
+        return DrawTable(g, y, W, "Anomaly damage", new[] { "Applied by", "Anomaly", "Hits", "Damage", "Share", "Daze" }, new float[] { 140, 0, 60, 130, 80, 80 },
+            new[] { true, true, false, false, false, false }, rows, i => CatColor(data.Anomalies[i].Kind), flex: 1);
     }
 
     float SkillTable(Graphics g, float y, float W)
     {
-        var rows = data.Skills.Select(s => new[] { s.Skill, s.Agent, s.SkillId, s.Category, Fmt.Full(s.Hits), Fmt.Full(s.Damage), s.Daze.ToString("0.00") }).ToList();
-        return DrawTable(g, y, W, "Damage and daze by skill", new[] { "Skill", "Agent", "Skill ID", "Category", "Hits", "Damage dealt", "Daze" }, new float[] { 0, 100, 80, 120, 56, 116, 76 },
-            new[] { true, true, true, true, false, false, false }, rows, i => CatColor(data.Skills[i].Category));
+        var rows = data.Skills.Select(s => new[] { s.Agent, s.Skill, s.SkillId, s.Category, Fmt.Full(s.Hits), Fmt.Full(s.Damage), s.Daze.ToString("0.00") }).ToList();
+        return DrawTable(g, y, W, "Damage and daze by skill", new[] { "Agent", "Skill", "Skill ID", "Category", "Hits", "Damage dealt", "Daze" }, new float[] { 110, 0, 80, 120, 56, 116, 76 },
+            new[] { true, true, true, true, false, false, false }, rows, i => CatColor(data.Skills[i].Category), flex: 1);
     }
 
     float BuffTable(Graphics g, float y, float W)
@@ -463,14 +468,14 @@ sealed class ReportView : GlassControl
             var cr = new RectangleF(cx, cyy, tw, 26 * S); var capture = gr; hot.Add((cr, () => { if (isToggle) showAllBuffs = !showAllBuffs; else buffGroup = capture; }));
             cx += tw + 8 * S;
         }
-        float avail = W - 32 * S; float[] w = { 0, 110, 190, 70, 230, 150 }; // buff, source, effect, uptime, timeline, damage/buildup
+        float avail = W - 32 * S; float[] w = { 130, 0, 190, 70, 230, 150 }; // source, buff, effect, uptime, timeline, damage/buildup
         bool showDmg = true, showLine = true;
-        float need() => (w[1] + w[2] + w[3] + (showLine ? w[4] : 0) + (showDmg ? w[5] : 0)) * S; // what the fixed-width columns take
+        float need() => (w[0] + w[2] + w[3] + (showLine ? w[4] : 0) + (showDmg ? w[5] : 0)) * S; // what the fixed-width columns take
         if (avail - need() < 230 * S) showDmg = false;
         if (avail - need() < 230 * S) showLine = false;
         if (!showDmg) w[5] = 0; if (!showLine) w[4] = 0;
-        w[0] = (avail - w.Skip(1).Sum() * S) / S;
-        string[] heads = { "Buff", "Source", "Effect", "Uptime", showLine ? "Timeline" : "", showDmg ? "Damage / buildup in buff" : "" };
+        w[1] = (avail - (w[0] + w[2] + w[3] + w[4] + w[5]) * S) / S;
+        string[] heads = { "Source", "Buff", "Effect", "Uptime", showLine ? "Timeline" : "", showDmg ? "Damage / buildup in buff" : "" };
         float x = 16 * S; var xs = new float[6]; var ws = new float[6];
         for (int c = 0; c < 6; c++) { ws[c] = w[c] * S; xs[c] = x; x += ws[c]; }
         float hy = y + 40 * S + 36 * S;
@@ -479,7 +484,7 @@ sealed class ReportView : GlassControl
         float tlx = xs[4] + 8 * S, tlw = ws[4] - 16 * S;
         if (showLine)
         {
-            Txt(g, "Timeline", Caps, Theme.Faint, xs[4], hy - 14 * S, ws[4], 14 * S);
+            Txt(g, "Timeline  (white: enemy stunned)", Caps, Theme.Faint, xs[4], hy - 14 * S, ws[4], 14 * S);
             for (int s = 0; s <= data.Duration; s += 10)
             {
                 float gx = tlx + (float)(tlw * s / Math.Max(1, data.Duration));
@@ -493,8 +498,8 @@ sealed class ReportView : GlassControl
             var rr = new RectangleF(10 * S, ry, W - 20 * S, row);
             if (IsHover(rr)) Theme.Fill(g, new RectangleF(rr.X, Y(rr.Y), rr.Width, rr.Height), 6 * S, Theme.White(9));
             var holderColor = MemberColor(b.Holder);
-            Txt(g, b.Name, Body, Theme.Text, xs[0], ry, ws[0] - 6 * S, row);
-            Txt(g, b.Holder.Length > 22 ? b.Holder[..22] : b.Holder, Body, holderColor, xs[1], ry, ws[1] - 6 * S, row);
+            Txt(g, b.Holder, Bold, holderColor, xs[0], ry, ws[0] - 6 * S, row);
+            Txt(g, b.Name, Body, Theme.Text, xs[1], ry, ws[1] - 6 * S, row);
             Txt(g, b.Effect, Body, Theme.Dim, xs[2], ry, ws[2] - 6 * S, row);
             Txt(g, Fmt.Pct(b.Uptime), Bold, Theme.Text, xs[3], ry, ws[3] - 6 * S, row, true);
             if (showLine)
@@ -503,16 +508,30 @@ sealed class ReportView : GlassControl
                 float ty = Y(ry) + row / 2 - 5 * S, th = 10 * S;
                 using (var tb = new SolidBrush(Theme.White(14))) g.FillRectangle(tb, tlx, ty, tlw, th);
                 using var sb = new SolidBrush(Theme.A(holderColor, 235));
-                foreach (var (s, e) in b.Spans) g.FillRectangle(sb, tlx + (float)(tlw * s / Math.Max(1, data.Duration)), ty, Math.Max(1.5f * S, (float)(tlw * (e - s) / Math.Max(1, data.Duration))), th);
+                float Tx(double t) => tlx + (float)(tlw * Math.Clamp(t, 0, data.Duration) / Math.Max(1, data.Duration));
+                foreach (var (s, e) in b.Spans) g.FillRectangle(sb, Tx(s), ty, Math.Max(1.5f * S, Tx(e) - Tx(s)), th);
+                // the enemy's stun, in white across the bar: solid where the buff was up, faint where it was not
+                using (var faint = new SolidBrush(Theme.White(70))) using (var solid = new SolidBrush(Theme.White(240)))
+                    foreach (var (sw0, sw1) in data.StunWindows)
+                    {
+                        g.FillRectangle(faint, Tx(sw0), ty, Math.Max(1f, Tx(sw1) - Tx(sw0)), th);
+                        foreach (var (s, e) in b.Spans)
+                        {
+                            double a = Math.Max(s, sw0), z = Math.Min(e, sw1);
+                            if (z > a) g.FillRectangle(solid, Tx(a), ty, Math.Max(1f, Tx(z) - Tx(a)), th);
+                        }
+                    }
             }
             if (showDmg) Txt(g, $"{Fmt.Pct(b.DamageShare)}  /  {Fmt.Pct(b.BuildupShare)}", Body, Theme.Dim, xs[5], ry, ws[5] - 6 * S, row);
             if (i < list.Count - 1) using (var pen = new Pen(Theme.White(14))) g.DrawLine(pen, 16 * S, Y(ry) + row - 1, W - 16 * S, Y(ry) + row - 1);
             var bb = b;
+            string P(double? v) => v is double d ? Fmt.Pct(d).Replace(".0%", "%") : "-";
             Region(rr, new Tip(bb.Name, new[]
             {
-                $"{bb.Holder}  -  {bb.Group}", $"Effect:  {bb.Effect}", $"Uptime:  {Fmt.Pct(bb.Uptime)}  of the {data.Duration:0.0} s fight",
-                $"Damage dealt inside it:  {Fmt.Pct(bb.DamageShare)}", $"Buildup applied inside it:  {Fmt.Pct(bb.BuildupShare)}",
-                "Up:  " + string.Join(",  ", bb.Spans.Select(s => $"{s.s:0.#}-{s.e:0.#} s")),
+                bb.Group, $"Used by: {bb.Holder}", $"Effect: {bb.Effect}", $"Uptime: {Fmt.Pct(bb.Uptime)} of the {data.Duration:0.0} s fight",
+                $"Time up in/out of stun: {P(bb.UpInStun)} / {P(bb.UpOutStun)}",
+                $"Direct damage in/out of stun: {P(bb.DmgInStun)} / {P(bb.DmgOutStun)}",
+                $"Buildup in/out of stun: {P(bb.BuInStun)} / {P(bb.BuOutStun)}",
             }, holderColor));
         }
         return y + h;

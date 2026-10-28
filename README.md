@@ -13,7 +13,7 @@ It is a Windows desktop app. It only **reads** the logger's `Combat Logs` folder
 | **Skills** | Damage and hits per skill. |
 | **Damage taken** | What the enemy dealt to your team. |
 | **Battles** | Every earlier battle: start time, team, enemy, length, damage, score and team DPS. Click one to open it. |
-| **Report** | The full report for a settled battle: team cards (W-Engine, drive discs, stats), damage split charts, damage in and out of stun, anomaly damage, buff uptimes with a timeline, and damage and daze by skill. Hover anything for the details. |
+| **Report** | The full report for a settled battle: team cards (W-Engine, drive discs, stats), damage split charts, damage in and out of stun, anomaly damage, buff uptimes with a timeline that marks when the enemy was stunned, and damage and daze by skill. Hover anything for the details. |
 
 ## What you need
 

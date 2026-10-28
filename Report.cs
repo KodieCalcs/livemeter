@@ -35,6 +35,7 @@ sealed class RBuff
 {
     public string Name = "", Holder = "", Effect = "", Group = "";
     public double Uptime, DamageShare, BuildupShare;
+    public double? UpInStun, UpOutStun, DmgInStun, DmgOutStun, BuInStun, BuOutStun; // null when there was nothing to share (no stun, or no buildup)
     public List<(double s, double e)> Spans = new();
 }
 
@@ -56,6 +57,7 @@ sealed class ReportData
     public List<RAnomaly> Anomalies = new();
     public List<RStun> Stun = new();
     public List<string> Categories = new();
+    public List<(double s, double e)> StunWindows = new();
     public double Dps => Duration > 0 ? TotalDamage / Duration : 0;
 
     // W-Engine, disc-set and agent names bundled in names.json (see build-names.py);
@@ -177,6 +179,7 @@ sealed class ReportData
             m.Dps = r.Duration > 0 ? m.Damage / r.Duration : 0; m.Share = r.TotalDamage > 0 ? m.Damage / r.TotalDamage * 100 : 0;
         }
 
+        r.StunWindows = BuildStun(root, r.Hits, r.Duration);
         r.BuildTables();
         if (root.TryGetProperty("buffSpans", out var bs)) r.BuildBuffs(Read(bs), effects);
         return r;
@@ -296,6 +299,43 @@ sealed class ReportData
         return ab.Length == 0 ? "Other" : (h.Tags.Contains("ExSpecial") || h.Tags.Contains("Special") ? "EX Special" : "Other");
     }
 
+    /// <summary>When the enemy was stunned: the start and end rows of the logger's stun timer, or the stretches of hits flagged "during stun" when a log has no timer.</summary>
+    static List<(double s, double e)> BuildStun(JsonElement root, List<RHit> hits, double duration)
+    {
+        var res = new List<(double s, double e)>();
+        if (root.TryGetProperty("stunTimer", out var st))
+            try
+            {
+                var t = Read(st); int iT = t.Ix("time_s"), iE = t.Ix("event"); double? open = null; double last = 0;
+                foreach (var row in t.Rows.OrderBy(r => D(t.Cell(r, iT))))
+                {
+                    var ev = S(t.Cell(row, iE)); var tm = D(t.Cell(row, iT)); last = tm;
+                    if (ev == "start" && open == null) open = tm;
+                    else if (ev == "end" && open != null) { res.Add((open.Value, tm)); open = null; }
+                }
+                if (open != null) res.Add((open.Value, Math.Max(last, open.Value)));
+            }
+            catch { res.Clear(); }
+        if (res.Count == 0)
+        {
+            var ts = hits.Where(h => h.Stun).Select(h => h.T).OrderBy(x => x).ToList();
+            if (ts.Count > 0)
+            {
+                double s = ts[0], p = ts[0];
+                foreach (var x in ts.Skip(1)) { if (x - p > 2) { res.Add((s, p)); s = x; } p = x; }
+                res.Add((s, p));
+            }
+        }
+        return res.Select(w => (Math.Max(0, w.s), Math.Min(duration, w.e))).Where(w => w.Item2 > w.Item1).ToList();
+    }
+    static double Overlap(List<(double s, double e)> a, List<(double s, double e)> b)
+    {
+        double sum = 0;
+        foreach (var (s1, e1) in a) foreach (var (s2, e2) in b) sum += Math.Max(0, Math.Min(e1, e2) - Math.Max(s1, s2));
+        return sum;
+    }
+    static double? Share(double part, double whole) => whole > 1e-9 ? part / whole * 100 : null;
+
     void BuildTables()
     {
         var names = Members.Select(m => m.Name).ToHashSet();
@@ -305,7 +345,7 @@ sealed class ReportData
             .OrderByDescending(s => s.Damage).ToList();
         Skills = mine.GroupBy(h => (h.Agent, h.Skill, h.SkillId)).Select(g => new RSkill
         { Agent = g.Key.Agent, Skill = g.Key.Skill.Length == 0 ? "(unnamed)" : g.Key.Skill, SkillId = g.Key.SkillId, Category = g.First().Category, Hits = g.Count(), Damage = g.Sum(x => x.Dmg), Daze = g.Sum(x => x.Daze) })
-            .OrderByDescending(s => s.Daze).ThenByDescending(s => s.Damage).ToList();
+            .OrderByDescending(s => s.Damage).ThenByDescending(s => s.Daze).ToList();
         Anomalies = mine.Where(h => h.Anomaly).GroupBy(h => (h.Agent, Kind: AnomalyKind(h.Skill), Mv: Math.Round(h.Mv, 2)))
             .Select(g => new RAnomaly { Agent = g.Key.Agent, Kind = g.Key.Kind, Mv = g.Key.Mv, Hits = g.Count(), Damage = g.Sum(x => x.Dmg), Daze = g.Sum(x => x.Daze) })
             .OrderByDescending(a => a.Damage).ToList();
@@ -355,6 +395,9 @@ sealed class ReportData
             l.Add((s, e));
         }
         var buildupTotal = Hits.Sum(h => h.Buildup);
+        var stun = StunWindows; double stunTime = stun.Sum(w => w.e - w.s), outTime = Math.Max(0, Duration - stunTime);
+        double dmgStun = 0, dmgOut = 0, buStun = 0, buOut = 0;
+        foreach (var h in Hits) { if (InAny(stun, h.T)) { dmgStun += h.Dmg; buStun += h.Buildup; } else { dmgOut += h.Dmg; buOut += h.Buildup; } }
         var members = Members.Select(m => m.Name).ToHashSet();
         foreach (var ((buff, holder), list) in spansBy)
         {
@@ -363,8 +406,14 @@ sealed class ReportData
             if (eff.Count == 0) continue;
             var merged = Merge(list);
             double up = merged.Sum(x => x.e - x.s);
-            double dmgIn = 0, buIn = 0;
-            foreach (var h in Hits) if (InAny(merged, h.T)) { dmgIn += h.Dmg; buIn += h.Buildup; }
+            double dmgIn = 0, buIn = 0, dIs = 0, dOs = 0, bIs = 0, bOs = 0;
+            foreach (var h in Hits)
+            {
+                if (!InAny(merged, h.T)) continue;
+                dmgIn += h.Dmg; buIn += h.Buildup;
+                if (InAny(stun, h.T)) { dIs += h.Dmg; bIs += h.Buildup; } else { dOs += h.Dmg; bOs += h.Buildup; }
+            }
+            double upIn = Overlap(merged, stun), upOut = up - upIn;
             string group = holder == Enemy ? "Debuff on Enemy" : buff.Contains("Suit", StringComparison.OrdinalIgnoreCase) || buff.Contains("EquipSuit") ? "Drive Disc"
                 : buff.StartsWith("Weapon", StringComparison.OrdinalIgnoreCase) || Regex.IsMatch(buff, @"^W\d{4,}") ? "W-Engine" : members.Contains(holder) ? "Agent Kit" : "Other";
             foreach (var (stat, val) in eff)
@@ -372,6 +421,7 @@ sealed class ReportData
                 {
                     Name = Pretty(buff), Holder = holder, Effect = EffectText(stat, val), Group = group, Spans = merged,
                     Uptime = Duration > 0 ? up / Duration * 100 : 0, DamageShare = TotalDamage > 0 ? dmgIn / TotalDamage * 100 : 0, BuildupShare = buildupTotal > 0 ? buIn / buildupTotal * 100 : 0,
+                    UpInStun = Share(upIn, stunTime), UpOutStun = Share(upOut, outTime), DmgInStun = Share(dIs, dmgStun), DmgOutStun = Share(dOs, dmgOut), BuInStun = Share(bIs, buStun), BuOutStun = Share(bOs, buOut),
                 });
         }
         Buffs = Buffs.OrderByDescending(x => x.Uptime).ThenBy(x => x.Name).ThenBy(x => x.Holder).ToList();
