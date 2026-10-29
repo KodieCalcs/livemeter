@@ -18,13 +18,12 @@ sealed class MainForm : Form, IBackdrop
     public Bitmap Image => backdrop;
     readonly Engine engine = new();
     readonly Hero hero = new();
-    readonly Segment tabs = new("Damage", "Buff uptime", "Skills", "Damage taken", "Battles", "Report", "CTL");
+    readonly Segment tabs = new("Damage", "Buff uptime", "Skills", "Damage taken", "Battles", "Report");
     readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top") { Toggle = true }, overlayBtn = new("Overlay") { Toggle = true }, backToLive = new("Back to live");
     readonly Field filter = new("Filter by buff or character");
     readonly Pill allBuffs = new("All holders and system buffs") { Toggle = true };
     readonly Table damage, buffs, skills, taken, battles;
     readonly ReportView report = new();
-    readonly CtlView ctl = new();
     readonly GlassControl footer = new GlassControl { Height = 28 };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 100 }; // the logger writes each hit at once, so this is the whole delay
     readonly string settingsFile = Path.Combine(AppContext.BaseDirectory, "livemeter-folder.txt");
@@ -61,7 +60,7 @@ sealed class MainForm : Form, IBackdrop
             { Empty = "No earlier battles found yet", BoldFirst = true, Clickable = true };
         views = new[] { damage, buffs, skills, taken, battles };
 
-        foreach (Control c in new Control[] { hero, tabs, reset, folder, pin, overlayBtn, backToLive, filter, allBuffs, damage, buffs, skills, taken, battles, report, ctl, footer }) { c.BackColor = Theme.Bg; Controls.Add(c); }
+        foreach (Control c in new Control[] { hero, tabs, reset, folder, pin, overlayBtn, backToLive, filter, allBuffs, damage, buffs, skills, taken, battles, report, footer }) { c.BackColor = Theme.Bg; Controls.Add(c); }
         footer.Content = PaintFooter;
         tabs.SelectedChanged += (_, _) => { LayoutAll(); Refresh2(); };
         reset.Click += (_, _) => { engine.Reset(); Refresh2(); };
@@ -87,11 +86,9 @@ sealed class MainForm : Form, IBackdrop
     void Screenshot(string[] args)
     {
         int Arg(string name) => Array.IndexOf(args, name);
-        int t = Arg("--tab"); if (t >= 0 && t + 1 < args.Length && int.TryParse(args[t + 1], out var tab)) tabs.Selected = Math.Clamp(tab, 0, 6);
+        int t = Arg("--tab"); if (t >= 0 && t + 1 < args.Length && int.TryParse(args[t + 1], out var tab)) tabs.Selected = Math.Clamp(tab, 0, 5);
         int sz = Arg("--size"); if (sz >= 0 && sz + 1 < args.Length) { customSize = true; var p = args[sz + 1].Split('x'); ClientSize = new Size(int.Parse(p[0]), int.Parse(p[1])); }
         int op = Arg("--open"); if (op >= 0 && op + 1 < args.Length && int.TryParse(args[op + 1], out var which)) autoOpen = which;
-        int cs = Arg("--ctl"); if (cs >= 0 && cs + 1 < args.Length && int.TryParse(args[cs + 1], out var ctlSection)) { tabs.Selected = 6; Shown += (_, _) => ctl.ShowSection(ctlSection); }
-        int cr = Arg("--ctlrun"); if (cr >= 0 && cr + 1 < args.Length) { tabs.Selected = 6; var ra = args[cr + 1].Split(' '); Shown += (_, _) => { ctl.ShowSection(0); ctl.RunDev(ra); }; }
         int sc = Arg("--scroll"); if (sc >= 0 && sc + 1 < args.Length && float.TryParse(args[sc + 1], out var scrollTo)) report.InitialScroll = scrollTo;
         int hv = Arg("--hover"); PointF? hoverAt = null; if (hv >= 0 && hv + 1 < args.Length) { var hp = args[hv + 1].Split(','); hoverAt = new PointF(float.Parse(hp[0]), float.Parse(hp[1])); }
         int ov = Arg("--overlay");
@@ -157,9 +154,7 @@ sealed class MainForm : Form, IBackdrop
     void LayoutAll()
     {
         float s = DeviceDpi / 96f; int pad = (int)(20 * s), w = ClientSize.Width - pad * 2, y = pad;
-        bool onCtl = tabs.Selected == 6; // the CTL tab is not about a fight, so it gets the room the headline would take
-        hero.Visible = !onCtl;
-        if (!onCtl) { hero.SetBounds(pad, y, w, (int)(104 * s)); y += hero.Height + (int)(14 * s); }
+        hero.SetBounds(pad, y, w, (int)(104 * s)); y += hero.Height + (int)(14 * s);
         tabs.SetBounds(pad, y, tabs.TotalWidth, (int)(36 * s));
         int x = ClientSize.Width - pad, h = (int)(30 * s), top = y + (int)(3 * s);
         var buttons = viewing != null || loadingView ? new[] { overlayBtn, pin, folder, reset, backToLive } : new[] { overlayBtn, pin, folder, reset };
@@ -187,8 +182,6 @@ sealed class MainForm : Form, IBackdrop
         }
         report.Visible = tabs.Selected == 5;
         report.SetBounds(pad, y, w, Math.Max(40, footer.Top - y - (int)(6 * s)));
-        ctl.Visible = onCtl;
-        ctl.SetBounds(pad, y, w, Math.Max(40, footer.Top - y - (int)(6 * s)));
         footer.Invalidate();
     }
 

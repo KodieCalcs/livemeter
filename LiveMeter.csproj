@@ -20,7 +20,6 @@
   <ItemGroup>
     <EmbeddedResource Include="codenames.json" LogicalName="codenames.json" />
     <EmbeddedResource Include="names.json" LogicalName="names.json" />
-    <EmbeddedResource Include="ctl.json" LogicalName="ctl.json" />
     <EmbeddedResource Include="portraits\*.png" LogicalName="portrait.%(Filename).png" />
   </ItemGroup>
 </Project>

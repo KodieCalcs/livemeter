@@ -14,7 +14,6 @@ It is a Windows desktop app. It only **reads** the logger's `Combat Logs` folder
 | **Damage taken** | What the enemy dealt to your team. |
 | **Battles** | Every earlier battle: start time, team, enemy, length, damage, score and team DPS. Click one to open it. |
 | **Report** | The full report for a settled battle: team cards (W-Engine, drive discs, stats), damage split charts, damage in and out of stun, anomaly damage, buff uptimes with a timeline that marks when the enemy was stunned, and damage and daze by skill. Hover anything for the details. |
-| **CTL** | Sends admin commands to the running game server through `rmctl.exe` from kaysanrooms (`binmctl.exe`): kick a player, set an agent's mindscape or level, create a W-Engine, create a drive disc, make a whole disc set from an agent preset, open Hadal entrances, add random discs. Pick from lists or type an id, press Run, and read the answer in the log. Use **Browse…** once to point it at `rmctl.exe`; it is remembered. |
 
 The **Battles** list shows each team's portraits beside the battle name, and each agent's card in the **Report** shows theirs. The portraits are small copies of the agents' icons (from Gachabase, and Robin's from endgame.moe), kept in `portraits/` and built into the exe; they are game art and belong to their owners. An agent with no portrait there is simply left out.
 
