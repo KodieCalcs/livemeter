@@ -329,7 +329,18 @@ sealed class Engine
                 int now = open.Values.Count(o => o.buff == b), set = int.Parse(m.Groups[1].Value);
                 var label = PartLabel(set, r.Buff);
                 if (label.StartsWith("Trigger cooldown", StringComparison.Ordinal) || label.EndsWith(" trigger", StringComparison.Ordinal)) continue; // cooldowns and triggers are not buffs: an uptime means nothing for them
-                res.Add(new SetPart(Agents.ContainsKey(r.Holder) ? r.Holder : "Enemy", ReportData.SetName(set), label, r.UptimePct, now > 0, now, Math.Max(b.Peak, now)));
+                double pct = r.UptimePct; bool active = now > 0;
+                if (set == 341 && label == "AP +50")
+                {
+                    // Feathered Fate: the game swaps the permanent buff for the timed one and back, and both give AP +50, so AP +50 is up whenever either is
+                    var both = buffs.Values.Where(x => HolderName(x.Holder) == r.Holder && (x.Name.EndsWith("Suit50434100_PermanentBuff") || x.Name.EndsWith("Suit50434100_LimitedBuff"))).ToList();
+                    double now0 = Now(), upTo = LastDmgT >= 0 ? Math.Min(now0, LastDmgT + IdleGap) : now0, from = FirstHit < 0 ? 0 : FirstHit, span = upTo - from;
+                    var spans = new List<(double s, double e)>();
+                    foreach (var x in both) { spans.AddRange(x.Done); foreach (var o in open.Values.Where(o => o.buff == x)) spans.Add((o.start, upTo)); }
+                    if (span > 0) pct = Math.Min(100, Union(spans, from, upTo) / span * 100);
+                    active = both.Any(x => open.Values.Any(o => o.buff == x));
+                }
+                res.Add(new SetPart(Agents.ContainsKey(r.Holder) ? r.Holder : "Enemy", ReportData.SetName(set), label, pct, active, now, Math.Max(b.Peak, now)));
             }
         // the bare "Set effect" marker only matters when it is all that was seen for that character and set
         res = res.Where(r => r.Part != "Set effect" || !res.Any(o => o.Agent == r.Agent && o.Set == r.Set && o.Part != "Set effect")).ToList();
