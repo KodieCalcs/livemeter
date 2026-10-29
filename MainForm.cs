@@ -41,6 +41,7 @@ sealed class MainForm : Form, IBackdrop
     ReportData currentReport;
     Engine viewing; string viewingName = "", viewingPath = ""; bool loadingView; int autoOpen = -1;
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
     public MainForm(string[] args)
     {
         Text = "Live damage meter"; BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.Font(9.5f);
@@ -91,6 +92,21 @@ sealed class MainForm : Form, IBackdrop
         int sz = Arg("--size"); if (sz >= 0 && sz + 1 < args.Length) { customSize = true; var p = args[sz + 1].Split('x'); ClientSize = new Size(int.Parse(p[0]), int.Parse(p[1])); }
         int op = Arg("--open"); if (op >= 0 && op + 1 < args.Length && int.TryParse(args[op + 1], out var which)) autoOpen = which;
         int cs = Arg("--ctl"); if (cs >= 0 && cs + 1 < args.Length) { var pp = args[cs + 1].Split(','); tabs.Selected = 6; Shown += (_, _) => { ctl.ShowPage(int.Parse(pp[0])); if (pp.Length > 1) ctl.DevMode(int.Parse(pp[1])); }; }
+        int ck = Arg("--clicktest"); if (ck >= 0 && ck + 1 < args.Length)
+        {
+            var outp = args[ck + 1]; int count = 0; reset.Click += (_, _) => count++;
+            Shown += (_, _) =>
+            {
+                var t = new System.Windows.Forms.Timer { Interval = 1500 };
+                t.Tick += (_, _) =>
+                {
+                    t.Stop(); var en = typeof(Control).GetMethod("OnMouseEnter", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!; en.Invoke(reset, new object[] { EventArgs.Empty });
+                    SendMessage(reset.Handle, 0x0201, IntPtr.Zero, (IntPtr)((5 << 16) | 5)); SendMessage(reset.Handle, 0x0202, IntPtr.Zero, (IntPtr)((5 << 16) | 5));
+                    File.WriteAllText(outp, $"one click raised Click {count} time(s)"); Close();
+                };
+                t.Start();
+            };
+        }
         int cn = Arg("--ctlscan"); if (cn >= 0 && cn + 1 < args.Length) { tabs.Selected = 6; var img = args[cn + 1]; Shown += (_, _) => ctl.DevScan(img); }
         int cp = Arg("--ctlpopup"); if (cp >= 0 && cp + 1 < args.Length) { tabs.Selected = 6; var pth = args[cp + 1]; Shown += (_, _) => ctl.DevPopup(pth); return; }
         int sc = Arg("--scroll"); if (sc >= 0 && sc + 1 < args.Length && float.TryParse(args[sc + 1], out var scrollTo)) report.InitialScroll = scrollTo;

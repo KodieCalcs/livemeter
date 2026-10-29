@@ -268,7 +268,7 @@ sealed class CtlTab : GlassControl
     readonly Segment discMode = new("One disc", "Full set", "Copy Set");
     readonly Field setSearch = new("Search disc sets"); readonly Table setTable = new(new Col("DISC SET", 0, true), new Col("ID", 70)) { Empty = "No set matches", BoldFirst = true, Clickable = true };
     readonly Badge setBadge = new();
-    readonly Caption slotCap = new("Slot"), dLevelCap = new("Level"), mainCap = new("Main stat"), subCap = new("Substats   (rolls per stat)"), setIdCap = new("Disc set id  (type any id)");
+    readonly Caption slotCap = new("Slot"), dLevelCap = new("Level"), mainCap = new("Main stat"), subCap = new("Substats   (rolls: 1 is just the starting roll, 2 is +1 in game)"), setIdCap = new("Disc set id  (type any id)");
     readonly Segment slot = new("1", "2", "3", "4", "5", "6"), discLevel = new("5", "10", "15") { Selected = 2 };
     readonly Choice mainStat = new();
     readonly Field setId = IdField("set id");
@@ -290,7 +290,7 @@ sealed class CtlTab : GlassControl
     readonly Caption scanState = new("Pick or drop a screenshot of the six discs", true) { Size = 10f };
     readonly Caption scanNote = new("") { Size = 9.5f, Wrap = true };
     readonly Table scanTable = new(new Col("DISCS READ  (click one to correct it)", 0, true)) { Empty = "Nothing read yet", BoldFirst = false, Clickable = true };
-    readonly Caption edTitle = new("", true) { Size = 10f, Wrap = true }, edSubCap = new("Substats  (rolls added by upgrades)");
+    readonly Caption edTitle = new("", true) { Size = 10f, Wrap = true }, edSubCap = new("Substats  (rolls: 1 is just the starting roll, shown as no + in game; 2 is +1)");
     readonly Choice edSet = new() { Prefix = "Set" }, edMain = new() { Prefix = "Main stat" }; readonly Choice[] edSub = new Choice[4]; readonly Segment[] edRolls = new Segment[4]; readonly Segment edLevel = new("5", "10", "15");
     readonly List<ScannedDisc> scanned = new(); int scanSel = -1; bool loadingEd;
     // hadal
@@ -313,10 +313,10 @@ sealed class CtlTab : GlassControl
             scanOpen, scanPaste, scanHoyo, scanMake, scanPic, scanState, scanNote, scanTable, edTitle, edSubCap, edSet, edMain, edLevel);
         for (int i = 0; i < 4; i++)
         {
-            subStat[i] = new Choice { Placeholder = "(none)" }; subRolls[i] = new Segment("0", "1", "2", "3", "4", "5");
+            subStat[i] = new Choice { Placeholder = "(none)" }; subRolls[i] = new Segment("0", "1", "2", "3", "4", "5", "6");
             Reg(2, subStat[i], subRolls[i]);
         }
-        for (int i = 0; i < 4; i++) { edSub[i] = new Choice { Placeholder = "(none)" }; edRolls[i] = new Segment("0", "1", "2", "3", "4", "5"); Reg(2, edSub[i], edRolls[i]); }
+        for (int i = 0; i < 4; i++) { edSub[i] = new Choice { Placeholder = "(none)" }; edRolls[i] = new Segment("0", "1", "2", "3", "4", "5", "6"); Reg(2, edSub[i], edRolls[i]); }
         Reg(3, hadalTable, hadalPick, zoneCap, zoneBox, setHadal, hadalHint);
         foreach (var c in Controls.Cast<Control>().ToList()) c.BackColor = Theme.Bg;
 
@@ -706,7 +706,7 @@ sealed class CtlTab : GlassControl
         finally { scanning = false; LayoutAll(); }
     }
 
-    static string DiscText(ScannedDisc d) => $"{(d.Notes.Count > 0 || !d.Ok ? "(check)  " : "")}[{d.Slot}]  {d.SetName}{(d.Level != 15 ? $"  Lv {d.Level}" : "")}  ·  {d.Main}   " + string.Join("   ", d.Subs.Select(s => s.rolls > 0 ? $"{s.stat} +{s.rolls}" : s.stat));
+    static string DiscText(ScannedDisc d) => $"{(d.Notes.Count > 0 || !d.Ok ? "(check)  " : "")}[{d.Slot}]  {d.SetName}{(d.Level != 15 ? $"  Lv {d.Level}" : "")}  ·  {d.Main}   " + string.Join("   ", d.Subs.Select(s => $"{s.stat} x{s.rolls}"));
     void RefreshScanTable() => scanTable.SetRows(scanned.Select((d, i) => new Row { Bar = -1, Cells = new[] { DiscText(d) }, Tag = i, Dot = i == scanSel, Color = Theme.Accent }).ToList());
 
     void SelectScanned(int i)
@@ -718,7 +718,7 @@ sealed class CtlTab : GlassControl
         edMain.SetItems(CtlData.MainsFor(d.Slot)); edMain.Selected = edMain.Items.Contains(d.Main) ? d.Main : "";
         for (int k = 0; k < 4; k++)
         {
-            if (k < d.Subs.Count) { edSub[k].Selected = d.Subs[k].stat; edRolls[k].Selected = Math.Clamp(d.Subs[k].rolls, 0, 5); }
+            if (k < d.Subs.Count) { edSub[k].Selected = d.Subs[k].stat; edRolls[k].Selected = Math.Clamp(d.Subs[k].rolls, 0, 6); }
             else { edSub[k].Selected = "(none)"; edRolls[k].Selected = 0; }
         }
         loadingEd = false; RefreshScanTable(); LayoutAll();

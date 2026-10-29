@@ -224,7 +224,7 @@ static class DiscScan
                 {
                     var c = cands[0]; bool percent = c.name.EndsWith('%') || c.name is "Crit DMG" or "Crit Rate";
                     double bas = percent ? CtlData.Find(c.name)!.Sub!.Value / 100.0 : CtlData.Find(c.name)!.Sub!.Value;
-                    d.Subs.Insert(Math.Min(at, d.Subs.Count), (c.name, Math.Clamp((int)Math.Round(c.v / bas) - 1, 0, 5)));
+                    d.Subs.Insert(Math.Min(at, d.Subs.Count), (c.name, Math.Clamp((int)Math.Round(c.v / bas), 1, 6)));
                 }
                 else d.Notes.Add($"couldn't tell which stat the row with value {val}{(pct ? "%" : "")} is");
             }
@@ -261,7 +261,10 @@ static class DiscScan
         return name;
     }
 
-    /// <summary>Upgrade rolls for a substat: the value over the base roll, minus the first roll; the "+N" badge only when the value can't be read.</summary>
+    /// <summary>
+    /// The amount to send for a substat: its total rolls, the value over the starting roll (a stat shown as "+1" in game has 2). The game shows
+    /// value = starting roll x amount. The "+N" badge (N + 1) is only used when the value can't be read; with neither, 1 (just the starting roll).
+    /// </summary>
     static int Rolls(string stat, string text, ScannedDisc d)
     {
         int? badge = badgeRx.Match(text) is { Success: true } bm ? int.Parse(bm.Groups[1].Value) : null;
@@ -272,10 +275,10 @@ static class DiscScan
         {
             bool percent = stat.EndsWith('%') || stat is "Crit DMG" or "Crit Rate";
             double bas = percent ? sub / 100.0 : sub;
-            int n = (int)Math.Round(val / bas) - 1;
-            if (n >= 0 && n <= 5 && Math.Abs(val / bas - Math.Round(val / bas)) < 0.2) { if (badge != null && badge != n) d.Notes.Add($"{stat}: badge +{badge} but value {val} means +{n} (used the value)"); return n; }
+            int n = (int)Math.Round(val / bas);
+            if (n >= 1 && n <= 6 && Math.Abs(val / bas - n) < 0.2) { if (badge != null && badge + 1 != n) d.Notes.Add($"{stat}: badge +{badge} but value {val} means {n} rolls (used the value)"); return n; }
             d.Notes.Add($"{stat}: value {val} doesn't fit a roll of {bas}");
         }
-        return Math.Clamp(badge ?? 0, 0, 5);
+        return Math.Clamp((badge ?? 0) + 1, 1, 6);
     }
 }

@@ -225,7 +225,7 @@ sealed class Pill : GlassControl
         bool click = down && hot; down = false;
         if (click && Toggle) Checked = !Checked;
         Invalidate(); base.OnMouseUp(e);
-        if (click) OnClick(EventArgs.Empty);
+        // the base control raises Click itself when the button is released over it: raising it here too made every click count twice
     }
     protected override void Paint2(Graphics g)
     {
