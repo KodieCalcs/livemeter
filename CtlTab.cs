@@ -799,7 +799,7 @@ sealed class CtlTab : GlassControl
         try
         {
             var discs = await HoyoApi.Discs(login, role, agent.Id);
-            scanned.Clear(); scanned.AddRange(discs); scanSel = -1; scanPic.Image = Portraits.For(agent.Name); scanPic.Hint = $"From HoYoLAB: {agent.Name}"; scanPic.Invalidate();
+            scanned.Clear(); scanned.AddRange(discs); scanSel = -1; scanPic.Image = null; scanPic.Hint = $"From HoYoLAB: {agent.Name}"; scanPic.Invalidate();
             int bad = scanned.Count(d => !d.Ok || d.Notes.Count > 0);
             scanState.Text = scanned.Count == 0 ? $"{agent.Name} has no discs equipped" : $"{agent.Name}: {scanned.Count} disc(s)" + (bad > 0 ? $"  -  {bad} to check" : "");
             scanNote.Text = "These come straight from your account. Click a disc to look at it or change anything, then make them.";
