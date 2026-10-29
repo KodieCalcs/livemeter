@@ -424,6 +424,7 @@ sealed class MainForm : Form, IBackdrop
             {
                 Cells = new[] { b.Name, When(b.Started), b.Team, b.Enemy.Length > 0 ? b.Enemy : "-", Clock(b.Length), N(b.Damage), b.Score is long sc ? sc.ToString("N0") : "-", N(b.Dps) },
                 Bar = -1, Color = Theme.Accent, Dot = viewing != null && viewingPath == b.Folder, Tag = b,
+                Icons = b.Team.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(Portraits.For).Where(p => p != null).Take(3).ToArray(),
             }).ToList());
     }
 }

@@ -335,6 +335,7 @@ sealed class Row
     public Color Color = Theme.Dim;
     public bool Strong, Dot;
     public object Tag;             // what a click on this row refers to
+    public Bitmap[] Icons;         // portraits drawn in the blank space of the first column
 }
 
 sealed class Col
@@ -466,6 +467,28 @@ sealed class Table : GlassControl
             if (i < rows.Count - 1) { using var sep = new Pen(Theme.White(14)); g.DrawLine(sep, pad + 14 * S, y + RowH - 1, Width - pad - 14 * S, y + RowH - 1); }
             int dotW = (int)(18 * S), lift = (int)(4 * S);
             if (row.Dot) { using var b = new SolidBrush(row.Color); g.FillEllipse(b, rr.X + 14 * S, rr.Y + rr.Height / 2 - 3.5f * S - lift, 7 * S, 7 * S); }
+            if (row.Icons is { Length: > 0 })
+                foreach (var (col0, x0, w0) in layout)
+                {
+                    if (Array.IndexOf(cols, col0) != 0) continue;
+                    int size = (int)(28 * S), gap = (int)(6 * S), total = row.Icons.Length * size + (row.Icons.Length - 1) * gap;
+                    if (w0 < total + (int)(150 * S)) break; // too narrow: the name matters more
+                    int ix = x0 + w0 - total - (int)(10 * S), iy = y - lift + (RowH - size) / 2;
+                    foreach (var icon in row.Icons)
+                    {
+                        if (icon != null)
+                        {
+                            var box = new RectangleF(ix, iy, size, size); var st = g.Save();
+                            using (var clip = Theme.Round(box, size * 0.3f)) g.SetClip(clip, System.Drawing.Drawing2D.CombineMode.Intersect);
+                            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            g.DrawImage(icon, box);
+                            g.Restore(st);
+                            using var rim = new Pen(Theme.White(40), 1f); using var rp = Theme.Round(box, size * 0.3f); g.DrawPath(rim, rp);
+                        }
+                        ix += size + gap;
+                    }
+                    break;
+                }
             for (int c = 0; c < layout.Count; c++)
             {
                 var (col, x, w) = layout[c]; int ci = Array.IndexOf(cols, col); if (ci >= row.Cells.Length) continue;

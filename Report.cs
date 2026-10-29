@@ -80,6 +80,16 @@ sealed class ReportData
         catch { }
     }
     /// <summary>"Anomaly • Fire" and the element colour for an avatar id, or empty when it is not in the names file.</summary>
+    /// <summary>The avatar id for an agent's display name (case ignored), or 0.</summary>
+    public static int AgentIdByName(string name)
+    {
+        static string Norm(string s) => new string(s.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        string n = Norm(name);
+        foreach (var kv in agents) if (Norm(kv.Value.name) == n) return kv.Key;
+        // the game's own names sometimes differ in spacing or length (YiXuan / Yi Xuan, Hugo / Hugo Vlad)
+        foreach (var kv in agents) { var m = Norm(kv.Value.name); if (n.Length >= 4 && m.Length >= 4 && (m.StartsWith(n) || n.StartsWith(m))) return kv.Key; }
+        return 0;
+    }
     public static (string label, Color color) AgentInfo(int id)
     {
         if (!agents.TryGetValue(id, out var a)) return ("", Color.Empty);

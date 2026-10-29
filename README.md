@@ -15,6 +15,8 @@ It is a Windows desktop app. It only **reads** the logger's `Combat Logs` folder
 | **Battles** | Every earlier battle: start time, team, enemy, length, damage, score and team DPS. Click one to open it. |
 | **Report** | The full report for a settled battle: team cards (W-Engine, drive discs, stats), damage split charts, damage in and out of stun, anomaly damage, buff uptimes with a timeline that marks when the enemy was stunned, and damage and daze by skill. Hover anything for the details. |
 
+The **Battles** list shows each team's portraits beside the battle name. The portraits are small copies of the agents' icons from Gachabase, kept in `portraits/` and built into the exe; they are game art and belong to their owners. An agent with no portrait there (Robin, whose icon is still a placeholder) is simply left out.
+
 **Overlay.** The **Overlay** button opens a small always-on-top window to play with: team DPS, each character's DPS (Bangboos left out), total damage, and the disc set bonuses on your team, each part with whether it is up now, its uptime and its stacks. Drag it anywhere; right-click or the × closes it. Set bonus parts are named from each set's description, and a part the meter has no name for shows the game's internal name.
 
 ## What you need
