@@ -269,6 +269,7 @@ sealed class CtlTab : GlassControl
     readonly Caption hadalPick = new("Pick an entrance", true), zoneCap = new("Zone id");
     readonly Field zoneBox = new("e.g. 1");
     readonly Pill setHadal = new("Set entrance");
+    readonly Caption hadalHint = new("Other zone ids can be found at https://endgame.moe/") { Accent = true, Cursor = Cursors.Hand };
     int hadalIndex = -1;
 
     public CtlTab()
@@ -285,7 +286,7 @@ sealed class CtlTab : GlassControl
             subStat[i] = new Choice { Placeholder = "(none)" }; subRolls[i] = new Segment("0", "1", "2", "3", "4", "5");
             Reg(2, subStat[i], subRolls[i]);
         }
-        Reg(3, hadalTable, hadalPick, zoneCap, zoneBox, setHadal);
+        Reg(3, hadalTable, hadalPick, zoneCap, zoneBox, setHadal, hadalHint);
         foreach (var c in Controls.Cast<Control>().ToList()) c.BackColor = Theme.Bg;
 
         uidBox.Box.Text = uid; uidBox.Box.TextChanged += (_, _) => { uid = uidBox.Box.Text.Trim(); SaveSettings(); };
@@ -335,6 +336,7 @@ sealed class CtlTab : GlassControl
         // hadal
         FillHadal(-1);
         hadalTable.RowClicked += i => { hadalIndex = i; hadalPick.Text = CtlData.Hadal[i].name; FillHadal(i); };
+        hadalHint.Click += (_, _) => { try { Process.Start(new ProcessStartInfo("https://endgame.moe/") { UseShellExecute = true }); } catch { } };
         setHadal.Click += (_, _) =>
         {
             if (hadalIndex < 0) { Err("pick an entrance from the list"); return; }
@@ -432,7 +434,7 @@ sealed class CtlTab : GlassControl
                 hadalTable.SetBounds(0, y, Math.Min(P(560), (int)(w * 0.6)), bodyH);
                 int hx = hadalTable.Right + P(24), hw = Math.Max(P(160), w - hx);
                 hadalPick.SetBounds(hx, y, hw, P(26)); zoneCap.SetBounds(hx, y + P(46), hw, P(22)); zoneBox.SetBounds(hx, y + P(70), Math.Min(P(180), hw), P(36));
-                Place(setHadal, hx, y + P(130)); Show(3); break;
+                Place(setHadal, hx, y + P(130)); hadalHint.SetBounds(hx, y + P(182), hw, P(22)); Show(3); break;
         }
         Invalidate(true);
     }
