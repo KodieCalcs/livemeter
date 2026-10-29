@@ -238,10 +238,18 @@ sealed class ReportView : GlassControl
             var it = items[i]; float sweep = (float)(it.value / total * 360);
             sweeps.Add((start + 90, start + 90 + sweep, i));
             bool hover = current != null && tip != null && tip.Title == it.name && IsHover(new RectangleF(x, y, w, h));
-            if (sweep >= 0.4f)
+            if (sweep >= 0.05f)
             {
-                using var pen = new Pen(it.color, hover ? th + 5 * S : th) { StartCap = LineCap.Flat, EndCap = LineCap.Flat };
-                g.DrawArc(pen, hover ? RectangleF.Inflate(rc, 0, 0) : rc, start + 0.6f, Math.Max(0.2f, sweep - 1.2f));
+                // slices touch each other; each has an outline in a darker shade of its own colour
+                float grow = hover ? 2.5f * S : 0;
+                var outer = RectangleF.Inflate(rc, th / 2 + grow, th / 2 + grow); var inner = RectangleF.Inflate(rc, -th / 2 - grow, -th / 2 - grow);
+                using var path = new GraphicsPath();
+                if (sweep >= 359.9f) { path.AddEllipse(outer); path.AddEllipse(inner); path.FillMode = FillMode.Alternate; }
+                else { path.AddArc(outer, start, sweep); path.AddArc(inner, start + sweep, -sweep); path.CloseFigure(); }
+                using (var fill = new SolidBrush(it.color)) g.FillPath(fill, path);
+                var edge = Color.FromArgb(it.color.R * 55 / 100, it.color.G * 55 / 100, it.color.B * 55 / 100);
+                using var line = new Pen(edge, 1.5f * S) { LineJoin = LineJoin.Round };
+                g.DrawPath(line, path);
             }
             start += sweep;
         }
