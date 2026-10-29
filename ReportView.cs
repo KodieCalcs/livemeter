@@ -157,10 +157,20 @@ sealed class ReportView : GlassControl
             CardBox(g, x, cy, cw, ch);
             if (IsHover(new RectangleF(x, cy, cw, ch))) Theme.Fill(g, new RectangleF(x, Y(cy), cw, ch), 12 * S, Theme.White(7));
             using (var b = new SolidBrush(Theme.A(color, 200))) g.FillRectangle(b, x + 1, Y(cy) + 14 * S, 3 * S, 40 * S);
-            Txt(g, m.Name, Hd, Theme.Text, x + 16 * S, cy + 12 * S, cw - 90 * S, 22 * S);
+            // the agent's portrait fills the header's left edge; the name, role and damage line move over to make room for it
+            var portrait = m.Bangboo ? null : Portraits.For(m.Name);
+            float tx = x + 16 * S + (portrait != null ? 68 * S : 0), tw = cw - 32 * S - (portrait != null ? 68 * S : 0);
+            if (portrait != null)
+            {
+                var box = new RectangleF(x + 16 * S, Y(cy) + 12 * S, 60 * S, 60 * S); var st = g.Save();
+                using (var clip = Theme.Round(box, 14 * S)) g.SetClip(clip, System.Drawing.Drawing2D.CombineMode.Intersect);
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.DrawImage(portrait, box); g.Restore(st);
+                using var rim = new Pen(Theme.A(color, 150), 1.5f); using var rp = Theme.Round(box, 14 * S); g.DrawPath(rim, rp);
+            }
+            Txt(g, m.Name, Hd, Theme.Text, tx, cy + 12 * S, tw - 58 * S, 22 * S);
             if (!m.Bangboo && m.Mindscape >= 0 && m.AvatarId != 0) Txt(g, "M" + m.Mindscape, Bold, Theme.Accent, x + cw - 56 * S, cy + 12 * S, 40 * S, 22 * S, true);
-            if (role.Length > 0) Txt(g, role, Small, color, x + 16 * S, cy + 34 * S, cw - 32 * S, 18 * S);
-            Txt(g, $"{Fmt.Pct(m.Share)} DMG   {Fmt.N(m.Damage)}   {Fmt.N(m.Dps)}/s", Body, Theme.Accent, x + 16 * S, cy + (role.Length > 0 ? 52 : 36) * S, cw - 32 * S, 20 * S);
+            if (role.Length > 0) Txt(g, role, Small, color, tx, cy + 34 * S, tw, 18 * S);
+            Txt(g, $"{Fmt.Pct(m.Share)} DMG   {Fmt.N(m.Damage)}   {Fmt.N(m.Dps)}/s", Body, Theme.Accent, tx, cy + (role.Length > 0 ? 52 : 36) * S, tw, 20 * S);
             var lines = new List<string> { $"{Fmt.Full(m.Damage)} damage  ({Fmt.Pct(m.Share)} of the team's)", $"{Fmt.Full(m.Dps)} DPS over the {data.Duration:0.0} s fight" };
             if (m.Bangboo) { Txt(g, "Bangboo", Body, Theme.Dim, x + 16 * S, cy + 62 * S, cw - 32 * S, 20 * S); Region(new RectangleF(x, cy, cw, ch), new Tip(m.Name, lines.ToArray(), color)); continue; }
             float ly = cy + 82 * S;
