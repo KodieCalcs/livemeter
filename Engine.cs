@@ -317,11 +317,33 @@ sealed class Engine
     }
 
     /// <summary>Every modifier a disc set attaches to each character, one row each: whether it is up now, its uptime, and its stacks (now / most at once).</summary>
+    sealed record SetMerge(string Primary, string[] Also, string[] Hide);
+    /// <summary>
+    /// Buffs of a disc set that are alternatives for the same effect (same stat and value, never up at the same time, so the game swaps one for the other):
+    /// found from saved combat logs and listed in seteffects.json. The primary buff's row shows the time any of them is up.
+    /// </summary>
+    static readonly Dictionary<int, List<SetMerge>> setMerges = LoadMerges();
+    static Dictionary<int, List<SetMerge>> LoadMerges()
+    {
+        var d = new Dictionary<int, List<SetMerge>>();
+        try
+        {
+            using var st = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("seteffects.json");
+            using var doc = JsonDocument.Parse(st!);
+            foreach (var set in doc.RootElement.EnumerateObject())
+                d[int.Parse(set.Name)] = set.Value.EnumerateArray().Select(g => new SetMerge(g.GetProperty("primary").GetString()!,
+                    g.GetProperty("also").EnumerateArray().Select(x => x.GetString()!).ToArray(), g.GetProperty("hide").EnumerateArray().Select(x => x.GetString()!).ToArray())).ToList();
+        }
+        catch { }
+        return d;
+    }
+
     public List<SetPart> SetUptimes()
     {
         var rows = Buffs(true, ""); // includes buffs a set puts on the enemy
-        var res = new List<SetPart>();
+        var items = new List<(SetPart part, Buff buff, string key, int set)>();
         lock (Gate)
+        {
             foreach (var r in rows)
             {
                 var m = setId.Match(r.Buff); if (!m.Success) continue;
@@ -329,19 +351,28 @@ sealed class Engine
                 int now = open.Values.Count(o => o.buff == b), set = int.Parse(m.Groups[1].Value);
                 var label = PartLabel(set, r.Buff);
                 if (label.StartsWith("Trigger cooldown", StringComparison.Ordinal) || label.EndsWith(" trigger", StringComparison.Ordinal)) continue; // cooldowns and triggers are not buffs: an uptime means nothing for them
-                double pct = r.UptimePct; bool active = now > 0;
-                if (set == 341 && label == "AP +50")
-                {
-                    // Feathered Fate: the game swaps the permanent buff for the timed one and back, and both give AP +50, so AP +50 is up whenever either is
-                    var both = buffs.Values.Where(x => HolderName(x.Holder) == r.Holder && (x.Name.EndsWith("Suit50434100_PermanentBuff") || x.Name.EndsWith("Suit50434100_LimitedBuff"))).ToList();
-                    double now0 = Now(), upTo = LastDmgT >= 0 ? Math.Min(now0, LastDmgT + IdleGap) : now0, from = FirstHit < 0 ? 0 : FirstHit, span = upTo - from;
-                    var spans = new List<(double s, double e)>();
-                    foreach (var x in both) { spans.AddRange(x.Done); foreach (var o in open.Values.Where(o => o.buff == x)) spans.Add((o.start, upTo)); }
-                    if (span > 0) pct = Math.Min(100, Union(spans, from, upTo) / span * 100);
-                    active = both.Any(x => open.Values.Any(o => o.buff == x));
-                }
-                res.Add(new SetPart(Agents.ContainsKey(r.Holder) ? r.Holder : "Enemy", ReportData.SetName(set), label, pct, active, now, Math.Max(b.Peak, now)));
+                items.Add((new SetPart(Agents.ContainsKey(r.Holder) ? r.Holder : "Enemy", ReportData.SetName(set), label, r.UptimePct, now > 0, now, Math.Max(b.Peak, now)), b, PartKey(r.Buff), set));
             }
+            // alternatives for one effect: the primary's row shows the time any of them is up, and an alternative that has nothing else to show is dropped
+            double now0 = Now(), upTo = LastDmgT >= 0 ? Math.Min(now0, LastDmgT + IdleGap) : now0, from = FirstHit < 0 ? 0 : FirstHit, span = upTo - from;
+            foreach (var holderSet in items.GroupBy(i => (i.part.Agent, i.set)).ToList())
+            {
+                if (!setMerges.TryGetValue(holderSet.Key.set, out var groups)) continue;
+                foreach (var g in groups)
+                {
+                    var prim = holderSet.FirstOrDefault(i => i.key == g.Primary); if (prim.buff == null) continue;
+                    var members = holderSet.Where(i => i.key == g.Primary || g.Also.Contains(i.key)).ToList();
+                    var spans = new List<(double s, double e)>();
+                    foreach (var x in members) { spans.AddRange(x.buff.Done); foreach (var o in open.Values.Where(o => o.buff == x.buff)) spans.Add((o.start, upTo)); }
+                    double pct = span > 0 ? Math.Min(100, Union(spans, from, upTo) / span * 100) : prim.part.Pct;
+                    bool active = members.Any(x => open.Values.Any(o => o.buff == x.buff));
+                    int idx = items.FindIndex(i => i.buff == prim.buff);
+                    items[idx] = (prim.part with { Pct = pct, Active = active }, prim.buff, prim.key, prim.set);
+                    items.RemoveAll(i => i.set == holderSet.Key.set && i.part.Agent == holderSet.Key.Agent && g.Hide.Contains(i.key));
+                }
+            }
+        }
+        var res = items.Select(i => i.part).ToList();
         // the bare "Set effect" marker only matters when it is all that was seen for that character and set
         res = res.Where(r => r.Part != "Set effect" || !res.Any(o => o.Agent == r.Agent && o.Set == r.Set && o.Part != "Set effect")).ToList();
         // a buff the whole squad receives is held by every character: show it once, under "Squad", instead of under each of them
