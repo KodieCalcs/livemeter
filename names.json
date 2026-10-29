@@ -107,7 +107,6 @@
 "324":"Thunder Metal",
 "323":"Chaotic Metal",
 "322":"Inferno Metal",
-"317":"Proto Punk",
 "340":"Sky Ablaze",
 "318":"Chaos Jazz",
 "316":"Swing Jazz",
@@ -120,7 +119,8 @@
 "342":"Thorned Rose",
 "337":"Bunny in Wonderland",
 "338":"Notes From the Chained",
-"339":"Wuthering Salon"
+"339":"Wuthering Salon",
+"319":"Proto Punk"
 },
 "agents":{
 "1011":{

@@ -19,7 +19,7 @@ sealed class MainForm : Form, IBackdrop
     readonly Engine engine = new();
     readonly Hero hero = new();
     readonly Segment tabs = new("Damage", "Buff uptime", "Skills", "Damage taken", "Battles", "Report");
-    readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top") { Toggle = true }, backToLive = new("Back to live");
+    readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top") { Toggle = true }, overlayBtn = new("Overlay") { Toggle = true }, backToLive = new("Back to live");
     readonly Field filter = new("Filter by buff or character");
     readonly Pill allBuffs = new("All holders and system buffs") { Toggle = true };
     readonly Table damage, buffs, skills, taken, battles;
@@ -60,12 +60,13 @@ sealed class MainForm : Form, IBackdrop
             { Empty = "No earlier battles found yet", BoldFirst = true, Clickable = true };
         views = new[] { damage, buffs, skills, taken, battles };
 
-        foreach (Control c in new Control[] { hero, tabs, reset, folder, pin, backToLive, filter, allBuffs, damage, buffs, skills, taken, battles, report, footer }) { c.BackColor = Theme.Bg; Controls.Add(c); }
+        foreach (Control c in new Control[] { hero, tabs, reset, folder, pin, overlayBtn, backToLive, filter, allBuffs, damage, buffs, skills, taken, battles, report, footer }) { c.BackColor = Theme.Bg; Controls.Add(c); }
         footer.Content = PaintFooter;
         tabs.SelectedChanged += (_, _) => { LayoutAll(); Refresh2(); };
         reset.Click += (_, _) => { engine.Reset(); Refresh2(); };
         folder.Click += (_, _) => PickFolder();
         pin.Click += (_, _) => TopMost = pin.Checked;
+        overlayBtn.Click += (_, _) => ToggleOverlay();
         backToLive.Click += (_, _) => { viewing = null; viewingName = viewingPath = ""; report.SetData(null); currentReport = null; if (tabs.Selected == 5) tabs.Selected = 0; LayoutAll(); Refresh2(); };
         allBuffs.Click += (_, _) => Refresh2();
         filter.Box.TextChanged += (_, _) => Refresh2();
@@ -90,6 +91,15 @@ sealed class MainForm : Form, IBackdrop
         int op = Arg("--open"); if (op >= 0 && op + 1 < args.Length && int.TryParse(args[op + 1], out var which)) autoOpen = which;
         int sc = Arg("--scroll"); if (sc >= 0 && sc + 1 < args.Length && float.TryParse(args[sc + 1], out var scrollTo)) report.InitialScroll = scrollTo;
         int hv = Arg("--hover"); PointF? hoverAt = null; if (hv >= 0 && hv + 1 < args.Length) { var hp = args[hv + 1].Split(','); hoverAt = new PointF(float.Parse(hp[0]), float.Parse(hp[1])); }
+        int ov = Arg("--overlay");
+        if (ov >= 0 && ov + 1 < args.Length)
+        {
+            var opath = args[ov + 1]; ToggleOverlay();
+            var t2 = new System.Windows.Forms.Timer { Interval = autoOpen >= 0 ? 9000 : 4000 };
+            t2.Tick += (_, _) => { t2.Stop(); using var b = new Bitmap(overlay.Width, overlay.Height); overlay.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(opath); Close(); };
+            t2.Start();
+            return;
+        }
         int sh = Arg("--shot"); if (sh < 0 || sh + 1 >= args.Length) return;
         var path = args[sh + 1];
         var once = new System.Windows.Forms.Timer { Interval = autoOpen >= 0 ? 7500 : 3500 };
@@ -115,6 +125,17 @@ sealed class MainForm : Form, IBackdrop
         Rebuild(); LayoutAll(); Invalidate(true);
     }
 
+    Overlay overlay;
+    void ToggleOverlay()
+    {
+        if (overlay != null) { overlay.Close(); return; }
+        overlay = new Overlay(() => viewing ?? engine);
+        overlay.Closed2 += () => { overlay = null; overlayBtn.Checked = false; overlayBtn.Invalidate(); };
+        var wa = Screen.FromControl(this).WorkingArea;
+        overlay.Location = new Point(wa.Right - (int)(300 * DeviceDpi / 96f), wa.Top + (int)(40 * DeviceDpi / 96f));
+        overlay.Show();
+    }
+
     void Rebuild()
     {
         if (ClientSize.Width < 2 || ClientSize.Height < 2) return;
@@ -136,11 +157,11 @@ sealed class MainForm : Form, IBackdrop
         hero.SetBounds(pad, y, w, (int)(104 * s)); y += hero.Height + (int)(14 * s);
         tabs.SetBounds(pad, y, tabs.TotalWidth, (int)(36 * s));
         int x = ClientSize.Width - pad, h = (int)(30 * s), top = y + (int)(3 * s);
-        var buttons = viewing != null || loadingView ? new[] { pin, folder, reset, backToLive } : new[] { pin, folder, reset };
+        var buttons = viewing != null || loadingView ? new[] { overlayBtn, pin, folder, reset, backToLive } : new[] { overlayBtn, pin, folder, reset };
         foreach (var b in buttons) { var sz = b.GetPreferredSize(Size.Empty); x -= sz.Width; b.SetBounds(x, top, sz.Width, h); x -= (int)(8 * s); }
         // keep the toolbar buttons clear of the tabs on a narrow window
         bool room = x > tabs.Right;
-        pin.Visible = folder.Visible = reset.Visible = room;
+        overlayBtn.Visible = pin.Visible = folder.Visible = reset.Visible = room;
         backToLive.Visible = room && (viewing != null || loadingView);
         y += tabs.Height + (int)(10 * s);
         bool onBuffs = tabs.Selected == 1;
@@ -305,7 +326,7 @@ sealed class MainForm : Form, IBackdrop
             var (_, fight, rows) = e.Damage();
             var team = rows.FirstOrDefault(r => r.Name == "Team");
             if (team == null || team.Damage <= 0) return null;
-            var chars = rows.Where(r => r.Name != "Team" && !r.Name.StartsWith("Counter") && !r.Name.StartsWith("Anomalies") && !r.Name.EndsWith("(Bangboo)")).OrderByDescending(r => r.Damage).Select(r => r.Name).ToList();
+            var chars = rows.Where(r => r.Name != "Team" && !r.Name.StartsWith("Counter") && !r.Name.StartsWith("#") && !r.Name.StartsWith("Anomalies") && !r.Name.EndsWith("(Bangboo)")).OrderByDescending(r => r.Damage).Select(r => r.Name).ToList();
             info.Length = fight; info.Damage = team.Damage; info.Dps = team.Dps; info.Team = string.Join(", ", chars); info.Top = chars.FirstOrDefault() ?? "";
             var foe = e.Enemies.Values.Select(a => a.Name).FirstOrDefault(); if (foe != null) info.Enemy = ReportData.Pretty(foe.Replace("Monster_", ""));
             return info;

@@ -54,7 +54,7 @@ sealed class Buff
 {
     public string Holder, Name;
     public readonly List<(double s, double e)> Done = new();
-    public int Applications;
+    public int Applications, Peak;
 }
 
 /// <summary>Turns the logger's live rows (damage-live-*.tsv, state.tsv) into damage, DPS and buff uptime.</summary>
@@ -88,6 +88,7 @@ sealed class Engine
     public long FeedRows, StateRows;
     readonly Dictionary<(string holder, string name), Buff> buffs = new();
     readonly Dictionary<string, (Buff buff, double start)> open = new();
+    readonly Dictionary<string, string> abilityOf = new(); // modifier instance -> the set ability it belongs to (state.tsv modN rows)
     static readonly Regex noise = new(@"^(__|Check|AFK|WalkToRun|Reflect|Default)", RegexOptions.Compiled);
     public double Window = 10;
 
@@ -98,7 +99,7 @@ sealed class Engine
             FirstHit = -1; LastT = 0; WallAtLastT = 0; ActiveSecs = 0; LastDmgT = -1; FeedRows = StateRows = 0; TakenTotal = 0;
             Agents.Clear(); Team.Damage = Team.Daze = Team.Buildup = 0; Team.Hits = Team.Crits = 0;
             Team.Recent.Clear(); Team.Skills.Clear();
-            EntityName.Clear(); pending.Clear(); Taken.Clear(); Enemies.Clear(); buffs.Clear(); open.Clear();
+            EntityName.Clear(); pending.Clear(); Taken.Clear(); Enemies.Clear(); buffs.Clear(); open.Clear(); abilityOf.Clear();
         }
     }
 
@@ -169,6 +170,13 @@ sealed class Engine
         int i2 = line.IndexOf('\t', i1 + 1); if (i2 < 0) return;
         var kind = line.AsSpan(i1 + 1, i2 - i1 - 1);
         bool attach = kind.SequenceEqual("modA"), detach = kind.SequenceEqual("modD");
+        if (kind.SequenceEqual("modN"))
+        {
+            // the ability a modifier belongs to: a disc set's buffs all share generic modifier names, so this is what tells them apart
+            var n = line.Split('\t');
+            if (n.Length > 4) lock (Gate) { var ab = setId.IsMatch(n[4]) ? n[4] : setId.IsMatch(n[3]) ? n[3] : ""; if (ab.Length > 0) abilityOf[n[2].ToLowerInvariant()] = ab; }
+            return;
+        }
         if (!attach && !detach) return;
         var f = line.Split('\t');
         if (f.Length < 12) return;
@@ -180,8 +188,9 @@ sealed class Engine
             if (attach)
             {
                 if (open.ContainsKey(self)) return;
+                if (abilityOf.TryGetValue(f[2].ToLowerInvariant(), out var ability)) name = name == "__DEFAULT_MODIFIER" ? ability : ability + " " + name;
                 if (!buffs.TryGetValue((holder, name), out var b)) buffs[(holder, name)] = b = new Buff { Holder = holder, Name = name };
-                b.Applications++; open[self] = (b, t);
+                b.Applications++; open[self] = (b, t); b.Peak = Math.Max(b.Peak, open.Values.Count(o => o.buff == b));
             }
             else if (open.Remove(self, out var o)) o.buff.Done.Add((o.start, t));
         }
@@ -235,6 +244,97 @@ sealed class Engine
             }
             return rows.OrderByDescending(r => r.UptimePct).ThenBy(r => r.Holder).ThenBy(r => r.Buff).ToList();
         }
+    }
+
+    public sealed record SetPart(string Agent, string Set, string Part, double Pct, bool Active, int Stacks, int Peak);
+
+    // What each set's buffs do, from each set's own description and the stats seen in combat logs. A buff is found by the set it belongs to
+    // and its modifier name with the set's number and punctuation removed (the live feed only carries those names).
+    static readonly Dictionary<(int set, string key), string> partNames = new()
+    {
+        [(310, "baseattackratiomodifier01")] = "ATK +9% (skill 1, 6 s)",
+        [(310, "baseattackratiomodifier02")] = "ATK +9% (skill 2, 6 s)",
+        [(310, "baseattackratiomodifier03")] = "ATK +9% (skill 3, 6 s)",
+        [(311, "baseattackratiomodifier")] = "ATK +15% after Ultimate (12 s)",
+        [(312, "")] = "Daze +20% on Basic/Dash/Dodge",
+        [(313, "abnormalresist")] = "Enemy Anomaly RES -20% (own element, 8 s)",
+        [(314, "baseattackratiomodifiercontroller")] = "Trigger cooldown (20 s)",
+        [(314, "baseattackratiomodifiereffect")] = "ATK +25% on switch-in (10 s)",
+        [(316, "addeddamageratiomodifier")] = "Squad DMG +15% (12 s)",
+        [(319, "abilityaddeddamageratiomodifier")] = "Squad DMG +15% (10 s)",
+        [(319, "perfectaidlistener")] = "Assist trigger",
+        [(326, "debuffmodifier")] = "DMG +35% to Assaulted target (12 s)",
+        [(326, "listenermodifier")] = "Assault trigger",
+        [(327, "listenermodifier")] = "Crit Rate +12% (15 s)",
+        [(327, "addedcriticaldamagemodifier")] = "Crit DMG +30% (Anomaly Mastery 115+)",
+        [(328, "stackcounttimermodifier")] = "Astral stacks (15 s)",
+        [(328, "addeddamageratiomodifier")] = "DMG +8% per Astral stack",
+        [(328, "listenermodifier")] = "Astral trigger",
+        [(330, "listenermodifier")] = "AP +45, Ether DMG +25% (8 s)",
+        [(330, "elementmysterymodifier")] = "AP +45 (8 s)",
+        [(330, "etherdamagemodifier")] = "Ether DMG +25% (8 s)",
+        [(331, "buffmodifier")] = "Crit Rate +4% per stack (15 s)",
+        [(331, "skipdefbuffmodifier")] = "Sheer DMG +10% (3 stacks)",
+        [(332, "uniquebuffmodifier")] = "Squad Crit DMG +15% (15 s)",
+        [(332, "uniquebuffmodifierextra")] = "Crit DMG +15% more (CR 50%+)",
+        [(333, "buffmodifier")] = "Basic Attack DMG +20% (25 s)",
+        [(334, "uniquebuffmodifier")] = "Squad DMG +18% (25 s)",
+        [(335, "applycriticaldeltamodifier01")] = "Crit Rate +10%, ATK +10% (30 s)",
+        [(335, "criticaldeltamodifier01")] = "Crit Rate +10% (in Ether Veil)",
+        [(335, "criticaldeltamodifier02")] = "Crit Rate +10% (15 s after Veil)",
+        [(336, "suitmodifier01")] = "AP +36 on Basic hit (8 s)",
+        [(336, "suitmodifier02")] = "DMG +25%, enemy stunned (18 s)",
+        [(337, "suitdamgeupmodifier")] = "Squad DMG +6% per stack (25 s)",
+        [(337, "listenermodifier")] = "Assist trigger",
+        [(338, "buff01modifier")] = "AP +48 on Abloom (30 s)",
+        [(338, "buff02modifier")] = "Anomaly/Disorder DMG +16% on Freeze (30 s)",
+        [(339, "suitdamageupbuff")] = "DMG +18%, Windswept (40 s)",
+        [(339, "suitelementmysterybuff")] = "AP +25 per EX (40 s)",
+        [(341, "suitlimitedbuff")] = "Anomaly DMG +15% (15 s)",
+        [(341, "suitpermanentbuff")] = "AP +50",
+        [(342, "critbuff")] = "Crit Rate +8/16% (DEF 1000/1800)",
+        [(342, "")] = "DMG +15%",
+        [(344, "uniquesharpbuffmodifier")] = "Squad Sharp DMG +8% (25 s)",
+        [(344, "critthresholdmodifier")] = "Crit DMG +30%, Daze +5% (CR 50%+)",
+    };
+
+    static readonly Regex setId = new(@"504(\d{3})\d{2}", RegexOptions.Compiled);
+
+    /// <summary>The modifier part of a set buff's name with the set number and punctuation removed; "" for the set's own marker.</summary>
+    static string PartKey(string buff)
+    {
+        var rest = buff.StartsWith("Suit_Ability_", StringComparison.Ordinal) ? (buff.IndexOf(' ') is int sp && sp > 0 ? buff[(sp + 1)..] : "") : buff;
+        return Regex.Replace(Regex.Replace(rest, @"504\d{5}", ""), @"[^A-Za-z0-9]", "").ToLowerInvariant();
+    }
+
+    static string PartLabel(int set, string buff)
+    {
+        var key = PartKey(buff);
+        if (partNames.TryGetValue((set, key), out var exact)) return exact;
+        foreach (var kv in partNames) if (kv.Key.set == set && kv.Key.key.Length > 0 && key.StartsWith(kv.Key.key)) return kv.Value;
+        if (key.Length == 0) return "Set effect";
+        return Regex.Replace(Regex.Replace(buff.StartsWith("Suit_Ability_", StringComparison.Ordinal) ? buff[(buff.IndexOf(' ') + 1)..] : buff, @"504\d{5}|_", " "), @"(?<=[a-z])(?=[A-Z])", " ").Trim();
+    }
+
+    /// <summary>Every modifier a disc set attaches to each character, one row each: whether it is up now, its uptime, and its stacks (now / most at once).</summary>
+    public List<SetPart> SetUptimes()
+    {
+        var rows = Buffs(false, "");
+        var res = new List<SetPart>();
+        lock (Gate)
+            foreach (var r in rows)
+            {
+                var m = setId.Match(r.Buff); if (!m.Success) continue;
+                var b = buffs.Values.FirstOrDefault(x => x.Name == r.Buff && HolderName(x.Holder) == r.Holder); if (b == null) continue;
+                int now = open.Values.Count(o => o.buff == b), set = int.Parse(m.Groups[1].Value);
+                res.Add(new SetPart(r.Holder, ReportData.SetName(set), PartLabel(set, r.Buff), r.UptimePct, now > 0, now, Math.Max(b.Peak, now)));
+            }
+        // the bare "Set effect" marker only matters when it is all that was seen for that character and set
+        res = res.Where(r => r.Part != "Set effect" || !res.Any(o => o.Agent == r.Agent && o.Set == r.Set && o.Part != "Set effect")).ToList();
+        // a buff the whole squad receives is held by every character: show it once, under "Squad", instead of under each of them
+        res = res.GroupBy(r => (r.Set, r.Part)).SelectMany(g => g.Select(x => x.Agent).Distinct().Count() < 2 ? g.AsEnumerable()
+            : new[] { new SetPart("Squad", g.Key.Set, g.Key.Part, g.Max(x => x.Pct), g.Any(x => x.Active), g.Max(x => x.Stacks), g.Max(x => x.Peak)) }).ToList();
+        return res.OrderBy(r => r.Agent).ThenBy(r => r.Set).ThenBy(r => r.Part).ToList();
     }
 
     static double Union(List<(double s, double e)> spans, double lo, double hi)

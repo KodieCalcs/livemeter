@@ -136,7 +136,7 @@ static class Theme
         }
     }
 
-    public const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter;
+    public const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter;
 
     public static void Draw(Graphics g, string text, Font f, Color c, Rectangle r, bool right = false) =>
         TextRenderer.DrawText(g, text, f, r, c, Flags | (right ? TextFormatFlags.Right : TextFormatFlags.Left));
