@@ -263,7 +263,7 @@ sealed class Engine
         [(316, "addeddamageratiomodifier")] = "Squad DMG +15% (12 s)",
         [(319, "abilityaddeddamageratiomodifier")] = "Squad DMG +15% (10 s)",
         [(319, "perfectaidlistener")] = "Assist trigger",
-        [(326, "debuffmodifier")] = "DMG +35% to Assaulted target (12 s)",
+        [(326, "debuffmodifier")] = "DMG +35% on target (12 s)",
         [(326, "listenermodifier")] = "Assault trigger",
         [(327, "listenermodifier")] = "Crit Rate +12% (15 s)",
         [(327, "addedcriticaldamagemodifier")] = "Crit DMG +30% (Anomaly Mastery 115+)",
@@ -287,7 +287,7 @@ sealed class Engine
         [(337, "suitdamgeupmodifier")] = "Squad DMG +6% per stack (25 s)",
         [(337, "listenermodifier")] = "Assist trigger",
         [(338, "buff01modifier")] = "AP +48 on Abloom (30 s)",
-        [(338, "buff02modifier")] = "Anomaly/Disorder DMG +16% on Freeze (30 s)",
+        [(338, "buff02modifier")] = "Anomaly DMG +16% (30 s)",
         [(339, "suitdamageupbuff")] = "DMG +18%, Windswept (40 s)",
         [(339, "suitelementmysterybuff")] = "AP +25 per EX (40 s)",
         [(341, "suitlimitedbuff")] = "Anomaly DMG +15% (15 s)",
@@ -319,7 +319,7 @@ sealed class Engine
     /// <summary>Every modifier a disc set attaches to each character, one row each: whether it is up now, its uptime, and its stacks (now / most at once).</summary>
     public List<SetPart> SetUptimes()
     {
-        var rows = Buffs(false, "");
+        var rows = Buffs(true, ""); // includes buffs a set puts on the enemy
         var res = new List<SetPart>();
         lock (Gate)
             foreach (var r in rows)
@@ -327,7 +327,9 @@ sealed class Engine
                 var m = setId.Match(r.Buff); if (!m.Success) continue;
                 var b = buffs.Values.FirstOrDefault(x => x.Name == r.Buff && HolderName(x.Holder) == r.Holder); if (b == null) continue;
                 int now = open.Values.Count(o => o.buff == b), set = int.Parse(m.Groups[1].Value);
-                res.Add(new SetPart(r.Holder, ReportData.SetName(set), PartLabel(set, r.Buff), r.UptimePct, now > 0, now, Math.Max(b.Peak, now)));
+                var label = PartLabel(set, r.Buff);
+                if (label.StartsWith("Trigger cooldown", StringComparison.Ordinal) || label.EndsWith(" trigger", StringComparison.Ordinal)) continue; // cooldowns and triggers are not buffs: an uptime means nothing for them
+                res.Add(new SetPart(Agents.ContainsKey(r.Holder) ? r.Holder : "Enemy", ReportData.SetName(set), label, r.UptimePct, now > 0, now, Math.Max(b.Peak, now)));
             }
         // the bare "Set effect" marker only matters when it is all that was seen for that character and set
         res = res.Where(r => r.Part != "Set effect" || !res.Any(o => o.Agent == r.Agent && o.Set == r.Set && o.Part != "Set effect")).ToList();
