@@ -336,6 +336,7 @@ sealed class Row
     public bool Strong, Dot;
     public object Tag;             // what a click on this row refers to
     public Bitmap[] Icons;         // portraits drawn in the blank space of the first column
+    public Bitmap Lead;            // a portrait drawn before the first column's text
 }
 
 sealed class Col
@@ -493,7 +494,15 @@ sealed class Table : GlassControl
             {
                 var (col, x, w) = layout[c]; int ci = Array.IndexOf(cols, col); if (ci >= row.Cells.Length) continue;
                 bool first0 = ci == 0;
-                var r = new Rectangle(x + (first0 && row.Dot ? dotW : 0), y - lift, w - (first0 && row.Dot ? dotW : 0), RowH);
+                int leadW = first0 && row.Lead != null ? (int)(38 * S) : 0, off = (first0 && row.Dot ? dotW : 0) + leadW;
+                if (leadW > 0)
+                {
+                    var lb = new RectangleF(x + (row.Dot ? dotW : 0), y - lift + (RowH - 28 * S) / 2, 28 * S, 28 * S); var st2 = g.Save();
+                    using (var lc = Theme.Round(lb, 8 * S)) g.SetClip(lc, System.Drawing.Drawing2D.CombineMode.Intersect);
+                    float kf = Math.Min(lb.Width / row.Lead.Width, lb.Height / row.Lead.Height), fw2 = row.Lead.Width * kf, fh2 = row.Lead.Height * kf;
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.DrawImage(row.Lead, new RectangleF(lb.X + (lb.Width - fw2) / 2, lb.Y + (lb.Height - fh2) / 2, fw2, fh2)); g.Restore(st2);
+                }
+                var r = new Rectangle(x + off, y - lift, w - off, RowH);
                 var color = first0 || col.Emphasis ? Theme.Text : Theme.Dim;
                 Theme.Draw(g, row.Cells[ci], (first0 && BoldFirst) || row.Strong || col.Emphasis ? strong : body, color, r, !col.Left);
             }
