@@ -91,6 +91,7 @@ sealed class MainForm : Form, IBackdrop
         int sz = Arg("--size"); if (sz >= 0 && sz + 1 < args.Length) { customSize = true; var p = args[sz + 1].Split('x'); ClientSize = new Size(int.Parse(p[0]), int.Parse(p[1])); }
         int op = Arg("--open"); if (op >= 0 && op + 1 < args.Length && int.TryParse(args[op + 1], out var which)) autoOpen = which;
         int cs = Arg("--ctl"); if (cs >= 0 && cs + 1 < args.Length) { var pp = args[cs + 1].Split(','); tabs.Selected = 6; Shown += (_, _) => { ctl.ShowPage(int.Parse(pp[0])); if (pp.Length > 1) ctl.DevMode(int.Parse(pp[1])); }; }
+        int cn = Arg("--ctlscan"); if (cn >= 0 && cn + 1 < args.Length) { tabs.Selected = 6; var img = args[cn + 1]; Shown += (_, _) => ctl.DevScan(img); }
         int cp = Arg("--ctlpopup"); if (cp >= 0 && cp + 1 < args.Length) { tabs.Selected = 6; var pth = args[cp + 1]; Shown += (_, _) => ctl.DevPopup(pth); return; }
         int sc = Arg("--scroll"); if (sc >= 0 && sc + 1 < args.Length && float.TryParse(args[sc + 1], out var scrollTo)) report.InitialScroll = scrollTo;
         int hv = Arg("--hover"); PointF? hoverAt = null; if (hv >= 0 && hv + 1 < args.Length) { var hp = args[hv + 1].Split(','); hoverAt = new PointF(float.Parse(hp[0]), float.Parse(hp[1])); }
@@ -105,7 +106,7 @@ sealed class MainForm : Form, IBackdrop
         }
         int sh = Arg("--shot"); if (sh < 0 || sh + 1 >= args.Length) return;
         var path = args[sh + 1];
-        var once = new System.Windows.Forms.Timer { Interval = autoOpen >= 0 ? 7500 : 3500 };
+        int dl = Arg("--delay"); var once = new System.Windows.Forms.Timer { Interval = dl >= 0 && dl + 1 < args.Length ? int.Parse(args[dl + 1]) : autoOpen >= 0 ? 7500 : 3500 };
         once.Tick += (_, _) =>
         {
             once.Stop();

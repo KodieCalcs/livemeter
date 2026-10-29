@@ -194,6 +194,26 @@ sealed class Badge : GlassControl
     }
 }
 
+/// <summary>The picture being read, fitted into a rounded box; empty, it says what to do.</summary>
+sealed class PictureBox2 : GlassControl
+{
+    public Bitmap Image; public string Hint = "";
+    protected override void Paint2(Graphics g)
+    {
+        var box = new RectangleF(1, 1, Width - 2, Height - 2);
+        Theme.Fill(g, box, 12 * S, Theme.Field); Theme.Glass(g, box, 12 * S, fill: 3, lift: 0);
+        if (Image == null)
+        {
+            TextRenderer.DrawText(g, Hint, F(10f), new Rectangle((int)(16 * S), 0, Width - (int)(32 * S), Height), Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            return;
+        }
+        var st = g.Save(); using (var clip = Theme.Round(box, 12 * S)) g.SetClip(clip, System.Drawing.Drawing2D.CombineMode.Intersect);
+        float k = Math.Min((box.Width - 12 * S) / Image.Width, (box.Height - 12 * S) / Image.Height), iw = Image.Width * k, ih = Image.Height * k;
+        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+        g.DrawImage(Image, new RectangleF(box.X + (box.Width - iw) / 2, box.Y + (box.Height - ih) / 2, iw, ih)); g.Restore(st);
+    }
+}
+
 /// <summary>A light and a line: whether the game server is running, and whether rmctl was found.</summary>
 sealed class ServerChip : GlassControl
 {
@@ -245,7 +265,7 @@ sealed class CtlTab : GlassControl
     readonly Pill giveWeapon = new("Give W-Engine");
     string weaponName = "";
     // disc
-    readonly Segment discMode = new("One disc", "Full set");
+    readonly Segment discMode = new("One disc", "Full set", "Copy Set");
     readonly Field setSearch = new("Search disc sets"); readonly Table setTable = new(new Col("DISC SET", 0, true), new Col("ID", 70)) { Empty = "No set matches", BoldFirst = true, Clickable = true };
     readonly Badge setBadge = new();
     readonly Caption slotCap = new("Slot"), dLevelCap = new("Level"), mainCap = new("Main stat"), subCap = new("Substats   (rolls per stat)"), setIdCap = new("Disc set id  (type any id)");
@@ -264,6 +284,15 @@ sealed class CtlTab : GlassControl
     readonly Table planTable = new(new Col("DISC AND SUBSTATS", 0, true)) { Empty = "Pick a preset to see the six discs", BoldFirst = false };
     readonly Pill makeSet = new("Make all 6 discs");
     readonly List<(string main, List<(string stat, int rolls)> subs)> plan = new();
+    // copy set (read a picture of six discs)
+    readonly Pill scanOpen = new("Open picture…"), scanPaste = new("Paste picture"), scanMake = new("Make these discs"), scanHoyo = new("From HoYoLAB");
+    readonly PictureBox2 scanPic = new() { Hint = "Open a picture of the six discs, paste one, or drag it here" };
+    readonly Caption scanState = new("Pick or drop a screenshot of the six discs", true) { Size = 10f };
+    readonly Caption scanNote = new("") { Size = 9.5f, Wrap = true };
+    readonly Table scanTable = new(new Col("DISCS READ  (click one to correct it)", 0, true)) { Empty = "Nothing read yet", BoldFirst = false, Clickable = true };
+    readonly Caption edTitle = new("", true) { Size = 10f, Wrap = true }, edSubCap = new("Substats  (rolls added by upgrades)");
+    readonly Choice edSet = new() { Prefix = "Set" }, edMain = new() { Prefix = "Main stat" }; readonly Choice[] edSub = new Choice[4]; readonly Segment[] edRolls = new Segment[4]; readonly Segment edLevel = new("5", "10", "15");
+    readonly List<ScannedDisc> scanned = new(); int scanSel = -1; bool loadingEd;
     // hadal
     readonly Table hadalTable = new(new Col("ENTRANCE", 0, true), new Col("TYPE", 200, true, priority: 5)) { Empty = "", BoldFirst = true, Clickable = true };
     readonly Caption hadalPick = new("Pick an entrance", true), zoneCap = new("Zone id");
@@ -280,12 +309,14 @@ sealed class CtlTab : GlassControl
         Reg(0, agentSearch, agentTable, agentBadge, mindCap, mind, agentIdCap, agentId, applyMind);
         Reg(1, weaponSearch, weaponTable, weaponBadge, weaponLvlCap, weaponLevel, phaseCap, phase, modInfo, weaponIdCap, weaponId, giveWeapon);
         Reg(2, discMode, setSearch, setTable, setBadge, slotCap, slot, dLevelCap, discLevel, mainCap, mainStat, subCap, makeDisc, setIdCap, setId,
-            presetCap, preset, set4, set4Id, set2, set2Id, mainsCap, mains[0], mains[1], mains[2], fLevelCap, fullLevel, totalA, totalB, planTable, makeSet);
+            presetCap, preset, set4, set4Id, set2, set2Id, mainsCap, mains[0], mains[1], mains[2], fLevelCap, fullLevel, totalA, totalB, planTable, makeSet,
+            scanOpen, scanPaste, scanHoyo, scanMake, scanPic, scanState, scanNote, scanTable, edTitle, edSubCap, edSet, edMain, edLevel);
         for (int i = 0; i < 4; i++)
         {
             subStat[i] = new Choice { Placeholder = "(none)" }; subRolls[i] = new Segment("0", "1", "2", "3", "4", "5");
             Reg(2, subStat[i], subRolls[i]);
         }
+        for (int i = 0; i < 4; i++) { edSub[i] = new Choice { Placeholder = "(none)" }; edRolls[i] = new Segment("0", "1", "2", "3", "4", "5"); Reg(2, edSub[i], edRolls[i]); }
         Reg(3, hadalTable, hadalPick, zoneCap, zoneBox, setHadal, hadalHint);
         foreach (var c in Controls.Cast<Control>().ToList()) c.BackColor = Theme.Bg;
 
@@ -326,6 +357,16 @@ sealed class CtlTab : GlassControl
         for (int i = 0; i < 4; i++) { subStat[i].SetItems(new[] { "(none)" }.Concat(CtlData.Subs())); subStat[i].Selected = "(none)"; }
         makeDisc.Click += (_, _) => MakeDisc();
         ShowSet();
+        // copy set
+        edSet.SetItems(CtlData.Disks.Keys); edLevel.Selected = 2;
+        scanOpen.Click += (_, _) => OpenPicture();
+        scanPaste.Click += (_, _) => PastePicture();
+        scanMake.Click += (_, _) => MakeScanned();
+        scanHoyo.Click += (_, _) => FromHoyo();
+        scanTable.RowClicked += i => SelectScanned(i);
+        edSet.Changed += EditChanged; edMain.Changed += EditChanged; edLevel.SelectedChanged += (_, _) => EditChanged();
+        for (int i = 0; i < 4; i++) { edSub[i].SetItems(new[] { "(none)" }.Concat(CtlData.Subs())); edSub[i].Selected = "(none)"; edSub[i].Changed += EditChanged; edRolls[i].SelectedChanged += (_, _) => EditChanged(); }
+        foreach (var c in new Control[] { this, scanPic, scanTable }) { c.AllowDrop = true; c.DragEnter += PictureDragEnter; c.DragDrop += PictureDrop; }
         // full set
         preset.SetItems(CtlData.Spreads.Select(s => s.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase)); preset.Selected = "";
         set4.SetItems(CtlData.Disks.Keys); set2.SetItems(CtlData.Disks.Keys);
@@ -415,7 +456,7 @@ sealed class CtlTab : GlassControl
                     foreach (var c in new Control[] { setSearch, setTable, setBadge, slotCap, slot, dLevelCap, discLevel, mainCap, mainStat, subCap, makeDisc, setIdCap, setId }) c.Visible = true;
                     for (int i = 0; i < 4; i++) subStat[i].Visible = subRolls[i].Visible = true;
                 }
-                else
+                else if (discMode.Selected == 1)
                 {
                     int cw = Math.Min(P(330), (int)(w * 0.36)), idw = P(110);
                     presetCap.SetBounds(0, top, cw + idw + gap, P(22)); preset.SetBounds(0, top + P(24), cw, P(34));
@@ -428,6 +469,26 @@ sealed class CtlTab : GlassControl
                     planTable.SetBounds(px, top + P(98), w - px, bottom - top - P(98) - P(46));
                     Place(makeSet, px, bottom - P(38)); fLevelCap.SetBounds(makeSet.Right + P(28), bottom - P(31), P(50), P(22)); fullLevel.SetBounds(fLevelCap.Right + P(4), bottom - P(38), fullLevel.TotalWidth, h);
                     foreach (var c in new Control[] { presetCap, preset, set4, set4Id, set2, set2Id, mainsCap, mains[0], mains[1], mains[2], fLevelCap, fullLevel, totalA, totalB, planTable, makeSet }) c.Visible = true;
+                }
+                else
+                {
+                    int pw = Math.Min(P(300), (int)(w * 0.24));
+                    Place(scanOpen, 0, top); Place(scanPaste, scanOpen.Right + gap, top); Place(scanHoyo, scanPaste.Right + gap, top);
+                    scanPic.SetBounds(0, top + P(44), scanHoyo.Right, bottom - top - P(44));
+                    int mx = scanHoyo.Right + P(24), tw = Math.Max(P(340), (int)((w - mx) * 0.5));
+                    scanState.SetBounds(mx, top, w - mx, P(26)); scanNote.SetBounds(mx, top + P(28), w - mx, P(40));
+                    int ty = top + P(74), th = Math.Min(bottom - ty - P(46), P(34) + 6 * P(40) + P(10));
+                    scanTable.SetBounds(mx, ty, tw, th);
+                    Place(scanMake, mx, bottom - P(38));
+                    int ex = mx + tw + P(24), ew = Math.Max(P(240), w - ex), side = Math.Max(edLevel.TotalWidth, edRolls[0].TotalWidth) + P(12), ecw = Math.Clamp(ew - side, P(150), P(300));
+                    edTitle.SetBounds(ex, ty, ew, P(44));
+                    edSet.SetBounds(ex, ty + P(50), ecw, P(34)); edLevel.SetBounds(ex + ecw + P(12), ty + P(48), edLevel.TotalWidth, h);
+                    edMain.SetBounds(ex, ty + P(92), ecw, P(34));
+                    edSubCap.SetBounds(ex, ty + P(136), ew, P(22));
+                    for (int i = 0; i < 4; i++) { int sy = ty + P(160) + i * P(40); edSub[i].SetBounds(ex, sy, ecw, P(34)); edRolls[i].SetBounds(ex + ecw + P(12), sy - P(2), edRolls[i].TotalWidth, h); }
+                    foreach (var c in new Control[] { scanOpen, scanPaste, scanHoyo, scanMake, scanPic, scanState, scanNote, scanTable }) c.Visible = true;
+                    bool picked = scanSel >= 0; foreach (var c in new Control[] { edTitle, edSubCap, edSet, edMain, edLevel }) c.Visible = picked;
+                    for (int i = 0; i < 4; i++) edSub[i].Visible = edRolls[i].Visible = picked;
                 }
                 discMode.Visible = true; break;
             case 3:
@@ -594,6 +655,163 @@ sealed class CtlTab : GlassControl
         }
     }
 
+    // ---------- copy set: read a picture of six discs ----------
+    static byte[] BitmapBytes(Image img) { using var ms = new MemoryStream(); img.Save(ms, System.Drawing.Imaging.ImageFormat.Png); return ms.ToArray(); }
+
+    void OpenPicture()
+    {
+        using var d = new OpenFileDialog { Filter = "Pictures|*.png;*.jpg;*.jpeg;*.webp;*.bmp|All files|*.*", Title = "Pick a picture of the six discs" };
+        if (d.ShowDialog() != DialogResult.OK) return;
+        try { Scan(File.ReadAllBytes(d.FileName)); } catch (Exception ex) { Err("couldn't open that picture: " + ex.Message); }
+    }
+    void PastePicture()
+    {
+        try
+        {
+            if (Clipboard.ContainsFileDropList()) { var f = Clipboard.GetFileDropList().Cast<string>().FirstOrDefault(); if (f != null) { Scan(File.ReadAllBytes(f)); return; } }
+            if (Clipboard.ContainsImage()) { using var img = Clipboard.GetImage(); Scan(BitmapBytes(img)); return; }
+            Err("there's no picture on the clipboard");
+        }
+        catch (Exception ex) { Err("couldn't paste that: " + ex.Message); }
+    }
+    void PictureDragEnter(object sender, DragEventArgs e) { e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetDataPresent(DataFormats.Bitmap) ? DragDropEffects.Copy : DragDropEffects.None; }
+    void PictureDrop(object sender, DragEventArgs e)
+    {
+        try
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0) Scan(File.ReadAllBytes(files[0]));
+            else if (e.Data.GetData(DataFormats.Bitmap) is Image img) Scan(BitmapBytes(img));
+        }
+        catch (Exception ex) { Err("couldn't open that: " + ex.Message); }
+    }
+
+    bool scanning;
+    public async void Scan(byte[] bytes)
+    {
+        if (scanning) return; scanning = true;
+        discMode.Selected = 2; ShowPage(2);
+        scanState.Text = "Reading the picture…"; scanNote.Text = "This takes a few seconds."; scanned.Clear(); scanSel = -1; scanTable.SetRows(new List<Row>()); LayoutAll();
+        try
+        {
+            var r = await Task.Run(() => DiscScan.ScanAsync(bytes));
+            scanPic.Image = r.Preview; scanPic.Invalidate();
+            scanned.AddRange(r.Discs);
+            foreach (var w in r.Warnings) Err(w);
+            int bad = scanned.Count(d => !d.Ok || d.Notes.Count > 0);
+            scanState.Text = scanned.Count == 0 ? "No discs found in that picture" : $"Read {scanned.Count} disc(s)" + (bad > 0 ? $"  -  {bad} to check" : "  -  all look right");
+            scanNote.Text = r.Warnings.Count > 0 ? string.Join("   ", r.Warnings) : "Click a disc to see what was read and fix anything. The picture is only a guess at the text, so check the substats before making them.";
+            RefreshScanTable(); if (scanned.Count > 0) SelectScanned(scanned.FindIndex(d => !d.Ok || d.Notes.Count > 0) is var f && f >= 0 ? f : 0);
+        }
+        catch (Exception ex) { scanState.Text = "Couldn't read that picture"; Err("scan failed: " + ex.Message); }
+        finally { scanning = false; LayoutAll(); }
+    }
+
+    static string DiscText(ScannedDisc d) => $"{(d.Notes.Count > 0 || !d.Ok ? "(check)  " : "")}[{d.Slot}]  {d.SetName}{(d.Level != 15 ? $"  Lv {d.Level}" : "")}  ·  {d.Main}   " + string.Join("   ", d.Subs.Select(s => s.rolls > 0 ? $"{s.stat} +{s.rolls}" : s.stat));
+    void RefreshScanTable() => scanTable.SetRows(scanned.Select((d, i) => new Row { Bar = -1, Cells = new[] { DiscText(d) }, Tag = i, Dot = i == scanSel, Color = Theme.Accent }).ToList());
+
+    void SelectScanned(int i)
+    {
+        if (i < 0 || i >= scanned.Count) return;
+        scanSel = i; var d = scanned[i]; loadingEd = true;
+        edTitle.Text = $"Disc [{d.Slot}]" + (d.Notes.Count > 0 ? "  -  " + string.Join("; ", d.Notes) : "");
+        edSet.Selected = CtlData.Disks.ContainsKey(d.SetName) ? d.SetName : ""; edLevel.Selected = d.Level >= 15 ? 2 : d.Level >= 10 ? 1 : 0;
+        edMain.SetItems(CtlData.MainsFor(d.Slot)); edMain.Selected = edMain.Items.Contains(d.Main) ? d.Main : "";
+        for (int k = 0; k < 4; k++)
+        {
+            if (k < d.Subs.Count) { edSub[k].Selected = d.Subs[k].stat; edRolls[k].Selected = Math.Clamp(d.Subs[k].rolls, 0, 5); }
+            else { edSub[k].Selected = "(none)"; edRolls[k].Selected = 0; }
+        }
+        loadingEd = false; RefreshScanTable(); LayoutAll();
+    }
+
+    void EditChanged()
+    {
+        if (loadingEd || scanSel < 0 || scanSel >= scanned.Count) return;
+        var d = scanned[scanSel];
+        if (CtlData.Disks.TryGetValue(edSet.Selected, out var id)) { d.SetName = edSet.Selected; d.SetId = id; }
+        d.Level = new[] { 5, 10, 15 }[edLevel.Selected]; d.Main = edMain.Selected;
+        d.Subs = Enumerable.Range(0, 4).Where(k => edSub[k].Selected.Length > 0 && edSub[k].Selected != "(none)").Select(k => (edSub[k].Selected, edRolls[k].Selected)).ToList();
+        d.Notes.Clear(); RefreshScanTable();
+    }
+
+    void MakeScanned()
+    {
+        if (!Uid(out _)) return;
+        if (scanned.Count == 0) { Err("read a picture first"); return; }
+        foreach (var d in scanned) if (!d.Ok) { Err($"disc [{d.Slot}] has no set or main stat: click it and fill them in"); return; }
+        if (scanned.Count < 6) Info($"only {scanned.Count} of the 6 discs were read; making those");
+        var all = new List<string[]>();
+        foreach (var d in scanned)
+        {
+            var main = CtlData.Find(d.Main); if (main?.Main == null) { Err($"disc [{d.Slot}]: {d.Main} can't be a main stat"); return; }
+            var subs = new List<(int, int, int)>();
+            foreach (var (stat, rolls) in d.Subs) { var st = CtlData.Find(stat); if (st?.Sub == null) { Err($"disc [{d.Slot}]: {stat} can't be a substat"); return; } subs.Add((st.Id, st.Sub.Value, rolls)); }
+            all.Add(Args(d.SetId * 100L + 40 + d.Slot, d.Level, main.Id, main.Main.Value, subs).ToArray());
+        }
+        foreach (var a in all) Run(a);
+    }
+
+    // ---------- copy set: discs straight from a HoYoLAB account (cookie values pasted once) ----------
+    /// <summary>Asks for the two cookie values; true when some are saved afterwards.</summary>
+    bool HoyoCookie(string problem = null)
+    {
+        using var f = new HoyoSetupForm(S, DeviceDpi, problem); f.ShowDialog(FindForm());
+        if (f.Changed) Info(HoyoApi.Saved ? "HoYoLAB cookie saved" : "HoYoLAB cookie removed");
+        return HoyoApi.Saved;
+    }
+
+    bool hoyoBusy;
+    async void FromHoyo()
+    {
+        if (hoyoBusy) return;
+        if (!HoyoApi.Saved && !HoyoCookie()) return;
+        hoyoBusy = true; discMode.Selected = 2; ShowPage(2);
+        try
+        {
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                var login = HoyoApi.Load(); if (login == null) { Err("couldn't read the saved cookie: paste it again"); if (!HoyoCookie()) return; continue; }
+                scanState.Text = "Asking HoYoLAB for your agents…"; scanNote.Text = ""; LayoutAll();
+                try
+                {
+                    var role = await HoyoApi.FindRole(login.Value);
+                    var agents = await HoyoApi.Agents(login.Value, role);
+                    scanState.Text = $"Your account (uid {role.uid}) has {agents.Count} agents"; scanNote.Text = "Pick one and its six discs are read.";
+                    var names = agents.Select(a => a.Level > 0 ? $"{a.Name}   Lv {a.Level}" : a.Name).ToList();
+                    hoyoBusy = false;
+                    PickPopup.Open(scanHoyo, names, "", v => _ = LoadHoyoAgent(login.Value, role, agents[names.IndexOf(v)]));
+                    return;
+                }
+                catch (HoyoApi.CookieRejected ex)
+                {
+                    scanState.Text = "HoYoLAB didn't accept the cookie"; Err(ex.Message);
+                    if (attempt == 0 && HoyoCookie(ex.Message)) continue; return;
+                }
+                catch (Exception ex) { scanState.Text = "Couldn't reach your HoYoLAB account"; Err(ex.Message); SaveRaw(); return; }
+            }
+        }
+        finally { hoyoBusy = false; LayoutAll(); }
+    }
+
+    async Task LoadHoyoAgent((string uid, string token) login, (string uid, string server) role, HoyoApi.Agent agent)
+    {
+        hoyoBusy = true; scanState.Text = $"Reading {agent.Name}'s discs…";
+        try
+        {
+            var discs = await HoyoApi.Discs(login, role, agent.Id);
+            scanned.Clear(); scanned.AddRange(discs); scanSel = -1; scanPic.Image = Portraits.For(agent.Name); scanPic.Hint = $"From HoYoLAB: {agent.Name}"; scanPic.Invalidate();
+            int bad = scanned.Count(d => !d.Ok || d.Notes.Count > 0);
+            scanState.Text = scanned.Count == 0 ? $"{agent.Name} has no discs equipped" : $"{agent.Name}: {scanned.Count} disc(s)" + (bad > 0 ? $"  -  {bad} to check" : "");
+            scanNote.Text = "These come straight from your account. Click a disc to look at it or change anything, then make them.";
+            RefreshScanTable(); if (scanned.Count > 0) SelectScanned(0);
+        }
+        catch (Exception ex) { scanState.Text = "Couldn't read those discs"; Err(ex.Message); SaveRaw(); }
+        finally { hoyoBusy = false; LayoutAll(); }
+    }
+
+    /// <summary>The last answer from HoYoLAB, kept for troubleshooting. It holds game data only, never the cookie.</summary>
+    static void SaveRaw() { try { if (HoyoApi.LastRaw.Length > 0) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "livemeter-hoyolab-lastanswer.json"), HoyoApi.LastRaw); } catch { } }
+
     // ---------- rmctl ----------
     bool Uid(out string u)
     {
@@ -663,6 +881,7 @@ sealed class CtlTab : GlassControl
     }
 
     public void RunDev(params string[] args) => Run(args);
+    public void DevScan(string path) { Scan(File.ReadAllBytes(path)); }
     public void DevPopup(string path)
     {
         discMode.Selected = 1; ShowPage(2); preset.Selected = "Corin";

@@ -4,3 +4,7 @@ publish/
 .vs/
 *.user
 livemeter-folder.txt
+# files LiveMeter writes next to the exe: they hold your own settings and login values, never commit them
+livemeter-hoyolab.dat
+livemeter-hoyolab-lastanswer.json
+livemeter-ctl.txt

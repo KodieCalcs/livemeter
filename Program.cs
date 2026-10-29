@@ -11,6 +11,17 @@ static class Program
         // Headless check: LiveMeter.exe --dump <damage-live.tsv> <state.tsv|-> <out.txt>
         if (args.Length >= 4 && args[0] == "--dump") return Dump(args[1], args[2], args[3]);
         if (args.Length >= 3 && args[0] == "--reportdump") return ReportDump(args[1], args[2]);
+        if (args.Length >= 3 && args[0] == "--scan")
+        {
+            ScanResult r;
+            try { r = Task.Run(() => DiscScan.ScanAsync(File.ReadAllBytes(args[1]))).GetAwaiter().GetResult(); }
+            catch (Exception ex) { File.WriteAllText(args[2], ex.ToString()); return 1; }
+            var sb2 = new System.Text.StringBuilder();
+            foreach (var d in r.Discs) sb2.AppendLine($"[{d.Slot}] {d.SetName} ({d.SetId}) Lv{d.Level} main={d.Main} subs={string.Join(", ", d.Subs.Select(x => x.stat + " +" + x.rolls))} notes={string.Join("; ", d.Notes)}");
+            foreach (var w in r.Warnings) sb2.AppendLine("WARN " + w);
+            sb2.AppendLine("--- raw ---"); foreach (var l in r.Lines) sb2.AppendLine(l);
+            File.WriteAllText(args[2], sb2.ToString()); return 0;
+        }
         ApplicationConfiguration.Initialize();
         Application.Run(new MainForm(args));
         return 0;
