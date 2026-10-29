@@ -19,7 +19,7 @@ sealed class MainForm : Form, IBackdrop
     readonly Engine engine = new();
     readonly Hero hero = new();
     readonly Segment tabs = new("Damage", "Buff uptime", "Skills", "Damage taken", "Battles", "Report", "CTL");
-    readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top") { Toggle = true }, overlayBtn = new("Overlay") { Toggle = true }, backToLive = new("Back to live");
+    readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top"), overlayBtn = new("Overlay"), backToLive = new("Back to live");
     readonly Field filter = new("Filter by buff or character");
     readonly Pill allBuffs = new("All holders and system buffs") { Toggle = true };
     readonly Table damage, buffs, skills, taken, battles;
@@ -67,7 +67,7 @@ sealed class MainForm : Form, IBackdrop
         tabs.SelectedChanged += (_, _) => { LayoutAll(); Refresh2(); };
         reset.Click += (_, _) => { engine.Reset(); Refresh2(); };
         folder.Click += (_, _) => PickFolder();
-        pin.Click += (_, _) => TopMost = pin.Checked;
+        pin.Click += (_, _) => TopMost = !TopMost; // no lit state: it could fall out of step with the window
         overlayBtn.Click += (_, _) => ToggleOverlay();
         backToLive.Click += (_, _) => { viewing = null; viewingName = viewingPath = ""; report.SetData(null); currentReport = null; if (tabs.Selected == 5) tabs.Selected = 0; LayoutAll(); Refresh2(); };
         allBuffs.Click += (_, _) => Refresh2();
@@ -150,7 +150,7 @@ sealed class MainForm : Form, IBackdrop
     {
         if (overlay != null) { overlay.Close(); return; }
         overlay = new Overlay(() => viewing ?? engine);
-        overlay.Closed2 += () => { overlay = null; overlayBtn.Checked = false; overlayBtn.Invalidate(); };
+        overlay.Closed2 += () => overlay = null;
         var wa = Screen.FromControl(this).WorkingArea;
         overlay.Location = new Point(wa.Right - (int)(300 * DeviceDpi / 96f), wa.Top + (int)(40 * DeviceDpi / 96f));
         overlay.Show();
