@@ -64,7 +64,7 @@ sealed class MainForm : Form, IBackdrop
 
         foreach (Control c in new Control[] { hero, tabs, reset, folder, pin, overlayBtn, backToLive, filter, allBuffs, damage, buffs, skills, taken, battles, report, ctl, footer }) { c.BackColor = Theme.Bg; Controls.Add(c); }
         footer.Content = PaintFooter;
-        tabs.SelectedChanged += (_, _) => { LayoutAll(); Refresh2(); };
+        tabs.SelectedChanged += (_, _) => { OpenLatestReport(); LayoutAll(); Refresh2(); };
         reset.Click += (_, _) => { engine.Reset(); Refresh2(); };
         folder.Click += (_, _) => PickFolder();
         pin.Click += (_, _) => TopMost = !TopMost; // no lit state: it could fall out of step with the window
@@ -322,6 +322,15 @@ sealed class MainForm : Form, IBackdrop
         }
         battleItems = items.OrderByDescending(i => i.Started).ToList();
         if (autoOpen >= 0 && battleItems.Count > autoOpen) { var b = battleItems[autoOpen]; autoOpen = -1; OpenBattle(b); }
+        OpenLatestReport();
+    }
+
+    void OpenLatestReport()
+    {
+        if (tabs.Selected != 5 || loadingView || currentReport != null || viewingPath.Length > 0) return;
+        var latest = battleItems.FirstOrDefault(b => File.Exists(Path.Combine(b.Folder, "combat-log.json")));
+        if (latest != null) OpenBattle(latest);
+        else report.Message = "No generated battle report yet. Complete a fight and wait for its report, or choose a battle from the Battles tab.";
     }
 
     /// <summary>Summarise one battle folder for the list: from its combat-log.json when it has one (so the numbers agree with its report), else from its live feed.</summary>

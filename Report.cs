@@ -49,6 +49,7 @@ sealed class ReportData
     public string Name = "", Enemy = "";
     public double Duration, TotalDamage, TotalDaze;
     public long? Score;
+    public bool BuffEffectsUnavailable;
     public double CritPct => Hits.Count(h => h.Dmg > 0) is var n && n > 0 ? Hits.Count(h => h.Dmg > 0 && h.Crit) * 100.0 / n : 0;
     public List<RMember> Members = new();
     public List<RHit> Hits = new();
@@ -113,6 +114,7 @@ sealed class ReportData
         public int Ix(string c) => Cols.IndexOf(c);
         public JsonElement Cell(JsonElement[] r, int ci)
         {
+            if (ci < 0 || ci >= r.Length) return default;
             var v = r[ci];
             if (ci >= 0 && Dict.TryGetValue(Cols[ci], out var d) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var k) && k >= 0 && k < d.Count) return d[k];
             return v;
@@ -138,6 +140,8 @@ sealed class ReportData
         using var doc = JsonDocument.Parse(File.ReadAllBytes(logPath));
         var root = doc.RootElement;
         var r = new ReportData { Name = name, Duration = root.TryGetProperty("durationSeconds", out var du) ? D(du) : 0, Score = ReadScore(folder) };
+        r.BuffEffectsUnavailable = root.TryGetProperty("capture", out var capture)
+            && capture.TryGetProperty("detailedStatSources", out var detailed) && detailed.ValueKind == JsonValueKind.False;
 
         var h = Read(root.GetProperty("hits"));
         int iT = h.Ix("time_s"), iA = h.Ix("attacker"), iTg = h.Ix("target"), iSid = h.Ix("skill_id"), iAb = h.Ix("ability"), iTags = h.Ix("attack_tags"), iDm = h.Ix("damage"),
@@ -226,7 +230,7 @@ sealed class ReportData
             var pb = Directory.EnumerateFiles(folder, "endbattle_*.pb").FirstOrDefault(); if (pb == null) return null;
             var b = File.ReadAllBytes(pb); int i = 0;
             while (Next(b, ref i, out var f, out var w, out _, out var inner))
-                if (f == 6 && w == 2)
+                if ((f == 2 || f == 6) && w == 2)
                 {
                     int j = 0;
                     while (Next(inner, ref j, out var f2, out var w2, out var v2, out _)) if (f2 == 27 && w2 == 0) return (long)v2;
@@ -411,8 +415,9 @@ sealed class ReportData
         var members = Members.Select(m => m.Name).ToHashSet();
         foreach (var ((buff, holder), list) in spansBy)
         {
-            if (!effects.TryGetValue(buff, out var eff0)) continue; // internal modifiers with no stat effect are not buffs a player cares about
-            var eff = eff0.Where(x => Shown(x.stat, x.val)).ToList();
+            bool unmeasured = !effects.TryGetValue(buff, out var eff0);
+            if (unmeasured && !BuffEffectsUnavailable) continue;
+            var eff = unmeasured ? new List<(string stat, double val)> { ("", 0) } : eff0.Where(x => Shown(x.stat, x.val)).ToList();
             if (eff.Count == 0) continue;
             var merged = Merge(list);
             double up = merged.Sum(x => x.e - x.s);
@@ -429,7 +434,7 @@ sealed class ReportData
             foreach (var (stat, val) in eff)
                 Buffs.Add(new RBuff
                 {
-                    Name = Pretty(buff), Holder = holder, Effect = EffectText(stat, val), Group = group, Spans = merged,
+                    Name = Pretty(buff), Holder = holder, Effect = unmeasured ? "Effect not recorded" : EffectText(stat, val), Group = group, Spans = merged,
                     Uptime = Duration > 0 ? up / Duration * 100 : 0, DamageShare = TotalDamage > 0 ? dmgIn / TotalDamage * 100 : 0, BuildupShare = buildupTotal > 0 ? buIn / buildupTotal * 100 : 0,
                     UpInStun = Share(upIn, stunTime), UpOutStun = Share(upOut, outTime), DmgInStun = Share(dIs, dmgStun), DmgOutStun = Share(dOs, dmgOut), BuInStun = Share(bIs, buStun), BuOutStun = Share(bOs, buOut),
                 });

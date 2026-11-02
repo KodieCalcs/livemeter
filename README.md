@@ -1,6 +1,6 @@
 # LiveMeter
 
-A live damage meter for the **Zenless Zone Zero CNBetaWin3.4.1** combat logger. Keep it open on a second monitor while you fight: it shows damage, DPS and buff uptime as the fight happens, and keeps a report for every battle you have finished.
+A live damage meter for the **Zenless Zone Zero CNBetaWin3.4.2** combat logger, with support for existing 3.4.1 reports. Keep it open on a second monitor while you fight: it shows damage, DPS and buff uptime as the fight happens, and keeps a report for every battle you have finished.
 
 It is a Windows desktop app. It only **reads** the logger's `Combat Logs` folder and never writes to it.
 
@@ -26,7 +26,7 @@ The **Battles** list shows each team's portraits beside the battle name, and eac
 To **run** it:
 
 - Windows 10 or 11.
-- The CNBetaWin3.4.1 client set up with the patch and a logger that writes the live feed. Use one of these branches (they hold the same logger):
+- The CNBetaWin3.4.2 client set up with the patch and a logger that writes the live feed. Use one of these branches (they hold the same logger):
   - [kaysanrooms, branch `kaysanroomswithparse`](https://gitlab.com/na-group9403544/kaysanrooms/-/tree/kaysanroomswithparse): the server, the client patch and the logger together. This is the easy route: run `Build.cmd`, then `Play.cmd`.
   - [kaysanpatch, branch `kaysanpatchlog`](https://gitlab.com/na-group9403544/kaysanpatch/-/tree/kaysanpatchlog): just the client patch and logger, if you already run the server.
 - [Node.js](https://nodejs.org/) (LTS). The logger uses it to write each battle's `combat-log.json` once the server settles the battle. The live tabs work without it, but **Battles** and **Report** need that file.
@@ -40,7 +40,7 @@ The published `LiveMeter.exe` is self-contained (about 49 MB), so the machine th
 ## Build
 
 ```bat
-git clone https://gitlab.com/kayson12122121/livelog
+git clone https://gitlab.com/na-group9403544/livelog.git
 cd livelog
 dotnet publish -c Release -o publish
 ```
@@ -52,7 +52,7 @@ The result is `publish\LiveMeter.exe`: a single file you can copy anywhere. `dot
 1. Build and install the logger from one of the branches above, and play a battle with it.
 2. Run `LiveMeter.exe`. The first time, click **Logs folder…** and choose the `Combat Logs` folder that appears next to `kaysan.exe` in your game folder. The choice is saved in `livemeter-folder.txt` next to the exe.
 3. Start a battle. The footer dot turns green while hits are arriving, and the numbers appear within about a tenth of a second.
-4. When the server settles a battle it appears in **Battles**. Click it to open its report, and use **Back to live** to return to the fight in progress.
+4. When the server settles a battle it appears in **Battles**. Click it to open its report, or select **Report** to open the latest generated report when no battle is selected. Use **Back to live** to return to the fight in progress.
 
 **Pin on top** keeps the window above other windows, and **Reset** clears the live numbers.
 
@@ -66,7 +66,8 @@ The result is `publish\LiveMeter.exe`: a single file you can copy anywhere. `dot
 
 ## Notes
 
-- It supports the CNBetaWin3.4.1 client only, like the logger.
+- Report loading accepts the 3.4.2 settlement layout and the older 3.4.1 score wrapper.
+- If a capture explicitly marks detailed buff effects as unavailable, its recorded buff lifetimes still appear with **Effect not recorded**. Missing effects are not treated as measured zeroes.
 - Older battles made before the live feed existed still open: their report only needs `combat-log.json`.
 - `codenames.json` maps the game's internal character names to display names. It is the same table the logger's summaries use.
 
