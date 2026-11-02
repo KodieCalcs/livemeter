@@ -60,6 +60,14 @@ sealed class Buff
 /// <summary>Turns the logger's live rows (damage-live-*.tsv, state.tsv) into damage, DPS and buff uptime.</summary>
 sealed class Engine
 {
+    readonly ResultFeed resultFeed = new();
+    readonly BattleClock clock = new();
+    public void Clock(string line) { lock (Gate) clock.Feed(line); }
+    public void LoadClock(string folder)
+    {
+        var tail = new Tail(System.IO.Path.Combine(folder, "timescale.tsv"));
+        foreach (var line in tail.Read()) Clock(line);
+    }
     public readonly object Gate = new();
     public double FirstHit = -1, LastT, WallAtLastT;
     // fight time counts only stretches with damage: a gap longer than IdleGap (a pause, a cutscene) is not counted
@@ -100,6 +108,7 @@ sealed class Engine
             Agents.Clear(); Team.Damage = Team.Daze = Team.Buildup = 0; Team.Hits = Team.Crits = 0;
             Team.Recent.Clear(); Team.Skills.Clear();
             EntityName.Clear(); pending.Clear(); Taken.Clear(); Enemies.Clear(); buffs.Clear(); open.Clear(); abilityOf.Clear();
+            clock.Clear();
         }
     }
 
@@ -110,10 +119,12 @@ sealed class Engine
     /// <summary>One damage-live row: sequence elapsed_ms attacker target damage crit daze buildup ability prop.</summary>
     public void Feed(string line)
     {
+        line = resultFeed.Normalize(line);
+        if (line == null) return;
         if (line.Length == 0 || line[0] == '#' || line.StartsWith("sequence", StringComparison.Ordinal)) return;
         var f = line.Split('\t');
         if (f.Length < 10) return;
-        double t = D(f[1]) / 1000.0, dmg = D(f[4]);
+        double t = clock.Map(D(f[1]) / 1000.0), dmg = D(f[4]);
         string attacker = f[2].ToLowerInvariant(), target = f[3].ToLowerInvariant(), ability = f[8], prop = f[9];
         var code = Names.Codename((prop.Length > 0 ? prop : ability).TrimStart('#'));
         if (code.Length == 0) return;
@@ -142,7 +153,7 @@ sealed class Engine
             bool learning = !selfHit && !shared;
             if (learning) EntityName[attacker] = name;
             if (!Agents.TryGetValue(name, out var a)) Agents[name] = a = new Agent(name);
-            if (dmg <= 0 && f[6] == "0.000" && f[7] == "0.000") { a.Hits++; return; }
+            if (dmg <= 0 && D(f[6]) == 0 && D(f[7]) == 0) { a.Hits++; return; }
             if (FirstHit < 0 && dmg > 0) FirstHit = t;
             if (dmg > 0)
             {
@@ -180,7 +191,7 @@ sealed class Engine
         if (!attach && !detach) return;
         var f = line.Split('\t');
         if (f.Length < 12) return;
-        double t = D(f[0]) / 1000.0; string self = f[2].ToLowerInvariant(), holder = f[3].ToLowerInvariant(), name = f[11];
+        double t = clock.Map(D(f[0]) / 1000.0); string self = f[2].ToLowerInvariant(), holder = f[3].ToLowerInvariant(), name = f[11];
         if (name.Length == 0) return;
         lock (Gate)
         {
@@ -198,7 +209,7 @@ sealed class Engine
 
     /// <summary>A finished battle read from disk: the clock stops at the last damage instead of running on.</summary>
     public bool Frozen;
-    public double Now() => Frozen ? Math.Max(LastDmgT, FirstHit) : Math.Max(LastT, LastT + (WallAtLastT > 0 ? Math.Min(5, Environment.TickCount64 / 1000.0 - WallAtLastT) : 0));
+    public double Now() => Frozen ? Math.Max(LastDmgT, FirstHit) : clock.Available ? Math.Max(LastT, clock.Latest) : LastT;
     public string HolderName(string ptr) => EntityName.TryGetValue(ptr, out var n) ? n : "?" + ptr[^Math.Min(5, ptr.Length)..];
 
     public sealed record DamageRow(string Name, double Damage, double Share, double Dps, double RollDps, int Hits, double CritPct, double Daze, double Buildup);

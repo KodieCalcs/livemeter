@@ -47,6 +47,7 @@ static class Program
     static int Dump(string feed, string state, string outFile)
     {
         var e = new Engine();
+        e.LoadClock(Path.GetDirectoryName(Path.GetFullPath(feed))!);
         var tf = new Tail(feed); for (List<string> g; (g = tf.Read()).Count > 0;) foreach (var l in g) e.Feed(l);
         if (state != "-") { var ts = new Tail(state); for (List<string> g; (g = ts.Read()).Count > 0;) foreach (var l in g) e.State(l); }
         var sb = new StringBuilder();

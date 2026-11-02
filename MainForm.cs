@@ -29,7 +29,7 @@ sealed class MainForm : Form, IBackdrop
     readonly System.Windows.Forms.Timer timer = new() { Interval = 100 }; // the logger writes each hit at once, so this is the whole delay
     readonly string settingsFile = Path.Combine(AppContext.BaseDirectory, "livemeter-folder.txt");
     string logsRoot = "", feedPath = "", footerText = "";
-    Tail feed, state;
+    Tail feed, state, clock;
     long lastScan, lastRows, lastRowAt;
     Table[] views; bool customSize; string lastHero = "", lastBig = "";
 
@@ -243,7 +243,13 @@ sealed class MainForm : Form, IBackdrop
         if (logsRoot.Length == 0 || !Directory.Exists(logsRoot)) return list;
         try
         {
-            foreach (var f in Directory.EnumerateFiles(logsRoot, "damage-live-*.tsv", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = 0 /* .diagnostics is a hidden folder */ }))
+            var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = 0 /* .diagnostics is a hidden folder */ };
+            var legacy = Directory.EnumerateFiles(logsRoot, "damage-live-*.tsv", options).ToList();
+            var legacyFolders = legacy.Select(Path.GetDirectoryName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // Prefer the compact legacy feed when both exist; counting both would duplicate hits.
+            var result = Directory.EnumerateFiles(logsRoot, "damage-result-*.tsv", options)
+                .Where(f => !legacyFolders.Contains(Path.GetDirectoryName(f)) && !IsLobby(f) && HasResultRows(f));
+            foreach (var f in legacy.Concat(result))
             {
                 var info = new FileInfo(f);
                 list.Add((f, info.CreationTime, info.Length));
@@ -251,6 +257,22 @@ sealed class MainForm : Form, IBackdrop
         }
         catch { }
         return list;
+    }
+
+    static bool HasResultRows(string path)
+    {
+        // The logger creates header-only files for the next battle immediately after a return.
+        // Keep showing the last battle until the new file actually contains a hit.
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            for (int i = 0; i < 8 && reader.ReadLine() is string line; i++)
+                if (line.Length > 0 && line[0] != '#' && !line.StartsWith("sequence\t")) return true;
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return false;
     }
 
     /// <summary>Every settled battle's combat-log.json: older battles have no live feed, but the report only needs this file.</summary>
@@ -282,11 +304,13 @@ sealed class MainForm : Form, IBackdrop
             {
                 feedPath = n; engine.Reset(); feed = new Tail(n);
                 state = new Tail(Path.Combine(Path.GetDirectoryName(n)!, "state.tsv"));
+                clock = new Tail(Path.Combine(Path.GetDirectoryName(n)!, "timescale.tsv"));
             }
             UpdateBattles();
         }
         if (feed != null)
         {
+            foreach (var l in clock.Read()) engine.Clock(l);
             foreach (var l in feed.Read()) engine.Feed(l);
             foreach (var l in state.Read()) engine.State(l);
         }
@@ -353,6 +377,7 @@ sealed class MainForm : Form, IBackdrop
             }
             if (feedFile == null) return null;
             var e = new Engine { Frozen = true };
+            e.LoadClock(folder);
             var t = new Tail(feedFile);
             for (List<string> g; (g = t.Read()).Count > 0;) foreach (var l in g) e.Feed(l);
             if (e.FeedRows == 0) return null;
@@ -377,6 +402,7 @@ sealed class MainForm : Form, IBackdrop
         Task.Run(() =>
         {
             var e = new Engine { Frozen = true };
+            e.LoadClock(folder);
             if (feedFile != null) { var t = new Tail(feedFile); for (List<string> g; (g = t.Read()).Count > 0;) foreach (var l in g) e.Feed(l); }
             var s = new Tail(Path.Combine(folder, "state.tsv")); for (List<string> g; (g = s.Read()).Count > 0;) foreach (var l in g) e.State(l);
             ReportData rd = null; try { rd = ReportData.Load(folder, info.Name); } catch { }
