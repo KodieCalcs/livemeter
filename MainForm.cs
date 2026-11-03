@@ -322,17 +322,15 @@ sealed class MainForm : Form, IBackdrop
 
     void UpdateBattles()
     {
-        string live = feedPath.Length > 0 ? Path.GetFileName(feedPath) : "";
         // one entry per battle folder: its live feed when it has one, and its combat-log.json when it has been summarised
         var folders = new Dictionary<string, (string feed, DateTime created, long length)>();
         foreach (var (path, created, length) in feeds)
         {
-            if (Path.GetFileName(path) == live || IsLobby(path) || length < 400) continue; // the battle in progress is the live view; a lobby file holds no hits
+            if (!BattleFiles.ListInHistory(path, feedPath) || IsLobby(path) || length < 400) continue; // A generated report makes even the latest feed a completed battle.
             folders[Path.GetDirectoryName(path)!] = (path, created, length);
         }
         foreach (var (folder, created, length) in logs)
         {
-            if (live.Length > 0 && File.Exists(Path.Combine(folder, live))) continue; // the battle that is still being shown live
             folders[folder] = folders.TryGetValue(folder, out var have) ? (have.feed, have.created, length + have.length) : (null, created, length);
         }
         var items = new List<BattleInfo>();

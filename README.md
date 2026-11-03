@@ -60,8 +60,8 @@ The result is `publish\LiveMeter.exe`: a single file you can copy anywhere. `dot
 
 - **Live view:** LiveMeter follows `damage-live-*.tsv`, or the supplied 3.4.2 logger's schema-5 `damage-result-*.tsv`, together with `state.tsv` for buff events. When both hit formats exist in one folder, it uses only the compact live feed. The result reader checks the client/schema before decoding; other versions need their own layout.
 - **Settled battles:** each battle's folder holds `combat-log.json`, `endbattle_N.pb` (which carries the score) and `endbattle_N_loadout.json` (the team's equipment). Battles and Report are built from those.
-- **Fight time:** the clock counts only stretches with damage; a gap of more than 5 seconds (a pause or a cutscene) is not counted.
-- **Pauses:** when `timescale.tsv` is available, live damage, rolling DPS and buff timestamps use its recorded simulation clock, including slow motion. The meter does not advance time merely because the PC clock advances. Older captures without that file advance only when captured events arrive.
+- **Fight time:** with recorded clock samples, live DPS counts game time from the first damaging hit, including gaps between attacks. Hits keep their original capture timestamps so delayed clock writes cannot permanently inflate DPS. Older captures without a clock retain the 5-second idle-gap fallback.
+- **Pauses:** when `timescale.tsv` is available, live damage, rolling DPS and buff timestamps use its recorded simulation clock, including slow motion. Between clock samples, captured game events advance time using the last recorded speed and pause state. Paused world-clock integration is excluded. The meter does not advance time merely because the PC clock advances. Older captures without that file advance only when captured events arrive.
 - **Anomaly damage** is credited to the character that owns it, not to the team as a whole.
 - **Names:** agent, W-Engine and disc-set names come from `names.json`. An ID that is not in it is shown as its ID.
 
@@ -75,3 +75,7 @@ The result is `publish\LiveMeter.exe`: a single file you can copy anywhere. `dot
 ## Licence
 
 Licensed under the **GNU Affero General Public License, version 3** (see [LICENSE](LICENSE)), the same licence as the logger it works with.
+
+### Regression checks
+
+Run `dotnet run --project tests/LiveMeterChecks/LiveMeterChecks.csproj` to verify delayed clock writes, live/replay DPS agreement, pause/resume, rolling DPS, older captures and visibility of the latest completed battle.

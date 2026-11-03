@@ -3,13 +3,15 @@ using System.Globalization;
 namespace LiveMeter;
 
 /// <summary>Maps capture timestamps onto the world's recorded simulation clock.
-/// Never advances just because the reader's wall clock advances.</summary>
+/// Beyond the latest sample, projects captured game-event timestamps using its recorded speed and pause state. Never advances from the PC clock.</summary>
 sealed class BattleClock
 {
-    readonly List<(double capture, double world)> samples = new();
+    readonly List<(double capture, double world, double rate, bool paused)> samples = new();
     public bool Available => samples.Count > 0;
+    double lastSourceWorld;
     public double Latest => Available ? samples[^1].world : 0;
-    public void Clear() => samples.Clear();
+    public double LatestCapture => Available ? samples[^1].capture : 0;
+    public void Clear() { samples.Clear(); lastSourceWorld = 0; }
     public void Feed(string line)
     {
         var f = line.Split('\t');
@@ -18,14 +20,22 @@ sealed class BattleClock
             !double.TryParse(f[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var world) ||
             !double.IsFinite(ms) || !double.IsFinite(world)) return;
         double capture = ms / 1000;
-        if (Available && (capture < samples[^1].capture || world < Latest)) return;
-        if (Available && capture == samples[^1].capture) samples[^1] = (capture, world);
-        else samples.Add((capture, world));
+        if (Available && (capture < samples[^1].capture || world < lastSourceWorld)) return;
+        bool paused = f.Length > 8 && double.TryParse(f[8], NumberStyles.Float, CultureInfo.InvariantCulture, out var pause) && pause > 0;
+        double rate = double.TryParse(f[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var scale) && double.IsFinite(scale) ? Math.Max(0, scale) : 1;
+        double kept = Available ? Latest + (samples[^1].paused ? 0 : world - lastSourceWorld) : world;
+        lastSourceWorld = world;
+        var sample = (capture, kept, paused ? 0 : rate, paused);
+        if (Available && capture == samples[^1].capture) samples[^1] = sample;
+        else samples.Add(sample);
     }
     public double Map(double capture)
     {
         if (!Available) return capture;
-        if (capture >= samples[^1].capture) return Latest;
+        if (capture >= samples[^1].capture) {
+            var last = samples[^1];
+            return last.world + (capture - last.capture) * last.rate;
+        }
         if (capture <= samples[0].capture) return samples[0].world;
         int lo = 0, hi = samples.Count - 1;
         while (hi - lo > 1) { int mid = (lo + hi) / 2; if (samples[mid].capture <= capture) lo = mid; else hi = mid; }

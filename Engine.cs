@@ -70,23 +70,26 @@ sealed class Engine
     }
     public readonly object Gate = new();
     public double FirstHit = -1, LastT, WallAtLastT;
-    // fight time counts only stretches with damage: a gap longer than IdleGap (a pause, a cutscene) is not counted
+    // Legacy fallback without a recorded game clock: exclude long gaps between damage.
     public double ActiveSecs, LastDmgT = -1;
     public const double IdleGap = 5;
+    double firstDamageCapture = -1, lastDamageCapture = -1, lastObservedCapture;
     const string Generic = "Anomalies and effects";
-    sealed record Raw(double T, double Dmg, bool Crit, double Daze, double Buildup, string Skill);
+    sealed record Raw(double T, double Dmg, bool Crit, double Daze, double Buildup, string Skill, double Capture);
     readonly Dictionary<string, List<Raw>> pending = new();
 
     static void Credit(Agent a, Raw r, int sign, bool skills)
     {
         a.Damage += sign * r.Dmg; a.Hits += sign; if (r.Crit) a.Crits += sign; a.Daze += sign * r.Daze; a.Buildup += sign * r.Buildup;
-        if (r.Dmg > 0) { if (sign > 0) a.Recent.Add((r.T, r.Dmg)); else a.Recent.Remove((r.T, r.Dmg)); }
+        if (r.Dmg > 0) { if (sign > 0) a.Recent.Add((r.Capture, r.Dmg)); else a.Recent.Remove((r.Capture, r.Dmg)); }
         if (!skills) return;
         var s = a.Skills.GetValueOrDefault(r.Skill);
         var next = (s.dmg + sign * r.Dmg, s.hits + sign);
         if (next.Item2 <= 0) a.Skills.Remove(r.Skill); else a.Skills[r.Skill] = next;
     }
-    public double FightTime(double now) => ActiveSecs + (LastDmgT >= 0 ? Math.Min(IdleGap, Math.Max(0, now - LastDmgT)) : 0);
+    public double FightTime(double now) => clock.Available && firstDamageCapture >= 0
+        ? Math.Max(0, now - clock.Map(firstDamageCapture))
+        : ActiveSecs + (LastDmgT >= 0 ? Math.Min(IdleGap, Math.Max(0, now - LastDmgT)) : 0);
     public readonly Dictionary<string, Agent> Agents = new();
     public readonly Agent Team = new("Team");
     public readonly Dictionary<string, string> EntityName = new();
@@ -108,6 +111,8 @@ sealed class Engine
             Agents.Clear(); Team.Damage = Team.Daze = Team.Buildup = 0; Team.Hits = Team.Crits = 0;
             Team.Recent.Clear(); Team.Skills.Clear();
             EntityName.Clear(); pending.Clear(); Taken.Clear(); Enemies.Clear(); buffs.Clear(); open.Clear(); abilityOf.Clear();
+            firstDamageCapture = lastDamageCapture = -1;
+            lastObservedCapture = 0;
             clock.Clear();
         }
     }
@@ -124,12 +129,13 @@ sealed class Engine
         if (line.Length == 0 || line[0] == '#' || line.StartsWith("sequence", StringComparison.Ordinal)) return;
         var f = line.Split('\t');
         if (f.Length < 10) return;
-        double t = clock.Map(D(f[1]) / 1000.0), dmg = D(f[4]);
+        double capture = D(f[1]) / 1000.0, t = clock.Map(capture), dmg = D(f[4]);
         string attacker = f[2].ToLowerInvariant(), target = f[3].ToLowerInvariant(), ability = f[8], prop = f[9];
         var code = Names.Codename((prop.Length > 0 ? prop : ability).TrimStart('#'));
         if (code.Length == 0) return;
         lock (Gate)
         {
+            lastObservedCapture = Math.Max(lastObservedCapture, capture);
             FeedRows++; Touch(t);
             // an enemy entity damaging itself is an execute or counter event landing on the enemy, so it counts as damage dealt
             bool selfHit = attacker == target && code.StartsWith("Monster_", StringComparison.Ordinal);
@@ -157,11 +163,13 @@ sealed class Engine
             if (FirstHit < 0 && dmg > 0) FirstHit = t;
             if (dmg > 0)
             {
+                if (firstDamageCapture < 0) firstDamageCapture = capture;
+                lastDamageCapture = Math.Max(lastDamageCapture, capture);
                 if (LastDmgT >= 0 && t > LastDmgT && t - LastDmgT <= IdleGap) ActiveSecs += t - LastDmgT;
                 if (t > LastDmgT) LastDmgT = t;
             }
             var skill = ability.Length > 0 ? ability : Regex.Replace(prop[(code.Length + 1 <= prop.Length ? code.Length + 1 : 0)..], @"_?AttackProperty.*$", "", RegexOptions.IgnoreCase);
-            var raw = new Raw(t, dmg, f[5] != "0", D(f[6]), D(f[7]), skill);
+            var raw = new Raw(t, dmg, f[5] != "0", D(f[6]), D(f[7]), skill, capture);
             Credit(a, raw, 1, true); Credit(Team, raw, 1, false);
             if (shared && name == Generic)
             {
@@ -179,6 +187,8 @@ sealed class Engine
         if (line.Length < 8) return;
         int i1 = line.IndexOf('\t'); if (i1 < 0) return;
         int i2 = line.IndexOf('\t', i1 + 1); if (i2 < 0) return;
+        if (double.TryParse(line.AsSpan(0, i1), NumberStyles.Float, CultureInfo.InvariantCulture, out var eventMs) && double.IsFinite(eventMs))
+            lock (Gate) lastObservedCapture = Math.Max(lastObservedCapture, eventMs / 1000);
         var kind = line.AsSpan(i1 + 1, i2 - i1 - 1);
         bool attach = kind.SequenceEqual("modA"), detach = kind.SequenceEqual("modD");
         if (kind.SequenceEqual("modN"))
@@ -209,7 +219,9 @@ sealed class Engine
 
     /// <summary>A finished battle read from disk: the clock stops at the last damage instead of running on.</summary>
     public bool Frozen;
-    public double Now() => Frozen ? Math.Max(LastDmgT, FirstHit) : clock.Available ? Math.Max(LastT, clock.Latest) : LastT;
+    public double Now() => clock.Available
+        ? Frozen && lastDamageCapture >= 0 ? clock.Map(lastDamageCapture) : clock.Map(Math.Max(lastObservedCapture, clock.LatestCapture))
+        : Frozen ? Math.Max(LastDmgT, FirstHit) : LastT;
     public string HolderName(string ptr) => EntityName.TryGetValue(ptr, out var n) ? n : "?" + ptr[^Math.Min(5, ptr.Length)..];
 
     public sealed record DamageRow(string Name, double Damage, double Share, double Dps, double RollDps, int Hits, double CritPct, double Daze, double Buildup);
@@ -225,7 +237,11 @@ sealed class Engine
             foreach (var a in Agents.Values.Concat(new[] { Team }).Where(a => a.Damage > 0 || a == Team && Team.Hits > 0))
             {
                 double roll = 0;
-                for (int i = a.Recent.Count - 1; i >= 0 && a.Recent[i].t > now - Window; i--) roll += a.Recent[i].d;
+                for (int i = a.Recent.Count - 1; i >= 0; i--) {
+                    double hitTime = clock.Map(a.Recent[i].t);
+                    if (hitTime <= now - Window) break;
+                    roll += a.Recent[i].d;
+                }
                 double span = Math.Min(Window, fight == 0 ? Window : fight);
                 list.Add(new DamageRow(a.Name, a.Damage, Team.Damage > 0 ? a.Damage / Team.Damage * 100 : 0,
                     fight > 0 ? a.Damage / fight : 0, span > 0 ? roll / span : 0, a.Hits, a.Hits > 0 ? a.Crits * 100.0 / a.Hits : 0, a.Daze, a.Buildup));

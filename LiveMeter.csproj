@@ -18,6 +18,7 @@
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
     <EmbeddedResource Include="codenames.json" LogicalName="codenames.json" />
     <EmbeddedResource Include="names.json" LogicalName="names.json" />
     <EmbeddedResource Include="ctl.json" LogicalName="ctl.json" />
