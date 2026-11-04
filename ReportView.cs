@@ -147,7 +147,7 @@ sealed class ReportView : GlassControl
     float Cards(Graphics g, float y, float W, float gap)
     {
         var list = data.Members.Where(m => !m.Bangboo).ToList(); // the Bangboo has no card: its damage still shows in the charts and tables
-        int cols = Math.Max(1, Math.Min(list.Count, (int)(W / (300 * S)))); float cw = (W - gap * (cols - 1)) / cols, ch = 184 * S;
+        int cols = Math.Max(1, Math.Min(list.Count, (int)(W / (300 * S)))); float cw = (W - gap * (cols - 1)) / cols, ch = (list.Any(m => m.Potential != null) ? 206 : 184) * S;
         for (int i = 0; i < list.Count; i++)
         {
             var m = list[i]; float x = (i % cols) * (cw + gap), cy = y + (i / cols) * (ch + gap);
@@ -174,6 +174,12 @@ sealed class ReportView : GlassControl
             var lines = new List<string> { $"{Fmt.Full(m.Damage)} damage  ({Fmt.Pct(m.Share)} of the team's)", $"{Fmt.Full(m.Dps)} DPS over the {data.Duration:0.0} s fight" };
             if (m.Bangboo) { Txt(g, "Bangboo", Body, Theme.Dim, x + 16 * S, cy + 62 * S, cw - 32 * S, 20 * S); Region(new RectangleF(x, cy, cw, ch), new Tip(m.Name, lines.ToArray(), color)); continue; }
             float ly = cy + 82 * S;
+            if (m.Potential is { } potential)
+            {
+                Txt(g, potential.Label, Body, potential.Enabled == false ? Theme.Dim : Theme.Accent, x + 16 * S, ly, cw - 32 * S, 20 * S);
+                lines.Add(potential.Label);
+                ly += 22 * S;
+            }
             if (m.WeaponId != 0) Txt(g, $"{ReportData.WeaponName(m.WeaponId)} R{m.WeaponRefine}", Bold, Theme.Text, x + 16 * S, ly, cw - 32 * S, 20 * S);
             var sets = string.Join("   ", m.DiscSets.GroupBy(s => s).OrderByDescending(s => s.Count()).Select(s => $"{ReportData.SetName(s.Key)} {(s.Count() >= 4 ? "4pc" : s.Count() >= 2 ? "2pc" : "1pc")}"));
             Txt(g, sets, Body, Theme.Dim, x + 16 * S, ly + 22 * S, cw - 32 * S, 20 * S);

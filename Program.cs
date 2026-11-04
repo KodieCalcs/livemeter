@@ -34,7 +34,7 @@ static class Program
         var sb = new StringBuilder(); var ci = CultureInfo.InvariantCulture;
         sb.AppendLine($"score={r.Score} start={ReportData.ReadStart(folder)}");
         sb.AppendLine($"duration={r.Duration} enemy={r.Enemy} totalDamage={r.TotalDamage:F0} dps={r.Dps:F0}");
-        foreach (var m in r.Members) sb.AppendLine($"member {m.Name} M{m.Mindscape} weapon={ReportData.WeaponName(m.WeaponId)} R{m.WeaponRefine} sets=[{string.Join(",", m.DiscSets.Select(ReportData.SetName))}] mains=[{string.Join("/", m.Mains)}] subs=[{string.Join("/", m.Subs)}] dmg={m.Damage:F0} share={m.Share:F1}%");
+        foreach (var m in r.Members) sb.AppendLine($"member {m.Name} M{m.Mindscape} potential=[{m.Potential?.Label ?? "unavailable"}] weapon={ReportData.WeaponName(m.WeaponId)} R{m.WeaponRefine} sets=[{string.Join(",", m.DiscSets.Select(ReportData.SetName))}] mains=[{string.Join("/", m.Mains)}] subs=[{string.Join("/", m.Subs)}] dmg={m.Damage:F0} share={m.Share:F1}%");
         sb.AppendLine("-- stun"); foreach (var s in r.Stun) sb.AppendLine($"{s.Agent}	{s.Hits}	{s.Damage:F0}	{s.InStun:F0}	{s.OutStun:F0}	{(s.Damage > 0 ? s.InStun / s.Damage * 100 : 0):F1}%");
         sb.AppendLine("-- anomalies"); foreach (var a in r.Anomalies) sb.AppendLine($"{a.Kind} ({a.Mv}%)	{a.Hits}	{a.Damage:F0}	{a.Agent}");
         sb.AppendLine("-- categories: " + string.Join(", ", r.Categories));

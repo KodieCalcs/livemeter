@@ -24,6 +24,7 @@ sealed class RMember
 {
     public string Name = "";
     public int AvatarId, Mindscape, WeaponId, WeaponRefine;
+    public PotentialLoadout Potential;
     public List<int> DiscSets = new();
     public List<string> Mains = new(), Subs = new();
     public double Damage, Daze, Dps, Share;
@@ -255,8 +256,9 @@ sealed class ReportData
     static void FillLoadout(RMember m, JsonElement a)
     {
         if (a.TryGetProperty("avatar_id", out var id)) m.AvatarId = id.GetInt32();
-        if (a.TryGetProperty("mindscape", out var ms) && ms.TryGetProperty("level", out var lv)) m.Mindscape = lv.GetInt32();
-        if (a.TryGetProperty("weapon", out var w)) { m.WeaponId = w.TryGetProperty("id", out var wi) ? wi.GetInt32() : 0; m.WeaponRefine = w.TryGetProperty("refine", out var rf) ? rf.GetInt32() : 0; }
+        if (a.TryGetProperty("mindscape", out var ms) && ms.ValueKind == JsonValueKind.Object && ms.TryGetProperty("level", out var lv)) m.Mindscape = lv.GetInt32();
+        m.Potential = PotentialLoadout.Read(a);
+        if (a.TryGetProperty("weapon", out var w) && w.ValueKind == JsonValueKind.Object) { m.WeaponId = w.TryGetProperty("id", out var wi) ? wi.GetInt32() : 0; m.WeaponRefine = w.TryGetProperty("refine", out var rf) ? rf.GetInt32() : 0; }
         var rolls = new Dictionary<int, int>();
         if (a.TryGetProperty("drive_discs", out var discs))
             foreach (var d in discs.EnumerateArray())

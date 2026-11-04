@@ -75,3 +75,21 @@ sparse.State("33000\tprop\t0x1\t0x1\t0\t0\t0\t0\t0\t0\t0\tvalue");
 Equal(sparse.Damage().now,13,"resume excludes world integration during pause");
 Thread.Sleep(30); Equal(sparse.Damage().now,13,"PC time still cannot advance game clock");
 Console.WriteLine("PASS: sparse samples, continuous event updates, explicit pause and resume, no PC clock");
+
+// Shared export contract: only level/max/enabled; disabled Potential uses level 0.
+static PotentialLoadout ReadPotential(string json)
+{
+    using var document = System.Text.Json.JsonDocument.Parse(json);
+    return PotentialLoadout.Read(document.RootElement);
+}
+var potential = ReadPotential("{\"potential\":{\"level\":3,\"max\":6,\"enabled\":true}}");
+Equal(potential.Level.Value, 3, "Potential unlocked level");
+if (potential.Label != "Potential 3/6") throw new Exception("Potential label");
+var disabledPotential = ReadPotential("{\"potential\":{\"level\":0,\"max\":6,\"enabled\":false}}");
+Equal(disabledPotential.Level.Value, 0, "disabled Potential level is zero");
+if (disabledPotential.Label != "Potential 0/6 (off)") throw new Exception("disabled Potential label");
+foreach (var json in new[] { "{}", "{\"potential\":null}", "{\"potential\":{\"max\":\"invalid\"}}" })
+    if (ReadPotential(json) != null) throw new Exception("missing Potential fabricated");
+var unknownPotential = ReadPotential("{\"potential\":{\"level\":null,\"max\":6,\"enabled\":true}}");
+if (unknownPotential.Level != null) throw new Exception("unknown Potential fabricated");
+Console.WriteLine("PASS: Potential level, disabled state, old reports, no Potential, unknown level");
