@@ -9,7 +9,7 @@ static class HudIcons
         string asset = kind switch {
             "Normal" or "Hold" => "Icon_Normal", "EX" => "Icon_SpecialReady",
             "Special" => "Icon_Special", "Ultimate" => "Icon_UltimateReady",
-            "Chain" => "Icon_QTE", "Switch" or "DefensiveAssist" => "Icon_Switch", "Dash" or "Dodge" => "Icon_Evade",
+            "Chain" => "Icon_QTE", "Switch" or "DefensiveAssist" or "EvasiveAssist" => "Icon_Switch", "Dash" or "Dodge" => "Icon_Evade",
             "Burn" => "Fire", "Shock" => "Electric", "Corruption" => "Ether", "Abloom" or "Luminize" => "Icon_Special",
             "Assault" => "Physical", "Shatter" => "Ice", "Frostburn" => "Frost",
             "Windswept" or "Vortex" => "Wind", _ => kind };

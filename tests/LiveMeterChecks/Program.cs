@@ -399,3 +399,77 @@ if(ultStart.Actions(t=>t,2.01).Single().Label!="Ultimate")throw new Exception("U
 ultStart.State(new[]{"5719","action_live","p","0","","-1","","","","","","Pheony_ExQTE"});
 if(ultStart.Actions(t=>t,5.8).Any())throw new Exception("Late Ultimate animation must not resurrect expired start row");
 Console.WriteLine("PASS: Ultimate tag precedes cinematic; delayed named event does not duplicate or refresh expired row");
+
+foreach(var name in new[]{"Pheony_ExSp","Pheony_ExSp02","Pheony_ExSp_Enhance"}) {
+ var phoenixEx=new CombatHud();phoenixEx.Event("elapsed_ms\towner\ttrigger\tname");
+ phoenixEx.Event("1000\tp\t0\t"+name);
+ if(phoenixEx.Actions(t=>t,1.01).Single().Label!=(name=="Pheony_ExSp_Enhance"?"Special Attack":"EX Special Attack"))throw new Exception("Phoenix EX trigger0 variant missing: "+name);
+ phoenixEx.State(new[]{"1002","action_live","p","0","","-1","","","","","",name});
+ phoenixEx.Hit("Phoenix","p","enemy","",name=="Pheony_ExSp_Enhance"?1641023:1641008,"",1.1,"phoenix-ex-hit");
+ if(phoenixEx.Actions(t=>t,1.2).Count!=1 || phoenixEx.Actions(t=>t,1.2).Single().Label!=(name=="Pheony_ExSp_Enhance"?"Special Attack":"EX Special Attack"))throw new Exception("Phoenix enhanced EX duplicated or mislabeled after hit");
+}
+Console.WriteLine("PASS: Phoenix EX trigger0 variants appear before damage, deduplicate immediate stream and retain EX label");
+
+var remEx=new CombatHud();remEx.Event("elapsed_ms\towner\ttrigger\tname");remEx.Event("1000\tr\t0\tRemielleOrigin_ExSp");
+if(remEx.Actions(t=>t,1.01).Single().Label!="EX Special Attack")throw new Exception("Remielle trigger0 EX missing");
+foreach(var (name,label) in new[]{("Pheony_AssaultAid","Basic Attack"),("NangongYu_Rush","Basic Attack"),("Yuzuha_Counter","Basic Attack"),("RemielleOrigin_Burst_Ex","Basic Attack"),("Pheony_BeHitAid","Switch")}){
+ var input=new CombatHud();input.State(new[]{"1000","action_live","p","0","","-1","","","","","",name});
+ if(input.Actions(t=>t,1.01).Single().Label!=label)throw new Exception("Captured start input mismatch "+name);
+}
+Console.WriteLine("PASS: captured Remielle EX and follow-up/counter/rush/quick-assist input starts");
+
+foreach(var profile in OverlayCatalog.Agents.Values) {
+ var aliases=OverlayCatalog.AnimatorAliases.Where(p=>p.Value==profile.Id).Select(p=>p.Key).ToArray();
+ if(aliases.Length==0)throw new Exception("Agent lacks animator alias "+profile.Name);
+ foreach(var code in aliases){var agentHud=new CombatHud();agentHud.State(new[]{"1000","action_live","a","0","","-1","","","","","",code+"_Normal"});
+ if(agentHud.Actions(t=>t,1.01).Single().Agent!=profile.Name)throw new Exception("Animator identity mismatch "+code);}
+}
+Console.WriteLine("PASS: all65agent profiles and every native naming alias resolve early input portrait identity");
+
+foreach(var pair in OverlayCatalog.Skills){
+ var skill=pair.Value;var hud=new CombatHud();var profile=OverlayCatalog.Agents.Values.Single(a=>a.Name==skill.Agent);var alias=OverlayCatalog.AnimatorAliases.First(p=>p.Value==profile.Id).Key;
+ hud.State(new[]{"1000","action_live","a","0","","-1","","","","","",alias+"_Normal"});
+ hud.Config("elapsed_ms\targ2\tskillId");hud.Config("1010\ta\t"+pair.Key);
+ hud.Hit(skill.Agent,"a","enemy","",pair.Key,"",1.02,"skill-"+pair.Key);
+ var rows=hud.Actions(t=>t,1.03);
+ if(skill.InputMode=="direct"){
+  string expected=skill.Name.StartsWith("Defensive Assist:")?"Defensive Assist":skill.Name.StartsWith("Evasive Assist:")?"Evasive Assist":CombatHud.InputLabel(skill.Icon);
+  if(rows.Count!=1 || rows[0].Label!=expected || rows[0].Held!=skill.Hold)throw new Exception("Full-kit mapping mismatch "+pair.Key+" "+skill.Name);
+ }else if(rows.Count!=0)throw new Exception("Automatic effect created input row "+pair.Key);
+}
+Console.WriteLine("PASS: all catalog kit skill IDs preserve direct input/hold metadata or suppress automatic effects across65agents");
+
+var phaseUlt=new CombatHud();phaseUlt.State(new[]{"1000","ztag","y","0","","add","","","","","","Zhenzhen"});
+phaseUlt.State(new[]{"2000","ultimate_live","y","0","","-1","","","","","","ExQTE"});
+phaseUlt.State(new[]{"5500","action_live","y","0","","-1","","","","","","Zhenzhen_ExQTE_P2"});
+if(phaseUlt.Actions(t=>t,5.6).Count!=0)throw new Exception("Phased Ultimate resurrected expired original start");
+foreach(var alias in OverlayCatalog.AnimatorAliases.Keys){var frame=new CombatHud();frame.Event("elapsed_ms\towner\ttrigger\tname");frame.Event("1000\ta\t0\t"+alias+"_Normal");if(frame.Actions(t=>t,1.01).Count!=1)throw new Exception("Frame start missing "+alias);}
+Console.WriteLine("PASS: phased Ultimate deduplication and every roster alias frame-start input");
+
+foreach(var pair in OverlayCatalog.Skills){
+ var skill=pair.Value;var configFirst=new CombatHud();configFirst.Config("elapsed_ms\targ2\tskillId");configFirst.Config("1000\tu\t"+pair.Key);var rows=configFirst.Actions(t=>t,1.01);
+ if(skill.InputMode=="direct"){
+  string expected=skill.Name.StartsWith("Defensive Assist:")?"Defensive Assist":skill.Name.StartsWith("Evasive Assist:")?"Evasive Assist":CombatHud.InputLabel(skill.Icon);
+  if(rows.Count!=1 || rows[0].Label!=expected || rows[0].Agent!=skill.Agent || rows[0].Held!=skill.Hold)throw new Exception("No-animator first input missing "+pair.Key);
+ }else if(rows.Count!=0)throw new Exception("Automatic config fabricated first input "+pair.Key);
+}
+var lateNamed=new CombatHud();lateNamed.Config("elapsed_ms\targ2\tskillId");lateNamed.Config("1000\tu\t1511001");lateNamed.State(new[]{"990","action_live","u","0","","-1","","","","","","NangongYu_Normal"});
+if(lateNamed.Actions(t=>t,1.1).Count!=1)throw new Exception("Delayed named entry duplicates config fallback");
+Console.WriteLine("PASS: every kit skill config handles first-ever owner without animator/damage, automatic effects stay hidden, delayed names merge");
+
+foreach(var pair in OverlayCatalog.Skills){var liveConfig=new CombatHud();liveConfig.State(new[]{"1000","config_live","a","0","",pair.Key.ToString(),"","","","","",""});
+ if(liveConfig.Actions(t=>t,1.01).Count!=(pair.Value.InputMode=="direct"?1:0))throw new Exception("Immediate config coverage mismatch "+pair.Key);}
+Console.WriteLine("PASS: immediate companion configs cover every skill without buffered files or named events");
+
+var configBeforeName=new CombatHud();configBeforeName.State(new[]{"1000","config_live","u","0","","1581007","","","","","",""});configBeforeName.State(new[]{"1010","action_live","u","0","","-1","","","","","","RemielleOrigin_Burst_Ex"});
+var beforeRows=configBeforeName.Actions(t=>t,1.1);if(beforeRows.Count!=1 || !beforeRows[0].Held)throw new Exception("Configuration just before named callback must merge and retain hold metadata");
+Console.WriteLine("PASS: same-frame callback reordering merges fallback without losing required hold");
+
+foreach(var profile in OverlayCatalog.Agents.Values){var identity=new CombatHud();identity.State(new[]{"1000","identity_live","p","0","",profile.Id.ToString(),"","","","","",""});identity.State(new[]{"1010","parry_live","p","0","","50","","","","","",""});if(identity.Actions(t=>t,1.02).Single().Agent!=profile.Name)throw new Exception("Immediate assist identity missing "+profile.Id);}
+Console.WriteLine("PASS: immediate identity tags resolve first-use assist portraits across65agents without buffered state");
+
+foreach(int id in new[]{1331021,1331022,1071025,1271020})if(!OverlayCatalog.Skills.ContainsKey(id))throw new Exception("Current kit variant missing "+id);
+Console.WriteLine("PASS: independently discovered Vivian EX and Caesar/Seth follow-up variants remain catalogued");
+
+if(OverlayCatalog.Properties.Count!=0)throw new Exception("Unverified legacy property fallback returned to current HUD");
+Console.WriteLine("PASS: current HUD cannot infer a skill from retired 3.3.4 property aliases");

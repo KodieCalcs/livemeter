@@ -8,6 +8,7 @@ static class OverlayCatalog
     public sealed record Move(string Key, string Label, string Name, string Icon, int[] Ids);
     public sealed record Profile(int Id, string Name, string Element, List<Move> Major);
     public sealed record Skill(string Name, string Icon, string Agent, bool Hold = false, string InputMode = "direct", string HoldMode = "unknown");
+    public static readonly Dictionary<string,int> AnimatorAliases = new(StringComparer.Ordinal);
     public static readonly Dictionary<int, Skill> Skills = new();
     public static readonly Dictionary<int, Profile> Agents = new();
     public static readonly Dictionary<string, int> Properties = new(StringComparer.Ordinal);
@@ -29,6 +30,8 @@ static class OverlayCatalog
             var moves = p.GetProperty("major").EnumerateArray().Select(m => new Move(m.GetProperty("key").GetString(), m.GetProperty("label").GetString(), m.GetProperty("name").GetString(), m.GetProperty("icon").GetString(), m.GetProperty("ids").EnumerateArray().Select(i=>i.GetInt32()).ToArray())).ToList();
             var profile = new Profile(p.GetProperty("id").GetInt32(), p.GetProperty("name").GetString(), p.GetProperty("element").GetString(), moves);
             Agents[profile.Id] = profile;
+            if(p.TryGetProperty("animatorAliases",out var aliases))
+                foreach(var alias in aliases.EnumerateArray())AnimatorAliases.Add(alias.GetString(),profile.Id);
             DefaultMoves[profile.Id] = p.TryGetProperty("defaultMajorKeys",out var defaults) ? defaults.EnumerateArray().Select(x=>x.GetString()).ToHashSet() : moves.Select(m=>m.Key).ToHashSet();
             foreach (var move in moves) foreach (int id in move.Ids) MajorById[id] = move;
         }

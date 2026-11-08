@@ -205,7 +205,7 @@ sealed class Engine
         if (double.TryParse(line.AsSpan(0, i1), NumberStyles.Float, CultureInfo.InvariantCulture, out var eventMs) && double.IsFinite(eventMs))
             lock (Gate) lastObservedCapture = Math.Max(lastObservedCapture, eventMs / 1000);
         var kind = line.AsSpan(i1 + 1, i2 - i1 - 1);
-        if (kind.SequenceEqual("modA") || kind.SequenceEqual("modD") || kind.SequenceEqual("modN") || kind.SequenceEqual("modT") || kind.SequenceEqual("swin") || kind.SequenceEqual("swin_live") || kind.SequenceEqual("parry_live") || kind.SequenceEqual("ultimate_live") || kind.SequenceEqual("action_live") || kind.SequenceEqual("ztag"))
+        if (kind.SequenceEqual("modA") || kind.SequenceEqual("modD") || kind.SequenceEqual("modN") || kind.SequenceEqual("modT") || kind.SequenceEqual("swin") || kind.SequenceEqual("swin_live") || kind.SequenceEqual("parry_live") || kind.SequenceEqual("identity_live") || kind.SequenceEqual("config_live") || kind.SequenceEqual("ultimate_live") || kind.SequenceEqual("action_live") || kind.SequenceEqual("ztag"))
             lock (Gate) hud.State(line.Split('\t'));
         bool attach = kind.SequenceEqual("modA"), detach = kind.SequenceEqual("modD");
         if (kind.SequenceEqual("modN"))
