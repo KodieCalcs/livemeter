@@ -1,0 +1,288 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace LiveMeter;
+
+/// <summary>Major move counts are animator activations joined to known skill IDs, not damage-hit counts.</summary>
+sealed class CombatHud
+{
+    sealed class Entry
+    {
+        public string Owner, Name = ""; public double T; public bool LiveSwitch, LiveAction;
+        public OverlayCatalog.Skill Early;
+        public Dictionary<int, int> Hits = new();
+    }
+    sealed record HitRow(string Owner, string Target, string Agent, int Skill, double T, string Tags, string Sequence, string Element);
+    sealed record Anchor(string Target, double T);
+    readonly Dictionary<string, SortedDictionary<double, Entry>> entries = new(StringComparer.OrdinalIgnoreCase);
+    readonly List<HitRow> hits = new();
+    readonly Dictionary<string,string> ownerAgents=new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string,(string owner,int skill,double t)> hints = new();
+    Dictionary<string,int> hintColumns;
+    readonly HashSet<string> hitKeys = new();
+    readonly Dictionary<string, Anchor> anchors = new();
+    Dictionary<string, int> eventColumns;
+    long revision, built = -1;
+    List<(Entry entry, string agent, OverlayCatalog.Skill skill, int id)> casts = new();
+    List<OverlayFeed.Row> counters = new();
+    public void Clear() { entries.Clear(); ownerAgents.Clear(); hits.Clear(); hints.Clear(); hintColumns=null; hitKeys.Clear(); anchors.Clear(); casts.Clear(); counters.Clear(); eventColumns = null; revision++; built = -1; }
+    static bool Number(string s, out double n) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out n) && double.IsFinite(n);
+
+    public void Event(string line)
+    {
+        var f = line.Split('\t');
+        if (f[0] == "elapsed_ms") { eventColumns = f.Select((n,i)=>(n,i)).ToDictionary(x=>x.n,x=>x.i); return; }
+        if (eventColumns == null) return;
+        string Cell(string name) => eventColumns.TryGetValue(name,out int i) && i < f.Length ? f[i] : "";
+        bool parry = Cell("trigger") == "2" && Cell("name") == "-AidAttack_Parry_Avatar_Multi";
+        if ((Cell("trigger") != "1" && !parry) || !Number(Cell("elapsed_ms"), out var ms)) return;
+        string owner = Cell("owner").ToLowerInvariant(); double t = ms / 1000;
+        if (!entries.TryGetValue(owner,out var timeline)) entries[owner] = timeline = new();
+        if(Cell("name").Length>0 && timeline.Values.Any(e=>e.LiveAction && e.Name==Cell("name") && Math.Abs(e.T-t)<.05))return;
+        if (!timeline.TryGetValue(t,out var entry)) { timeline[t] = entry = new Entry { Owner=owner, T=t }; revision++; }
+        if (Cell("name").Length > 0 && entry.Name != Cell("name")) { entry.Name = Cell("name"); entry.Early=EarlyInput(entry.Name); revision++; }
+    }
+    public void Config(string line)
+    {
+        var f=line.Split('\t');
+        if(f[0]=="elapsed_ms") {hintColumns=f.Select((n,i)=>(n,i)).ToDictionary(p=>p.n,p=>p.i);return;}
+        if(hintColumns==null)return;
+        string Cell(string name)=>hintColumns.TryGetValue(name,out int i) && i<f.Length?f[i]:"";
+        if(!Number(Cell("elapsed_ms"),out var ms) || !int.TryParse(Cell("skillId"),out int id) ||
+           !OverlayCatalog.Skills.TryGetValue(id,out var skill))return;
+        string owner=Cell("arg2").ToLowerInvariant();if(owner.Length==0 || owner=="0x0")return;
+        string key=owner+":"+Cell("elapsed_ms")+":"+id;
+        if(hints.TryAdd(key,(owner,id,ms/1000)))revision++;
+    }
+    void AddParry(string owner,double t,bool live)
+    {
+        if(!entries.TryGetValue(owner,out var timeline))entries[owner]=timeline=new();
+        var existing=timeline.Values.FirstOrDefault(e=>e.Name=="@DefensiveAssistStart" && Math.Abs(e.T-t)<.25);
+        foreach(var old in timeline.Values.Where(e=>e.Name=="@SwitchStart" && Math.Abs(e.T-t)<.25).ToList()) {timeline.Remove(old.T);revision++;}
+        if(existing!=null && (!live || existing.LiveSwitch))return;
+        if(existing!=null)timeline.Remove(existing.T);
+        timeline[t]=new Entry{Owner=owner,T=t,Name="@DefensiveAssistStart",LiveSwitch=live};revision++;
+    }
+    public void State(string[] f)
+    {
+        if(f.Length<12)return;
+        if(f[1]=="ultimate_live" && Number(f[0],out var ultimateMs))
+        {
+            string owner=f[2].ToLowerInvariant();double t=ultimateMs/1000;
+            if(!entries.TryGetValue(owner,out var timeline))entries[owner]=timeline=new();
+            if(!timeline.Values.Any(e=>e.Name=="@UltimateStart" && Math.Abs(e.T-t)<.05))
+            {timeline[t]=new Entry{Owner=owner,T=t,Name="@UltimateStart",LiveAction=true};revision++;}
+            return;
+        }
+        if(f[1]=="action_live" && Number(f[0],out var actionMs))
+        {
+            string owner=f[2].ToLowerInvariant();double t=actionMs/1000;
+            if(!entries.TryGetValue(owner,out var timeline))entries[owner]=timeline=new();
+            foreach(var old in timeline.Values.Where(e=>e.Name==f[11] && Math.Abs(e.T-t)<.05).ToList())timeline.Remove(old.T);
+            timeline[t]=new Entry{Owner=owner,T=t,Name=f[11],Early=EarlyInput(f[11]),LiveAction=true};revision++;return;
+        }
+        if(f[1]=="ztag" && f[5]=="add" && EarlyInput(f[11]+"_Normal") is {} identity)
+        { if(ownerAgents.GetValueOrDefault(f[2])!=identity.Agent){ownerAgents[f[2]]=identity.Agent;revision++;} }
+        if((f[1] is "swin" or "swin_live" or "parry_live") && Number(f[0],out var switchMs))
+        {
+            string owner=f[2].ToLowerInvariant();double t=switchMs/1000;
+            bool live=f[1]!="swin";
+            bool parry=f[1]=="parry_live" || (int.TryParse(f[5],out var aid) && aid is 50 or 51);
+            if(parry){AddParry(owner,t,live);return;}
+            if(!f[11].Split(' ').Contains("qte=0") || !f[11].Split(' ').Contains("special=0") || !f[11].Split(' ').Contains("mode=0"))return;
+            if(!entries.TryGetValue(owner,out var timeline))entries[owner]=timeline=new();
+            if(timeline.Values.Any(e=>e.Name=="@DefensiveAssistStart" && Math.Abs(e.T-t)<.25))return;
+            var duplicate=timeline.Values.FirstOrDefault(e=>e.Name=="@SwitchStart" && Math.Abs(e.T-t)<.25);
+            if(duplicate!=null && (!live || duplicate.LiveSwitch))return;
+            if(duplicate!=null)timeline.Remove(duplicate.T);
+            if(!timeline.ContainsKey(t)){timeline[t]=new Entry{Owner=owner,T=t,Name="@SwitchStart",LiveSwitch=live};revision++;}
+        }
+        if(f[1]=="modA" && f[11]=="WitchModifier_ParryAid" && Number(f[0],out var startMs))
+            AddParry(f[3].ToLowerInvariant(),startMs/1000,false);
+
+        if (f.Length < 12 || f[1] != "modA" || !Regex.IsMatch(f[11], @"^AbnormalBuff_\d+$") || !Number(f[0],out var ms)) return;
+        // Native anomaly attachments corroborate a DoT's first proc; later damage ticks do not count again.
+        anchors[f[2]+":"+f[0]] = new(f[3].ToLowerInvariant(), ms/1000); revision++;
+    }
+    public void Hit(string agent, string owner, string target, string property, int skill, string tags, double capture, string sequence, string element = "")
+    {
+        if (!hitKeys.Add(sequence)) return;
+        if (skill <= 0) skill = OverlayCatalog.PropertyId(property);
+        hits.Add(new(owner.ToLowerInvariant(),target.ToLowerInvariant(),agent,skill,capture,tags,sequence,element)); revision++;
+    }
+    void Rebuild()
+    {
+        if (built == revision) return; built = revision;
+        casts.Clear(); counters.Clear();
+        foreach (var timeline in entries.Values) foreach (var e in timeline.Values) e.Hits.Clear();
+        // Successful parries can have no damage/config row; the native parry marker is sufficient.
+        foreach(var timeline in entries.Values)
+        {
+            string owner=timeline.Values.First().Owner;
+            string agent=ownerAgents.GetValueOrDefault(owner) ?? hits.Where(h=>h.Owner==owner).Select(h=>OverlayCatalog.Skills.GetValueOrDefault(h.Skill)?.Agent)
+                .Concat(hints.Values.Where(h=>h.owner==owner).Select(h=>OverlayCatalog.Skills[h.skill].Agent))
+                .Concat(timeline.Values.Where(e=>e.Name is not ("-AidAttack_Parry_Avatar_Multi" or "@DefensiveAssistStart")).Select(e=>e.Early?.Agent))
+                .Concat(hits.Where(h=>h.Owner==owner).Select(h=>h.Agent))
+                .FirstOrDefault(a=>!string.IsNullOrEmpty(a) && OverlayCatalog.Agents.Values.Any(p=>p.Name==a));
+            foreach(var e in timeline.Values.Where(e=>e.Name is "-AidAttack_Parry_Avatar_Multi" or "@DefensiveAssistStart"))
+                e.Early=new("Defensive Assist","DefensiveAssist",agent ?? "",false,"direct");
+            foreach(var e in timeline.Values.Where(e=>e.Name=="@UltimateStart"))
+                e.Early=new("Ultimate","Ultimate",agent ?? "",false,"direct");
+            foreach(var e in timeline.Values.Where(e=>e.Name=="@SwitchStart"))
+                e.Early=new("Switch","Switch",agent ?? "",false,"direct");
+        }
+        var timelines = entries.ToDictionary(k=>k.Key,k=>k.Value.Values.ToArray(),StringComparer.OrdinalIgnoreCase);
+        var namedTimelines=timelines.ToDictionary(p=>p.Key,p=>p.Value.Where(e=>e.Name.Length>0).ToArray(),StringComparer.OrdinalIgnoreCase);
+        Entry NamedAt(string owner,double t)
+        {
+            if(!namedTimelines.TryGetValue(owner,out var states))return null;
+            int lo=0,hi=states.Length-1,found=-1;
+            while(lo<=hi) {int mid=(lo+hi)/2;if(states[mid].T<=t){found=mid;lo=mid+1;}else hi=mid-1;}
+            return found>=0 && t-states[found].T<5 ? states[found] : null;
+        }
+        foreach (var hit in hits)
+        {
+            if (hit.Tags.Split('|').Contains("Buff") || hit.Tags.Split('|').Contains("Abloom") || hit.Skill <= 0 || !timelines.TryGetValue(hit.Owner,out var states)) continue;
+            int lo=0, hi=states.Length-1, found=-1;
+            while (lo<=hi) { int mid=(lo+hi)/2; if (states[mid].T<=hit.T) { found=mid;lo=mid+1; } else hi=mid-1; }
+            if (found>=0) { var e=states[found];e.Hits[hit.Skill]=e.Hits.GetValueOrDefault(hit.Skill)+1; }
+        }
+        var activeTeam=hits.Select(h=>h.Skill/1000).Concat(hits.Select(h=>OverlayCatalog.Agents.Values.FirstOrDefault(a=>a.Name.Equals(h.Agent,StringComparison.OrdinalIgnoreCase))?.Id ?? 0));
+        var allowedMoves=OverlayCatalog.MovesForTeam(activeTeam);
+        var count = new Dictionary<string,(string agent,OverlayCatalog.Move move,int n)>();
+        foreach (var profile in hits.Select(h=>h.Skill/1000).Distinct().Where(id=>OverlayCatalog.Agents.ContainsKey(id)).Select(id=>OverlayCatalog.Agents[id]))
+            foreach (var move in profile.Major.Where(m=>allowedMoves.Contains(m.Key))) count[move.Key]=(profile.Name,move,0);
+        var left=new Dictionary<(string owner,double t),(Entry entry,OverlayCatalog.Skill fallback,Dictionary<int,int> skills)>();
+        foreach(var timeline in entries.Values)
+        foreach(var entry in timeline.Values.Where(e=>e.Name.Length>0))
+            if(entry.Early is { } early && !(entry.Name=="-AidAttack_Parry_Avatar_Multi" &&
+                timeline.Values.Any(e=>e.Name=="@DefensiveAssistStart" && e.T<=entry.T && entry.T-e.T<10)))
+                left[(entry.Owner,entry.T)]=(entry,early,new());
+        foreach (var timeline in entries.Values)
+        foreach (var entry in timeline.Values)
+        {
+            int id=entry.Hits.Where(p=>OverlayCatalog.Skills.TryGetValue(p.Key,out var candidate) && candidate.InputMode=="direct").OrderByDescending(k=>k.Value).Select(k=>k.Key).FirstOrDefault();
+            if (OverlayCatalog.Skills.TryGetValue(id,out var skill))
+            {
+                var named=NamedAt(entry.Owner,entry.T) ?? entry;
+                var key=(named.Owner,named.T);
+                if(!left.TryGetValue(key,out var action))left[key]=action=(named,skill,new());
+                foreach(var pair in entry.Hits.Where(p=>OverlayCatalog.Skills.TryGetValue(p.Key,out var s) && s.InputMode=="direct"))
+                    action.skills[pair.Key]=action.skills.GetValueOrDefault(pair.Key)+pair.Value;
+            }
+            foreach (var move in entry.Hits.Keys.Where(OverlayCatalog.MajorById.ContainsKey).Select(id=>OverlayCatalog.MajorById[id]).DistinctBy(m=>m.Key).Where(m=>allowedMoves.Contains(m.Key)))
+            {
+                string agent = OverlayCatalog.Skills.GetValueOrDefault(move.Ids.FirstOrDefault())?.Agent ?? "";
+                var old=count.GetValueOrDefault(move.Key,(agent,move,0));count[move.Key]=(old.agent,move,old.Item3+1);
+            }
+        }
+        foreach(var hint in hints.Values)
+        {
+            var skill=OverlayCatalog.Skills[hint.skill];
+            if(!entries.TryGetValue(hint.owner,out var timeline))continue;
+            var named=NamedAt(hint.owner,hint.t);
+            if(named==null)continue;
+            var key=(named.Owner,named.T);
+            if(skill.InputMode!="direct") { if(left.TryGetValue(key,out var provisional) && provisional.skills.Count==0 && !provisional.entry.Name.EndsWith("_QTE") && !provisional.entry.Name.EndsWith("_ExQTE") && !provisional.entry.Name.StartsWith("@"))left.Remove(key);continue; }
+            if(!left.TryGetValue(key,out var action))left[key]=action=(named,skill,new());
+            if(action.skills.Count==0)action.skills[hint.skill]=1;
+        }
+        foreach(var action in left.Values)
+        {
+            if(action.entry.Name=="-AidAttack_Parry_Avatar_Multi" && entries[action.entry.Owner].Values.Any(e=>
+                e.Name=="@DefensiveAssistStart" && e.T<=action.entry.T && action.entry.T-e.T<10))continue;
+            if(action.entry.Name.EndsWith("_ExQTE") && entries[action.entry.Owner].Values.Any(e=>
+                e.Name=="@UltimateStart" && e.T<=action.entry.T && action.entry.T-e.T<10))continue;
+            int id=action.skills.OrderByDescending(p=>p.Value).Select(p=>p.Key).FirstOrDefault();
+            var skill=OverlayCatalog.Skills.GetValueOrDefault(id) ?? action.fallback;
+            if(action.entry.Name is "-AidAttack_Parry_Avatar_Multi" or "@DefensiveAssistStart")skill=action.fallback;
+            else if(action.entry.Name is "@SwitchStart" or "@UltimateStart" || action.entry.Name.EndsWith("_QTE") || action.entry.Name.EndsWith("_ExQTE"))skill=action.fallback;
+            else if(skill.Name.StartsWith("Defensive Assist:",StringComparison.Ordinal))skill=skill with {Icon="DefensiveAssist"};
+            casts.Add((action.entry,skill.Agent,skill,id));
+        }
+        foreach (var pair in count.Values.Where(p=>p.n>0)) counters.Add(new(pair.move.Key,pair.agent,pair.move.Label,pair.n,null,null,0,pair.move.Icon));
+
+        var procs = new Dictionary<string,(string label,string agent,string target,double t,string element)>();
+        foreach (var hit in hits)
+        {
+            var tags=hit.Tags.Split('|');
+            if (!tags.Contains("Buff") && !tags.Contains("Abloom")) continue;
+            string label=Anomaly(tags);
+            if (label.Length==0) continue;
+            bool dot=label is "Burn" or "Shock" or "Corruption" or "Windswept";
+            var anchor=anchors.Values.Where(a=>a.Target==hit.Target && a.T<=hit.T+.02 && hit.T-a.T<=.25).OrderByDescending(a=>a.T).FirstOrDefault();
+            if (dot && anchor==null) continue; // never reinterpret every DoT tick as another proc
+            bool extra=label is "Abloom" or "Luminize" or "Disorder";
+            string key=anchor!=null && !extra ? hit.Target+":"+anchor.T.ToString("R",CultureInfo.InvariantCulture) : "result:"+hit.Sequence;
+            // Vortex and its base anomaly belong to the same native trigger. Vortex wins that slot.
+            if (procs.TryGetValue(key,out var old) && old.label=="Vortex") continue;
+            if (!procs.ContainsKey(key) || label=="Vortex") procs[key]=(label,hit.Agent,hit.Target,hit.T,label=="Disorder"?DisorderPair(hit):hit.Element);
+        }
+        // Some captures emit separate attachments within the same frame for the transformed base proc.
+        var resolved=procs.Values.Where(p=>p.label is not ("Burn" or "Shock" or "Corruption" or "Windswept" or "Shatter" or "Assault") || !procs.Values.Any(v=>v.label=="Vortex" && v.target==p.target && Math.Abs(v.t-p.t)<=.05)).ToList();
+        foreach (var group in resolved.Where(p=>p.label!="Disorder" || !p.element.Contains('?')).GroupBy(p=>(label:p.label, element:p.label is "Vortex" or "Disorder" or "Abloom" or "Luminize"?p.element:"")).OrderBy(p=>p.Key.label).ThenBy(p=>p.Key.element))
+            counters.Add(new("anomaly:"+group.Key.label+":"+group.Key.element,"",group.Key.label,group.Count(),null,null,0,group.Key.label is "Vortex" or "Disorder" or "Abloom" or "Luminize" && group.Key.element.Length>0 ? group.Key.label+":"+group.Key.element : group.Key.label));
+    }
+    static bool KnownElement(string element) => element is "Physical" or "Fire" or "Ice" or "Electric" or "Wind" or "Ether";
+    string DisorderPair(HitRow disorder)
+    {
+        string outgoing=KnownElement(disorder.Element)?disorder.Element:"?";
+        // Only another native anomaly proc on this target in the same reaction window can
+        // supply the second element. Ordinary hits, other enemies and forced Disorder do not.
+        var incoming=hits.Where(h=>h.Target==disorder.Target && Math.Abs(h.T-disorder.T)<=.05 && KnownElement(h.Element) && h.Element!=outgoing)
+            .Where(h=> {var tags=h.Tags.Split('|');var kind=Anomaly(tags);return tags.Contains("Buff") && kind is "Burn" or "Shock" or "Corruption" or "Windswept" or "Shatter" or "Assault" or "Frostburn";})
+            .Where(h=>anchors.Values.Any(a=>a.Target==h.Target && Math.Abs(a.T-h.T)<=.03))
+            .Select(h=>h.Element).Distinct().ToList();
+        return outgoing+"/"+(incoming.Count==1?incoming[0]:"?");
+    }
+    static string Anomaly(string[] tags)
+    {
+        if (tags.Contains("Disorder")) return "Disorder";
+        if (tags.Contains("Abloom")) return "Abloom";
+        foreach (var (tag,name) in new[]{("Catalysis","Vortex"),("Luminize","Luminize"),("Burn","Burn"),("Ignite","Burn"),("Electric","Shock"),("Overload","Shock"),("Erosion","Corruption"),("Chaos","Corruption"),("Wind","Windswept"),("Strike","Assault"),("Frozen","Shatter"),("Frostbite","Shatter"),("Frost","Frostburn"),("Disorder","Disorder")})
+            if(tags.Contains(tag))return name;
+        return "";
+    }
+    static OverlayCatalog.Skill EarlyInput(string name)
+    {
+        string code=Names.Codename(name);string agent=Names.Display(code);
+        if(name.StartsWith("Pheony_",StringComparison.Ordinal)) {code="Pheony";agent="Phoenix";}
+        static string Canon(string value)=>new(value.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+        var profile=OverlayCatalog.Agents.Values.FirstOrDefault(a=>Canon(a.Name)==Canon(agent));
+        if(profile==null || !name.StartsWith(code+"_",StringComparison.Ordinal))return null;
+        string suffix=name[(code.Length+1)..];
+        string icon=suffix switch { "Normal"=>"Normal", "ExSp"=>"EX", "Sp"=>"Special", "QTE"=>"Chain", "ExQTE"=>"Ultimate", "ChainAttack"=>code=="Yuzuha"?"Normal":"Chain", "Evade"=>"Dodge", "AssaultAid"=>"Switch", _=>"" };
+        return icon.Length==0?null:new("",icon,profile.Name,false,"direct");
+    }
+    public static string InputLabel(string icon) => icon switch {
+        "Normal" or "Hold" => "Basic Attack", "EX" => "EX Special Attack", "Special" => "Special Attack",
+        "Ultimate" => "Ultimate", "Chain" => "Chain Attack", "Switch" => "Switch",
+        "DefensiveAssist" => "Defensive Assist", "Dash" => "Dash", "Dodge" => "Dodge", _ => "" };
+    public List<OverlayFeed.Row> Actions(Func<double,double> map,double now)
+    {
+        Rebuild();
+        var rows = new List<OverlayFeed.Row>();
+        string owner = null, previousInput = null; bool previousHeld = false; double last = double.NegativeInfinity;
+        foreach (var c in casts.OrderBy(c=>c.entry.T))
+        {
+            double time = map(c.entry.T);
+            string input = InputLabel(c.skill.Icon);
+            bool repeat = input.Length > 0 && input == previousInput && c.skill.Hold == previousHeld && c.entry.Owner == owner && time-last < 3;
+            if (repeat && rows.Count > 0)
+            {
+                var row = rows[^1];
+                rows[^1] = row with { Stacks = (row.Stacks ?? 1)+1, Age = Math.Max(0,now-time) };
+            }
+            else rows.Add(new OverlayFeed.Row("cast:"+c.entry.Owner+":"+c.entry.T.ToString("R",CultureInfo.InvariantCulture),
+                c.agent,InputLabel(c.skill.Icon),1,null,null,Math.Max(0,now-time),c.skill.Icon,c.skill.Hold));
+            owner=c.entry.Owner; previousInput=input; previousHeld=c.skill.Hold; last=time;
+        }
+        return rows.Where(r=>r.Age<3 && r.Label.Length>0).Reverse().Take(4).ToList();
+    }
+    public List<OverlayFeed.Row> Effects(Func<double,double> map,double now,Func<string,string> holder) { Rebuild(); return counters.ToList(); }
+    public object Evidence()
+    {
+        Rebuild();
+        return entries.Values.SelectMany(t=>t.Values).Where(e=>e.Hits.Keys.Any(OverlayCatalog.MajorById.ContainsKey)).Select(e=>new { owner=e.Owner,capture=e.T,name=e.Name,skills=e.Hits }).ToList();
+    }
+}

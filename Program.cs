@@ -8,6 +8,10 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--ui-pulse-smoke") { ApplicationConfiguration.Initialize(); UiPulse.Smoke(args[1]); return 0; }
+        if (args.Length == 2 && args[0] == "--overlay-v2-preview") { ApplicationConfiguration.Initialize(); OverlayV2.Preview(args[1]); return 0; }
+        if (args.Length == 2 && args[0] == "--overlay-v2-smoke") { ApplicationConfiguration.Initialize(); OverlayV2.NativeSmoke(args[1]); return 0; }
+        if (args.Length == 3 && args[0] == "--hud-dump") return HudDump(args[1],args[2]);
         // Headless check: LiveMeter.exe --dump <damage-live.tsv> <state.tsv|-> <out.txt>
         if (args.Length >= 4 && args[0] == "--dump") return Dump(args[1], args[2], args[3]);
         if (args.Length >= 3 && args[0] == "--reportdump") return ReportDump(args[1], args[2]);
@@ -25,6 +29,18 @@ static class Program
         ApplicationConfiguration.Initialize();
         Application.Run(new MainForm(args));
         return 0;
+    }
+
+    static int HudDump(string folder,string output)
+    {
+        var e=new Engine();e.LoadClock(folder);
+        void Read(string file,Action<string> accept) { var tail=new Tail(Path.Combine(folder,file)); for(List<string> batch;(batch=tail.Read()).Count>0;) foreach(var line in batch)accept(line); }
+        Read("hits.tsv",e.HitConfig);Read("events.tsv",e.AnimationEvent);Read("state.tsv",e.State);
+        var file=Directory.GetFiles(folder,"damage-result-*.tsv").FirstOrDefault() ?? Directory.GetFiles(folder,"damage-live-*.tsv").FirstOrDefault();
+        if(file==null)return 1;
+        Read(Path.GetFileName(file),e.Feed);
+        var hud=e.Hud();
+        File.WriteAllText(output,System.Text.Json.JsonSerializer.Serialize(new { feedRows=e.FeedRows,actions=hud.actions,counters=hud.effects,castEvidence=e.HudEvidence() },new System.Text.Json.JsonSerializerOptions { WriteIndented=true }));return 0;
     }
 
     static int ReportDump(string folder, string outFile)

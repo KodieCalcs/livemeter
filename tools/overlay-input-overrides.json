@@ -1,0 +1,324 @@
+{
+  "1031201": {
+    "title": "Dash Attack: Jack in the Box",
+    "mode": null,
+    "reason": "GachaBase explicit stats skill_data_ids correct old Do As I Please label.",
+    "holdOverride": null
+  },
+  "1031203": {
+    "title": "Dash Attack: Jack in the Box",
+    "mode": null,
+    "reason": "GachaBase explicit stats skill_data_ids correct old Do As I Please label.",
+    "holdOverride": null
+  },
+  "1221001": {
+    "title": "Basic Attack: Tsukuyomi Kagura",
+    "mode": null,
+    "reason": "Kit describes both Jougen and Kagen stances under this Basic Attack.",
+    "holdOverride": null
+  },
+  "1221002": {
+    "title": "Basic Attack: Tsukuyomi Kagura",
+    "mode": null,
+    "reason": "Kit describes both Jougen and Kagen stances under this Basic Attack.",
+    "holdOverride": null
+  },
+  "1221003": {
+    "title": "Basic Attack: Tsukuyomi Kagura",
+    "mode": null,
+    "reason": "Kit describes both Jougen and Kagen stances under this Basic Attack.",
+    "holdOverride": null
+  },
+  "1221004": {
+    "title": "Basic Attack: Tsukuyomi Kagura",
+    "mode": null,
+    "reason": "Kit describes both Jougen and Kagen stances under this Basic Attack.",
+    "holdOverride": null
+  },
+  "1221005": {
+    "title": "Basic Attack: Tsukuyomi Kagura",
+    "mode": null,
+    "reason": "Kit describes both Jougen and Kagen stances under this Basic Attack.",
+    "holdOverride": null
+  },
+  "1221006": {
+    "title": "Basic Attack: Tsukuyomi Kagura",
+    "mode": null,
+    "reason": "Kit describes both Jougen and Kagen stances under this Basic Attack.",
+    "holdOverride": null
+  },
+  "1221007": {
+    "title": "Basic Attack: Tsukuyomi Kagura",
+    "mode": null,
+    "reason": "Kit describes both Jougen and Kagen stances under this Basic Attack.",
+    "holdOverride": null
+  },
+  "1221008": {
+    "title": "Basic Attack: Tsukuyomi Kagura",
+    "mode": null,
+    "reason": "Kit describes both Jougen and Kagen stances under this Basic Attack.",
+    "holdOverride": null
+  },
+  "1221009": {
+    "title": "Basic Attack: Tsukuyomi Kagura",
+    "mode": null,
+    "reason": "Kit describes both Jougen and Kagen stances under this Basic Attack.",
+    "holdOverride": null
+  },
+  "1221010": {
+    "title": "Basic Attack: Tsukuyomi Kagura",
+    "mode": null,
+    "reason": "Kit describes both Jougen and Kagen stances under this Basic Attack.",
+    "holdOverride": null
+  },
+  "1391010": {
+    "title": "Dash Attack: Tiger Seven Forms - Mountain King's Game",
+    "mode": null,
+    "reason": "Momentum damage component of the held spinning attack.",
+    "holdOverride": null
+  },
+  "1391022": {
+    "title": null,
+    "mode": "automatic",
+    "reason": "Hu Wei thrown automatically when releasing held spinning attack; not a fresh press.",
+    "holdOverride": null
+  },
+  "1461007": {
+    "title": "Basic Attack: Falling Petals - Downfall",
+    "mode": null,
+    "reason": "First/Second Form share kit entry; press or hold, second form automatic.",
+    "holdOverride": false
+  },
+  "1461008": {
+    "title": "Basic Attack: Falling Petals - Downfall",
+    "mode": null,
+    "reason": "First/Second Form share kit entry; press or hold, second form automatic.",
+    "holdOverride": false
+  },
+  "1591007": {
+    "title": "Basic Attack: Converging Spear",
+    "mode": "conditional",
+    "reason": "Normally hold; after successful shield block, press Normal can perform same stage.",
+    "holdOverride": false
+  },
+  "1591008": {
+    "title": "Basic Attack: Converging Spear",
+    "mode": "conditional",
+    "reason": "Normally hold; after successful shield block, press Normal can perform same stage.",
+    "holdOverride": false
+  },
+  "1591022": {
+    "title": "Basic Attack: Converging Spear",
+    "mode": "conditional",
+    "reason": "Normally hold; after successful shield block, press Normal can perform same stage.",
+    "holdOverride": false
+  },
+  "1611015": {
+    "mode": "automatic",
+    "holdOverride": false,
+    "reason": "Historical GachaBase beta3.2.2 explicit stat key Claret_Property_MaimWound_Desc_DamageRatio labels Skill1611015 Maim DMG Multiplier. Current beta lists it unmapped; damage component not independent button.",
+    "source": "https://zzz.gachabase.net/agents/1611/claret/beta/3.2.2"
+  },
+  "1611017": {
+    "title": "Dash Attack: Tempering",
+    "mode": null,
+    "reason": "Explicit property names BloodAxeForm Rush + current kit move-list title.",
+    "holdOverride": null
+  },
+  "1181019": {
+    "title": null,
+    "mode": "automatic",
+    "reason": "Pulse grenade added to next grenade throw after Pulse consumption threshold; no separate input.",
+    "holdOverride": null
+  },
+  "1181020": {
+    "title": null,
+    "mode": "automatic",
+    "reason": "Vortex Cluster Grenade attached projectile; passive/additional grenade effect, no separate press.",
+    "holdOverride": null
+  },
+  "1201025": {
+    "title": null,
+    "mode": "automatic",
+    "reason": "Harumasa FinishingSlash Extra AttackProperty, extra Chasing Thunder damage; not separate input.",
+    "holdOverride": null
+  },
+  "1561007": {
+    "title": null,
+    "mode": "automatic",
+    "reason": "Sweeping/converted/Condensed Cyclone periodic, passive Vortex and delayed explosion damage; no distinct input per tick.",
+    "holdOverride": null
+  },
+  "1561020": {
+    "title": null,
+    "mode": "automatic",
+    "reason": "Sweeping/converted/Condensed Cyclone periodic, passive Vortex and delayed explosion damage; no distinct input per tick.",
+    "holdOverride": null
+  },
+  "1561021": {
+    "title": null,
+    "mode": "automatic",
+    "reason": "Sweeping/converted/Condensed Cyclone periodic, passive Vortex and delayed explosion damage; no distinct input per tick.",
+    "holdOverride": null
+  },
+  "1151027": {
+    "title": null,
+    "mode": "automatic",
+    "reason": "GachaBase unmapped_skill_data; client property Lucy_Wood_Attack_05, summoned boar attack, not Lucy input.",
+    "holdOverride": null
+  },
+  "1261025": {
+    "title": null,
+    "mode": "automatic",
+    "reason": "GachaBase unmapped_skill_data with zero damage multipliers; JaneDoe_Talent_06 effect, not an input skill.",
+    "holdOverride": null
+  },
+  "1361021": {
+    "title": null,
+    "mode": "automatic",
+    "reason": "GachaBase unmapped_skill_data; Trigger_ChainAttack_Extra properties, additional damage component not new press.",
+    "holdOverride": null
+  },
+  "1661006": {
+    "mode": "automatic",
+    "reason": "Energy-upgraded automatic off-field Aftershock; same automatic trigger as Special Attack: Aftershock."
+  },
+  "1641019": {
+    "mode": "automatic",
+    "reason": "Soul-Searching Blaze activates on entering while Wither; no standalone input beyond entry."
+  },
+  "1551022": {
+    "mode": "automatic",
+    "reason": "Phaethon assist attack triggered by EX/Ultimate, no separate input."
+  },
+  "1531014": {
+    "mode": "direct",
+    "reason": "Perfect Dodge during Through the Galaxy automatically attacks; records Dodge input, not a new Basic press.",
+    "icon": "Dodge"
+  },
+  "1521019": {
+    "mode": "automatic",
+    "reason": "Corrode Bone triggered damage effect from kit, not separately commanded."
+  },
+  "1411018": {
+    "mode": "automatic",
+    "reason": "Off-field Yuzuha aftershock/tanuki or timed Sugarburst proc, not player command."
+  },
+  "1411020": {
+    "mode": "automatic",
+    "reason": "Off-field Yuzuha aftershock/tanuki or timed Sugarburst proc, not player command."
+  },
+  "1411021": {
+    "mode": "automatic",
+    "reason": "Off-field Yuzuha aftershock/tanuki or timed Sugarburst proc, not player command."
+  },
+  "1411022": {
+    "mode": "automatic",
+    "reason": "Off-field Yuzuha aftershock/tanuki or timed Sugarburst proc, not player command."
+  },
+  "1411023": {
+    "mode": "automatic",
+    "reason": "Off-field Yuzuha aftershock/tanuki or timed Sugarburst proc, not player command."
+  },
+  "1381008": {
+    "mode": "automatic",
+    "reason": "Thunder Smite auto lightning after third White Thunder additional damage."
+  },
+  "1331008": {
+    "mode": "automatic",
+    "reason": "Featherbloom triggered by another squad member EX and guard-feather consumption."
+  },
+  "1211023": {
+    "mode": "automatic",
+    "reason": "Rina dolls attack periodically and Midnight replaces next periodic attack at six Fright."
+  },
+  "1211024": {
+    "mode": "automatic",
+    "reason": "Rina dolls attack periodically and Midnight replaces next periodic attack at six Fright."
+  },
+  "1211025": {
+    "mode": "automatic",
+    "reason": "Rina dolls attack periodically and Midnight replaces next periodic attack at six Fright."
+  },
+  "1211027": {
+    "mode": "automatic",
+    "reason": "Rina dolls attack periodically and Midnight replaces next periodic attack at six Fright."
+  },
+  "1201008": {
+    "mode": "automatic",
+    "reason": "Electro Quivers fire Ha-Oto no Ya on Falling Feather hit; not separately pressed."
+  },
+  "1351006": {
+    "mode": "automatic",
+    "reason": "Off-field Hunters Gait aftershock triggered by squad member heavy skill."
+  },
+  "1351007": {
+    "mode": "automatic",
+    "reason": "Off-field Hunters Gait aftershock triggered by squad member heavy skill."
+  },
+  "1151026": {
+    "mode": "automatic",
+    "reason": "Summoned guard boars spin on fourth Basic/Cheer On, no separate input."
+  },
+  "1241018": {
+    "mode": "direct",
+    "reason": "Suppression movement attack follows joystick drag while Basic attack held; command is Dash movement, no guaranteed hold.",
+    "icon": "Dash"
+  },
+  "1241019": {
+    "mode": "direct",
+    "reason": "Suppression movement attack follows joystick drag while Basic attack held; command is Dash movement, no guaranteed hold.",
+    "icon": "Dash"
+  },
+  "1581015": {
+    "mode": "direct",
+    "reason": "Flower & Feather Dance is entry/assist; official move list associates Switch input.",
+    "icon": "Switch"
+  },
+  "1031001": {
+    "title": "Basic Attack: Do As I Please",
+    "mode": "direct",
+    "icon": "Normal",
+    "holdOverride": false,
+    "reason": "Official move list shows Icon_Normal after reload, even though descriptive entry lacks activation instruction."
+  },
+  "1031004": {
+    "title": "Basic Attack: Do As I Please",
+    "mode": "direct",
+    "icon": "Normal",
+    "holdOverride": false,
+    "reason": "Official move list shows Icon_Normal after reload, even though descriptive entry lacks activation instruction."
+  },
+  "1031007": {
+    "title": "Basic Attack: Do As I Please",
+    "mode": "direct",
+    "icon": "Normal",
+    "holdOverride": false,
+    "reason": "Official move list shows Icon_Normal after reload, even though descriptive entry lacks activation instruction."
+  },
+  "1031003": {
+    "title": "Basic Attack: Do As I Please",
+    "mode": "direct",
+    "icon": "Normal",
+    "holdOverride": false,
+    "reason": "Official move list shows Icon_Normal after reload, even though descriptive entry lacks activation instruction."
+  },
+  "1031006": {
+    "title": "Basic Attack: Do As I Please",
+    "mode": "direct",
+    "icon": "Normal",
+    "holdOverride": false,
+    "reason": "Official move list shows Icon_Normal after reload, even though descriptive entry lacks activation instruction."
+  },
+  "1031009": {
+    "title": "Basic Attack: Do As I Please",
+    "mode": "direct",
+    "icon": "Normal",
+    "holdOverride": false,
+    "reason": "Official move list shows Icon_Normal after reload, even though descriptive entry lacks activation instruction."
+  },
+  "1661019": {
+    "mode": "automatic",
+    "reason": "Kit explicitly says automatically activated by other squad member Counter Assist/Shutdown, no standalone input."
+  }
+}

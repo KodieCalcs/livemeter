@@ -17,20 +17,23 @@ sealed class MainForm : Form, IBackdrop
     Bitmap backdrop;
     public Bitmap Image => backdrop;
     readonly Engine engine = new();
+    readonly Engine earlyHud = new();
+    Tail earlyEvents, earlyClock, earlyConfig, earlyState, earlyLiveInput;
+    string earlyCapturePath = "";
     readonly Hero hero = new();
     readonly Segment tabs = new("Damage", "Buff uptime", "Skills", "Damage taken", "Battles", "Report", "CTL");
-    readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top"), overlayBtn = new("Overlay"), backToLive = new("Back to live");
+    readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top"), overlayBtn = new("Overlay"), overlayV2Btn = new("Overlay V2"), backToLive = new("Back to live");
     readonly Field filter = new("Filter by buff or character");
     readonly Pill allBuffs = new("All holders and system buffs") { Toggle = true };
     readonly Table damage, buffs, skills, taken, battles;
     readonly ReportView report = new();
     readonly CtlTab ctl = new();
     readonly GlassControl footer = new GlassControl { Height = 28 };
-    readonly System.Windows.Forms.Timer timer = new() { Interval = 100 }; // the logger writes each hit at once, so this is the whole delay
+    readonly UiPulse timer; // frequent ingestion; main tables remain throttled separately
     readonly string settingsFile = Path.Combine(AppContext.BaseDirectory, "livemeter-folder.txt");
-    string logsRoot = "", feedPath = "", footerText = "";
-    Tail feed, state, clock;
-    long lastScan, lastRows, lastRowAt;
+    string logsRoot = "", feedPath = "", footerText = "", latestCapturePath = "";
+    Tail feed, state, clock, animationEvents, hitConfig, liveInput;
+    long lastScan, lastRows, lastRowAt, lastPaint;
     Table[] views; bool customSize; string lastHero = "", lastBig = "";
 
     // Battles tab: every earlier battle on disk, summarised in the background; opening one shows it in the other tabs
@@ -44,6 +47,7 @@ sealed class MainForm : Form, IBackdrop
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
     public MainForm(string[] args)
     {
+        timer=new UiPulse(this,2);
         Text = "Live damage meter"; BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.Font(9.5f);
         AutoScaleMode = AutoScaleMode.None; DoubleBuffered = true; // sizes are scaled by hand, per monitor
         ClientSize = new Size(980, 600); MinimumSize = new Size(560, 420);
@@ -62,13 +66,15 @@ sealed class MainForm : Form, IBackdrop
             { Empty = "No earlier battles found yet", BoldFirst = true, Clickable = true };
         views = new[] { damage, buffs, skills, taken, battles };
 
-        foreach (Control c in new Control[] { hero, tabs, reset, folder, pin, overlayBtn, backToLive, filter, allBuffs, damage, buffs, skills, taken, battles, report, ctl, footer }) { c.BackColor = Theme.Bg; Controls.Add(c); }
+        foreach (Control c in new Control[] { hero, tabs, reset, folder, pin, overlayBtn, overlayV2Btn, backToLive, filter, allBuffs, damage, buffs, skills, taken, battles, report, ctl, footer }) { c.BackColor = Theme.Bg; Controls.Add(c); }
         footer.Content = PaintFooter;
         tabs.SelectedChanged += (_, _) => { OpenLatestReport(); LayoutAll(); Refresh2(); };
         reset.Click += (_, _) => { engine.Reset(); Refresh2(); };
         folder.Click += (_, _) => PickFolder();
         pin.Click += (_, _) => TopMost = !TopMost; // no lit state: it could fall out of step with the window
         overlayBtn.Click += (_, _) => ToggleOverlay();
+        overlayV2Btn.Click += (_, _) => ToggleOverlayV2();
+        FormClosed += (_, _) => { timer.Dispose(); overlay?.Close(); overlayV2?.Dispose(); };
         backToLive.Click += (_, _) => { viewing = null; viewingName = viewingPath = ""; report.SetData(null); currentReport = null; if (tabs.Selected == 5) tabs.Selected = 0; LayoutAll(); Refresh2(); };
         allBuffs.Click += (_, _) => Refresh2();
         filter.Box.TextChanged += (_, _) => Refresh2();
@@ -146,6 +152,15 @@ sealed class MainForm : Form, IBackdrop
     }
 
     Overlay overlay;
+    OverlayV2 overlayV2;
+    void ToggleOverlayV2()
+    {
+        if (overlayV2 != null) { overlayV2.Dispose(); return; }
+        // Always follows live combat, even when the main app is browsing an older report.
+        overlayV2 = new OverlayV2(() => feedPath==latestCapturePath ? engine : earlyHud, Screen.FromControl(this).WorkingArea);
+        overlayV2.Closed += () => { overlayV2 = null; overlayV2Btn.Checked = false; overlayV2Btn.Invalidate(); };
+        overlayV2Btn.Checked = true; overlayV2Btn.Invalidate(); overlayV2.Show();
+    }
     void ToggleOverlay()
     {
         if (overlay != null) { overlay.Close(); return; }
@@ -179,13 +194,24 @@ sealed class MainForm : Form, IBackdrop
         if (!onCtl) { hero.SetBounds(pad, y, w, (int)(104 * s)); y += hero.Height + (int)(14 * s); }
         tabs.SetBounds(pad, y, tabs.TotalWidth, (int)(36 * s));
         int x = ClientSize.Width - pad, h = (int)(30 * s), top = y + (int)(3 * s);
-        var buttons = viewing != null || loadingView ? new[] { overlayBtn, pin, folder, reset, backToLive } : new[] { overlayBtn, pin, folder, reset };
+        var buttons = viewing != null || loadingView ? new[] { overlayV2Btn, overlayBtn, pin, folder, reset, backToLive } : new[] { overlayV2Btn, overlayBtn, pin, folder, reset };
         foreach (var b in buttons) { var sz = b.GetPreferredSize(Size.Empty); x -= sz.Width; b.SetBounds(x, top, sz.Width, h); x -= (int)(8 * s); }
         // keep the toolbar buttons clear of the tabs on a narrow window
         bool room = x > tabs.Right;
-        overlayBtn.Visible = pin.Visible = folder.Visible = reset.Visible = room;
-        backToLive.Visible = room && (viewing != null || loadingView);
+        overlayV2Btn.Visible = overlayBtn.Visible = pin.Visible = folder.Visible = reset.Visible = true;
+        backToLive.Visible = viewing != null || loadingView;
         y += tabs.Height + (int)(10 * s);
+        if (!room)
+        {
+            x = pad;
+            foreach (var b in buttons)
+            {
+                var sz = b.GetPreferredSize(Size.Empty);
+                if (x > pad && x + sz.Width > ClientSize.Width - pad) { x = pad; y += h + (int)(8 * s); }
+                b.SetBounds(x, y, sz.Width, h); x += sz.Width + (int)(8 * s);
+            }
+            y += h + (int)(10 * s);
+        }
         bool onBuffs = tabs.Selected == 1;
         filter.Visible = allBuffs.Visible = onBuffs;
         if (onBuffs)
@@ -240,6 +266,7 @@ sealed class MainForm : Form, IBackdrop
     List<(string path, DateTime created, long length)> Scan()
     {
         var list = new List<(string, DateTime, long)>();
+        latestCapturePath = "";
         if (logsRoot.Length == 0 || !Directory.Exists(logsRoot)) return list;
         try
         {
@@ -247,8 +274,11 @@ sealed class MainForm : Form, IBackdrop
             var legacy = Directory.EnumerateFiles(logsRoot, "damage-live-*.tsv", options).ToList();
             var legacyFolders = legacy.Select(Path.GetDirectoryName).ToHashSet(StringComparer.OrdinalIgnoreCase);
             // Prefer the compact legacy feed when both exist; counting both would duplicate hits.
-            var result = Directory.EnumerateFiles(logsRoot, "damage-result-*.tsv", options)
-                .Where(f => !legacyFolders.Contains(Path.GetDirectoryName(f)) && !IsLobby(f) && HasResultRows(f));
+            var allResults = Directory.EnumerateFiles(logsRoot, "damage-result-*.tsv", options).ToList();
+            // HUD boundaries must see the new header-only capture, even while main stats
+            // retain the preceding completed fight until a new damaging hit arrives.
+            latestCapturePath = BattleFiles.LatestCapture(legacy.Concat(allResults));
+            var result = allResults.Where(f => !legacyFolders.Contains(Path.GetDirectoryName(f)) && !IsLobby(f) && HasResultRows(f));
             foreach (var f in legacy.Concat(result))
             {
                 var info = new FileInfo(f);
@@ -295,27 +325,49 @@ sealed class MainForm : Form, IBackdrop
     void Tick()
     {
         long ms = Environment.TickCount64;
-        if (ms - lastScan > 1500)
+        if (ms - lastScan > 500)
         {
             lastScan = ms;
             feeds = Scan(); logs = ScanLogs();
             var n = feeds.Count == 0 ? "" : feeds.OrderByDescending(f => f.created).First().path;
             if (n.Length > 0 && n != feedPath && (feedPath.Length == 0 || !File.Exists(feedPath) || File.GetCreationTimeUtc(n) > File.GetCreationTimeUtc(feedPath)))
             {
-                feedPath = n; engine.Reset(); feed = new Tail(n);
+                feedPath = n; engine.Reset(newCapture: true); feed = new Tail(n);
                 state = new Tail(Path.Combine(Path.GetDirectoryName(n)!, "state.tsv"));
                 clock = new Tail(Path.Combine(Path.GetDirectoryName(n)!, "timescale.tsv"));
+                animationEvents = new Tail(Path.Combine(Path.GetDirectoryName(n)!, "events.tsv"));
+                hitConfig = new Tail(Path.Combine(Path.GetDirectoryName(n)!, "hits.tsv"));
+                liveInput = new Tail(Path.Combine(Path.GetDirectoryName(n)!, "input-live.tsv"));
             }
             UpdateBattles();
         }
+        if(latestCapturePath!=earlyCapturePath)
+        {
+            earlyCapturePath=latestCapturePath;earlyHud.Reset(newCapture:true);
+            string dir=Path.GetDirectoryName(latestCapturePath) ?? "";
+            earlyEvents=new Tail(Path.Combine(dir,"events.tsv"));earlyClock=new Tail(Path.Combine(dir,"timescale.tsv"));earlyConfig=new Tail(Path.Combine(dir,"hits.tsv"));earlyState=new Tail(Path.Combine(dir,"state.tsv"));earlyLiveInput=new Tail(Path.Combine(dir,"input-live.tsv"));
+        }
+        earlyHud.SetHudCaptureActive(BattleFiles.HudMatchesCapture(earlyCapturePath,latestCapturePath));
+        if(feedPath!=latestCapturePath && earlyEvents!=null)
+        {
+            foreach(var line in earlyClock.Read())earlyHud.Clock(line);
+            foreach(var line in earlyConfig.Read())earlyHud.HitConfig(line);
+            foreach(var line in earlyEvents.Read())earlyHud.AnimationEvent(line);
+            foreach(var line in earlyLiveInput.Read())earlyHud.State(line);
+            foreach(var line in earlyState.Read())earlyHud.State(line);
+        }
+        engine.SetHudCaptureActive(BattleFiles.HudMatchesCapture(feedPath,latestCapturePath));
         if (feed != null)
         {
             foreach (var l in clock.Read()) engine.Clock(l);
-            foreach (var l in feed.Read()) engine.Feed(l);
+            foreach (var l in hitConfig.Read()) engine.HitConfig(l);
+            foreach (var l in animationEvents.Read()) engine.AnimationEvent(l);
+            foreach (var l in liveInput.Read()) engine.State(l);
             foreach (var l in state.Read()) engine.State(l);
+            foreach (var l in feed.Read()) engine.Feed(l);
         }
         if (engine.FeedRows != lastRows) { lastRows = engine.FeedRows; lastRowAt = ms; }
-        Refresh2();
+        if(ms-lastPaint>=100) { lastPaint=ms; Refresh2(); }
     }
 
     // ---- earlier battles ----

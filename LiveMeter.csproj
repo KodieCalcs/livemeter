@@ -23,6 +23,8 @@
     <EmbeddedResource Include="names.json" LogicalName="names.json" />
     <EmbeddedResource Include="ctl.json" LogicalName="ctl.json" />
     <EmbeddedResource Include="seteffects.json" LogicalName="seteffects.json" />
+    <EmbeddedResource Include="overlay-catalog.json" LogicalName="overlay-catalog.json" />
+    <EmbeddedResource Include="hud-icons\*.png" LogicalName="hud.%(Filename).png" />
     <EmbeddedResource Include="portraits\*.png" LogicalName="portrait.%(Filename).png" />
   </ItemGroup>
 </Project>

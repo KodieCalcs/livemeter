@@ -2,6 +2,10 @@
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Engine.cs" Link="Engine.cs" />
+    <Compile Include="../../OverlayFeed.cs" Link="OverlayFeed.cs" />
+    <Compile Include="../../OverlayCatalog.cs" Link="OverlayCatalog.cs" />
+    <Compile Include="../../CombatHud.cs" Link="CombatHud.cs" />
+    <EmbeddedResource Include="../../overlay-catalog.json" LogicalName="overlay-catalog.json" />
     <Compile Include="../../ResultFeed.cs" Link="ResultFeed.cs" />
     <Compile Include="../../BattleClock.cs" Link="BattleClock.cs" />
     <Compile Include="../../BattleFiles.cs" Link="BattleFiles.cs" />

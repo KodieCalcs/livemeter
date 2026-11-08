@@ -61,6 +61,12 @@ sealed class Buff
 sealed class Engine
 {
     readonly ResultFeed resultFeed = new();
+    readonly CombatHud hud = new();
+    bool hudCaptureActive = true;
+    public void SetHudCaptureActive(bool active) { lock(Gate) hudCaptureActive=active; }
+    public void AnimationEvent(string line) { lock (Gate) hud.Event(line); }
+    public void HitConfig(string line) { lock (Gate) { resultFeed.Config(line); hud.Config(line); } }
+    public object HudEvidence() { lock (Gate) return hud.Evidence(); }
     readonly BattleClock clock = new();
     public void Clock(string line) { lock (Gate) clock.Feed(line); }
     public void LoadClock(string folder)
@@ -103,7 +109,7 @@ sealed class Engine
     static readonly Regex noise = new(@"^(__|Check|AFK|WalkToRun|Reflect|Default)", RegexOptions.Compiled);
     public double Window = 10;
 
-    public void Reset()
+    public void Reset(bool newCapture = false)
     {
         lock (Gate)
         {
@@ -114,6 +120,8 @@ sealed class Engine
             firstDamageCapture = lastDamageCapture = -1;
             lastObservedCapture = 0;
             clock.Clear();
+            hud.Clear();
+            if (newCapture) resultFeed.Clear();
         }
     }
 
@@ -132,7 +140,14 @@ sealed class Engine
         double capture = D(f[1]) / 1000.0, t = clock.Map(capture), dmg = D(f[4]);
         string attacker = f[2].ToLowerInvariant(), target = f[3].ToLowerInvariant(), ability = f[8], prop = f[9];
         var code = Names.Codename((prop.Length > 0 ? prop : ability).TrimStart('#'));
-        if (code.Length == 0) return;
+        // The HUD counts activations/procs even when their damage was absorbed or zero.
+        // Observe before damage-only early returns; damage accounting below is unchanged.
+        if (!code.StartsWith("Monster_",StringComparison.Ordinal))
+            lock (Gate) hud.Hit(EntityName.GetValueOrDefault(attacker,code.Length>0?Names.Display(code):""),attacker,target,prop,f.Length>10?(int)D(f[10]):0,f.Length>11?f[11]:"",capture,f[0],f.Length>12?f[12]:"");
+        if (code.Length == 0)
+        {
+            return;
+        }
         lock (Gate)
         {
             lastObservedCapture = Math.Max(lastObservedCapture, capture);
@@ -190,6 +205,8 @@ sealed class Engine
         if (double.TryParse(line.AsSpan(0, i1), NumberStyles.Float, CultureInfo.InvariantCulture, out var eventMs) && double.IsFinite(eventMs))
             lock (Gate) lastObservedCapture = Math.Max(lastObservedCapture, eventMs / 1000);
         var kind = line.AsSpan(i1 + 1, i2 - i1 - 1);
+        if (kind.SequenceEqual("modA") || kind.SequenceEqual("modD") || kind.SequenceEqual("modN") || kind.SequenceEqual("modT") || kind.SequenceEqual("swin") || kind.SequenceEqual("swin_live") || kind.SequenceEqual("parry_live") || kind.SequenceEqual("ultimate_live") || kind.SequenceEqual("action_live") || kind.SequenceEqual("ztag"))
+            lock (Gate) hud.State(line.Split('\t'));
         bool attach = kind.SequenceEqual("modA"), detach = kind.SequenceEqual("modD");
         if (kind.SequenceEqual("modN"))
         {
@@ -227,6 +244,17 @@ sealed class Engine
     public sealed record DamageRow(string Name, double Damage, double Share, double Dps, double RollDps, int Hits, double CritPct, double Daze, double Buildup);
     public sealed record BuffRow(string Holder, string Buff, double UptimePct, bool Active, int Applications, double Seconds);
     public sealed record SkillRow(string Agent, string Skill, double Damage, double Share, int Hits);
+
+    public (List<OverlayFeed.Row> actions, List<OverlayFeed.Row> effects) Hud()
+    {
+        lock (Gate)
+        {
+            if(!hudCaptureActive) return (new(),new());
+            double now = Now();
+            string Holder(string ptr) => Enemies.TryGetValue(ptr, out var enemy) ? enemy.Name : HolderName(ptr);
+            return (hud.Actions(clock.Map, now), hud.Effects(clock.Map, now, Holder));
+        }
+    }
 
     public (double now, double fight, List<DamageRow> rows) Damage()
     {

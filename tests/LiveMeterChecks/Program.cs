@@ -4,7 +4,114 @@ static void Equal(double actual, double expected, string label)
 {
     if (Math.Abs(actual - expected) > 1e-8) throw new Exception($"{label}: {actual} != {expected}");
 }
+if(args.Length==2 && args[0]=="--hud-bench")
+{
+    var bench=new Engine();bench.LoadClock(args[1]);
+    foreach(var (file,accept) in new (string,Action<string>)[]{("hits.tsv",bench.HitConfig),("events.tsv",bench.AnimationEvent),("state.tsv",bench.State)})
+      foreach(var line in File.ReadLines(Path.Combine(args[1],file)))accept(line);
+    var result=Directory.GetFiles(args[1],"damage-result-*.tsv").Single();
+    foreach(var line in File.ReadLines(result))bench.Feed(line);
+    var samples=new List<double>();
+    for(int n=0;n<30;n++) {
+      bench.AnimationEvent($"{1000000+n*1000}\tunused\t1\tchanged");
+      // Restore real event header for the synthetic revision mutation.
+      bench.AnimationEvent("elapsed_ms\towner\ttrigger\tname");bench.AnimationEvent($"{2000000+n*1000}\tunused\t1\tchanged");
+      var watch=System.Diagnostics.Stopwatch.StartNew();bench.Hud();samples.Add(watch.Elapsed.TotalMilliseconds);
+    }
+    Console.WriteLine($"rows={bench.FeedRows} HUD rebuild median={samples.Order().ElementAt(15):F3}ms max={samples.Max():F3}ms");return;
+}
 var engine = new Engine();
+// Each important move is counted once per animator activation, not once per hit or target.
+var hudCheck = new CombatHud();
+hudCheck.Event("elapsed_ms\towner\ttrigger\tname");
+hudCheck.Event("1000\t0x1\t1\tRemielleOrigin_Finish_Ex_AirState");
+for (int i=0;i<8;i++) hudCheck.Hit("Remielle","0x1",i%2==0?"boss":"add","",1581015,"",1+i*.03,"entry-a"+i);
+List<OverlayFeed.Row> HudRows() => hudCheck.Effects(t=>t,10,_=>"");
+Equal(HudRows().Single(r=>r.Key=="1581:entry").Stacks.Value,1,"multi-hit/multi-target entry is one activation");
+hudCheck.Event("2000\t0x1\t1\tRemielleOrigin_Finish_Ex_AirState");
+hudCheck.Hit("Remielle","0x1","boss","",1581015,"",2.1,"entry-b");
+Equal(HudRows().Single(r=>r.Key=="1581:entry").Stacks.Value,2,"second entry activation");
+hudCheck.Event("2500\t0x2\t1\tMiyabi_Burst");
+foreach(int id in new[]{1091027,1091028,1091029})hudCheck.Hit("Miyabi","0x2","boss","",id,"",2.6,"eba"+id);
+Equal(HudRows().Single(r=>r.Key=="1091:eba").Stacks.Value,1,"EBA charge and damage parts counted once");
+hudCheck.Hit("Miyabi","0x2","boss","",1091029,"",2.6,"eba1091029");
+Equal(HudRows().Single(r=>r.Key=="1091:eba").Stacks.Value,1,"duplicate result not counted twice");
+string[] ProcAttach(int ms,string id) => new[]{ms.ToString(),"modA",id,"boss","","","","0","0","","","AbnormalBuff_9"};
+hudCheck.State(ProcAttach(3000,"0xb"));
+hudCheck.Hit("Phoenix","0x3","boss","",0,"Buff|Burn",3.01,"burn1");
+hudCheck.Hit("Phoenix","0x3","boss","",0,"Buff|Burn",3.1,"burn2");
+hudCheck.Hit("Phoenix","0x3","boss","",0,"Buff|Burn",5.0,"burn3");
+Equal(HudRows().Single(r=>r.Label=="Burn").Stacks.Value,1,"DoT ticks do not become extra procs");
+hudCheck.State(ProcAttach(6000,"0xc"));
+hudCheck.Hit("Phoenix","0x3","boss","",0,"Buff|Burn",6.0,"base");
+hudCheck.Hit("Velina","0x4","boss","",0,"Buff|Catalysis",6.0,"vortex","Fire");
+hudCheck.Hit("Velina","0x4","boss","",0,"Buff|Wind|Abloom",6.01,"abloom");
+Equal(HudRows().Single(r=>r.Label=="Burn").Stacks.Value,1,"Vortex replaces the same trigger's base proc");
+Equal(HudRows().Single(r=>r.Label=="Vortex").Stacks.Value,1,"Vortex is counted");
+Equal(HudRows().Single(r=>r.Label=="Abloom").Stacks.Value,1,"independent Abloom is not suppressed by Vortex");
+if(HudRows().Single(r=>r.Label=="Vortex").Icon!="Vortex:Fire")throw new Exception("Vortex must use recorded triggering damage element, not Velina's agent element");
+hudCheck.State(ProcAttach(7000,"0xd"));
+hudCheck.Hit("Velina","0x4","boss","",0,"Buff|Catalysis",7.0,"vortex-electric","Electric");
+Equal(HudRows().Count(r=>r.Label=="Vortex"),2,"different Vortex elements retain separate counters");
+if(HudRows().Any(r=>r.Stacks<=0))throw new Exception("Zero counter displayed");
+if(hudCheck.Actions(t=>t,2.7).Any(r=>r.Label!=CombatHud.InputLabel(r.Icon)))throw new Exception("Skill name shown instead of input name");
+if(CombatHud.InputLabel("EX")!="EX Special Attack" || CombatHud.InputLabel("Hold")!="Basic Attack" || CombatHud.InputLabel("Switch")!="Switch")throw new Exception("Input labels incorrect");
+var holdHud=new CombatHud();
+holdHud.Event("elapsed_ms\towner\ttrigger\tname");
+holdHud.Event("1000\tyu\t1\tcharge");
+holdHud.Hit("Nangong Yu","yu","boss","",1511004,"",1.1,"yu-charge");
+var yuHold=holdHud.Actions(t=>t,1.2).Single();
+if(!yuHold.Held || yuHold.Icon!="Normal" || yuHold.Label!="Basic Attack")throw new Exception("Nangong Yu charged attack lacks Basic Attack Hold");
+holdHud.Event("2000\tyu\t1\tnormal");holdHud.Hit("Nangong Yu","yu","boss","",1511001,"",2.1,"yu-tap");
+if(holdHud.Actions(t=>t,2.2).First().Held)throw new Exception("Nangong Yu normal attack incorrectly marked Hold");
+foreach(var id in new[]{1591015,1331013,1271013})
+ if(OverlayCatalog.Skills[id].Hold || OverlayCatalog.Skills[id].Icon!="Chain")throw new Exception("A held follow-up was misread as the Chain Attack's own input");
+if(OverlayCatalog.Skills[1641023].Hold || OverlayCatalog.Skills[1051011].Hold)throw new Exception("Optional hold falsely labelled mandatory");
+if(OverlayCatalog.Skills[1631005].InputMode!="automatic")throw new Exception("Automatic counter read as held follow-up");
+if(OverlayCatalog.Skills[1011009].Icon!="Normal")throw new Exception("Dodge Counter should show its actual Normal input");
+if(OverlayCatalog.Skills[1331006].InputMode!="direct" || OverlayCatalog.Skills[1331006].Icon!="Normal")throw new Exception("Vivian official input diagram not applied");
+if(OverlayCatalog.Skills[1591007].Hold || OverlayCatalog.Skills[1591007].HoldMode!="conditional")throw new Exception("Sigrid block alternative falsely always held");
+if(OverlayCatalog.Skills[1611015].InputMode!="automatic")throw new Exception("Claret historical Maim damage mislabelled as input");
+if(OverlayCatalog.Skills.Values.Any(s=>s.InputMode is not ("direct" or "automatic")))throw new Exception("Unaudited input classification remains");
+var passiveHud=new CombatHud();passiveHud.Event("elapsed_ms\towner\ttrigger\tname");passiveHud.Event("1000\tvelina\t1\tcyclone");passiveHud.Hit("Velina","velina","boss","",1561007,"",1.1,"auto");
+if(passiveHud.Actions(t=>t,1.2).Count!=0)throw new Exception("Cyclone tick displayed as button input");
+if(!OverlayCatalog.Skills[1391010].Hold || OverlayCatalog.Skills[1391022].InputMode!="automatic")throw new Exception("Jufufu spinning hold/release distinction lost");
+if(!OverlayCatalog.Skills[1091027].Hold)throw new Exception("Miyabi EBA hold missing");
+var disorderHud=new CombatHud();
+disorderHud.State(ProcAttach(1000,"incoming"));
+disorderHud.Hit("Nicole","nicole","boss","",0,"Buff|Erosion",1.0,"new-ether","Ether");
+disorderHud.Hit("Burnice","burnice","boss","",0,"Buff|Disorder|Burn",1.01,"disorder-fire","Fire");
+var dis=disorderHud.Effects(t=>t,2,_=>"").Single(r=>r.Label=="Disorder");
+if(dis.Icon!="Disorder:Fire/Ether")throw new Exception("Disorder pair not joined to native anomaly proc");
+var unknownDisorder=new CombatHud();
+unknownDisorder.Hit("Yu","yu","boss","",0,"Buff|Disorder",2,"forced","Ether");
+unknownDisorder.Hit("Other","other","boss","",0,"AttackNormal",2,"unrelated-fire","Fire");
+unknownDisorder.Hit("Yu","yu","boss","",0,"Buff|Disorder",3,"no-element","");
+var unknownRows=unknownDisorder.Effects(t=>t,4,_=>"");
+if(unknownRows.Any(r=>r.Label=="Disorder"))throw new Exception("Disorder with unknown element must be hidden");
+var actualTeam=OverlayCatalog.MovesForTeam(new[]{1581,1641,1411});
+if(actualTeam.Any(k=>k.StartsWith("1411:")))throw new Exception("Yuzuha tiny team damage incorrectly selected");
+if(!actualTeam.Contains("1581:entry"))throw new Exception("Explicit requested Remielle signature counter lost");
+if(OverlayCatalog.DefaultMoves[1411].Count!=0)throw new Exception("Fallback still uses Yuzuha personal damage denominator");
+var instantHud=new CombatHud();instantHud.Event("elapsed_ms\towner\ttrigger\tname");instantHud.Event("1000\tyu\t1\tNangongYu_Normal");
+if(instantHud.Actions(t=>t,1.01).Single().Label!="Basic Attack")throw new Exception("Basic attack waits for damage instead of named start event");
+if(instantHud.Effects(t=>t,1.01,_=>"").Count!=0)throw new Exception("Early action fabricated damage-backed counters");
+instantHud.Config("elapsed_ms\targ2\tskillId");instantHud.Config("1050\tyu\t1511004");
+if(!instantHud.Actions(t=>t,1.06).Single().Held)throw new Exception("Skill config should refine Hold before damage result");
+if(instantHud.Effects(t=>t,1.06,_=>"").Count!=0)throw new Exception("Metadata hint fabricated move counts");
+instantHud.Event("1100\tyu\t1\t");instantHud.Hit("Nangong Yu","yu","boss","",1511004,"",1.15,"early-hit");
+var instantRows=instantHud.Actions(t=>t,1.2);
+if(instantRows.Count!=1 || !instantRows[0].Held)throw new Exception("Confirmed hit duplicated early input or failed to refine Hold");
+instantHud.Event("1300\tenemy\t1\tMonster_Test_Normal");
+if(instantHud.Actions(t=>t,1.4).Count!=1)throw new Exception("Enemy event rendered as player input");
+var autoStart=new CombatHud();autoStart.Event("elapsed_ms\towner\ttrigger\tname");autoStart.Event("1000\tvelina\t1\tVelina_ExSp");autoStart.Config("elapsed_ms\targ2\tskillId");autoStart.Config("1050\tvelina\t1561007");
+if(autoStart.Actions(t=>t,1.1).Count!=0)throw new Exception("Automatic config must cancel speculative input row");
+var pausedHud=hudCheck.Actions(t=>t,2.7);var pausedHudAgain=hudCheck.Actions(t=>t,2.7);
+if(!pausedHud.SequenceEqual(pausedHudAgain))throw new Exception("HUD moves while recorded game time is paused");
+Equal(OverlayCatalog.Agents.Count,65,"wiki profile coverage");
+if(hudCheck.Actions(t=>t,2.7).Any(r=>r.Icon.Length==0))throw new Exception("Action input icon missing");
+hudCheck.Clear();Equal(HudRows().Count,0,"counter reset between fights");
+Console.WriteLine("PASS: 65 wiki profiles; activation counts, multi-hit/AoE, Miyabi EBA, duplicate results, native DoT procs, Vortex substitution, independent Abloom, pause, input icons, reset");
 void Clock(int ms, double world) => engine.Clock($"{ms}\t1\tupdate\t{world}\t0\t1\t1\t0\t0\t0.1");
 void Hit(int ms) => engine.Feed($"1\t{ms}\t0x1\t0x2\t100\t0\t1\t0\tRemielle_Normal01\tRemielle_Normal01_AttackProperty");
 Clock(0, 0); Clock(1000, 1); Hit(1000); Clock(2000, 2); Hit(2000);
@@ -101,6 +208,7 @@ foreach (bool current in new[] { false, true })
     var bytes = new byte[0x2b0];
     BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0xa0 : 0xc8), 0x123UL);
     BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0x58 : 0x60), 0x456UL);
+    BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0xe4 : 0x1bc), 201);
     BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0x1f8 : 0x1c0), 987654321d);
     BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0x1c0 : 0x1f8), 12345d);
     BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0x178 : 0x1ac), 12.5f);
@@ -113,6 +221,7 @@ foreach (bool current in new[] { false, true })
     string row = $"1\t1000\t{Convert.ToHexString(bytes)}\t{Hex("Remielle_Normal01")}\t{Hex(current ? "unrelated-other" : "Remielle_Normal01_AttackProperty")}\t{Hex(current ? "Remielle_Normal01_AttackProperty" : "unrelated-other")}";
     var normalized = decoder.Normalize(row)?.Split('\t') ?? throw new Exception(client + " result rejected");
     if (normalized[2] != "0x123" || normalized[3] != "0x456" || normalized[5] != "1") throw new Exception(client + " identity/crit layout");
+    if (normalized[12] != "Fire") throw new Exception(client + " recorded damage element");
     Equal(double.Parse(normalized[4], System.Globalization.CultureInfo.InvariantCulture),12345,client + " final double damage");
     Equal(double.Parse(normalized[6], System.Globalization.CultureInfo.InvariantCulture),12.5,client + " daze");
     Equal(double.Parse(normalized[7], System.Globalization.CultureInfo.InvariantCulture),4.25,client + " buildup");
@@ -126,6 +235,25 @@ foreach (bool current in new[] { false, true })
 }
 Console.WriteLine("PASS: 3.4.2/3.4.3 result layouts, final double damage, property slots, unknown and malformed rows");
 
+// A new header-only attempt must hide the old HUD before its first hit.
+string captureTest=Path.Combine(Path.GetTempPath(),"livemeter-capture-"+Guid.NewGuid());Directory.CreateDirectory(captureTest);
+try {
+ string oldCapture=Path.Combine(captureTest,"old.tsv"), newCapture=Path.Combine(captureTest,"new.tsv");
+ File.WriteAllText(oldCapture,"sequence\telapsed_ms\n1\t1000\n");File.SetCreationTimeUtc(oldCapture,DateTime.UtcNow.AddMinutes(-1));
+ File.WriteAllText(newCapture,"# schema=5 client=CNBetaWin3.4.3\nsequence\telapsed_ms\n");
+ if(BattleFiles.LatestCapture(new[]{oldCapture,newCapture})!=newCapture)throw new Exception("Empty new capture ignored for HUD boundary");
+ if(BattleFiles.HudMatchesCapture(oldCapture,newCapture))throw new Exception("Previous HUD leaks into new header-only attempt");
+ if(!BattleFiles.HudMatchesCapture(newCapture,newCapture))throw new Exception("Current attempt HUD hidden");
+} finally {Directory.Delete(captureTest,true);}
+var lifecycle=new Engine();lifecycle.AnimationEvent("elapsed_ms\towner\ttrigger\tname");lifecycle.AnimationEvent("1000\t0x1\t1\tEntry");
+lifecycle.Feed("1\t1100\t0x1\t0x2\t100\t0\t0\t0\tRemielle_Attack\tunknown\t1581015");
+if(lifecycle.Hud().effects.Count==0)throw new Exception("HUD lifecycle fixture missing data");
+long retainedRows=lifecycle.FeedRows;lifecycle.SetHudCaptureActive(false);
+if(lifecycle.Hud().effects.Count!=0 || lifecycle.Hud().actions.Count!=0 || lifecycle.FeedRows!=retainedRows)throw new Exception("HUD boundary should hide rows without deleting main stats");
+lifecycle.Reset(newCapture:true);lifecycle.SetHudCaptureActive(true);
+if(lifecycle.Hud().effects.Count!=0)throw new Exception("Old counters survive next capture reset");
+Console.WriteLine("PASS: header-only restart boundary hides HUD, retains main stats, new attempt resets counters");
+
 // Actual native contracts: wrappers 7/2/6, nested field27 plain varint 60000.
 byte[] score343 = [0x3a, 0x05, 0xd8, 0x01, 0xe0, 0xd4, 0x03];
 byte[] score342 = [0x12, 0x05, 0xd8, 0x01, 0xe0, 0xd4, 0x03];
@@ -134,3 +262,140 @@ if (SettlementScore.Read(score343,"CNBetaWin3.4.3") != 60000 || SettlementScore.
 if (SettlementScore.Read(score341) != 60000 || SettlementScore.Read(score342) != 60000) throw new Exception("legacy score fallback");
 if (SettlementScore.Read(score342,"CNBetaWin3.4.3") != null || SettlementScore.Read(score343,"CNBetaWin9.0.0") != null || SettlementScore.Read(score343[..^1],"CNBetaWin3.4.3") != null) throw new Exception("wrong-version/malformed score fabricated");
 Console.WriteLine("PASS: 3.4.3/3.4.2/3.4.1 settlement scores and malformed/wrong-version rejection");
+
+// Repeated input activations group by exact owner and skill, never by damage-hit count.
+var repeatHud=new CombatHud();repeatHud.Event("elapsed_ms\towner\ttrigger\tname");
+void RepeatCast(int ms,string owner,int id) {
+ repeatHud.Event($"{ms}\t{owner}\t1\tnormal");
+ repeatHud.Hit("Nangong Yu",owner,"boss","",id,"",ms/1000d+.01,"r"+ms);
+ repeatHud.Hit("Nangong Yu",owner,"boss","",id,"",ms/1000d+.02,"r-extra"+ms);
+}
+for(int i=0;i<10;i++)RepeatCast(1000+i*200,"yu",1511001);
+var repeated=repeatHud.Actions(t=>t,2.9);
+if(repeated.Count!=1 || repeated[0].Stacks!=10)throw new Exception("Repeated activations not grouped or multi-hit inflated");
+string repeatKey=repeated[0].Key;
+if(repeatHud.Actions(t=>t,5.79).Count!=1 || repeatHud.Actions(t=>t,5.8).Count!=0)throw new Exception("Repeat expiry does not use latest activation");
+RepeatCast(3000,"yu",1511004);RepeatCast(3200,"yu",1511001);
+if(repeatHud.Actions(t=>t,3.3).Count!=3)throw new Exception("Different skill IDs or intervening actions merged");
+RepeatCast(3400,"other",1511001);
+if(repeatHud.Actions(t=>t,3.5).Count!=4)throw new Exception("Different owners merged");
+RepeatCast(7000,"other",1511001);
+if(repeatHud.Actions(t=>t,7.1).Single().Stacks!=1)throw new Exception("Expired repetition continued");
+Console.WriteLine("PASS: same-ID input repeats, multi-hit dedup, owner/skill boundaries and latest-use fade");
+
+var comboHud=new CombatHud();comboHud.Event("elapsed_ms\towner\ttrigger\tname");
+for(int i=0;i<10;i++) {
+ int ms=1000+i*150;
+ comboHud.Event($"{ms}\tyu\t1\tNangongYu_Normal");
+ comboHud.Hit("Nangong Yu","yu","boss","",i%2==0?1511001:1511003,"",ms/1000d+.01,"combo"+i);
+}
+var combo=comboHud.Actions(t=>t,2.5);
+if(combo.Count!=1 || combo[0].Stacks!=10)throw new Exception("Basic combo stage IDs split displayed input");
+comboHud.Event("2600\tyu\t1\tNangongYu_Normal");
+if(comboHud.Actions(t=>t,2.65).Count!=1 || comboHud.Actions(t=>t,2.65)[0].Stacks!=11)throw new Exception("Provisional normal input splits combo");
+comboHud.Hit("Nangong Yu","yu","boss","",1511006,"",2.61,"held-refinement");
+var refined=comboHud.Actions(t=>t,2.7);
+if(refined.Count!=2 || !refined[0].Held || refined[0].Stacks!=1 || refined[1].Stacks!=10)throw new Exception("Held refinement not separated from tap combo");
+Console.WriteLine("PASS: alternate Basic combo IDs and provisional starts group; Hold refinement remains separate");
+
+var parryHud=new CombatHud();parryHud.Event("elapsed_ms\towner\ttrigger\tname");
+parryHud.Event("1000\tyuzuha\t1\tYuzuha_Normal");
+parryHud.Event("2000\tyuzuha\t2\t-AidAttack_Parry_Avatar_Multi");
+parryHud.Event("2000\tyuzuha\t2\t-AidAttack_Parry_Avatar_Multi");
+var parry=parryHud.Actions(t=>t,2.1);
+if(parry[0].Label!="Defensive Assist" || parry[0].Agent!="Yuzuha" || parry[0].Stacks!=1)throw new Exception("No-damage defensive assist missing/duplicated");
+if(parryHud.Effects(t=>t,2.1,s=>s).Count!=0)throw new Exception("Parry invented damage counters");
+parryHud.Event("2100\tyuzuha\t2\t-SwitchAid");
+if(parryHud.Actions(t=>t,2.2).Count!=2)throw new Exception("SwitchAid cleanup treated as action");
+Console.WriteLine("PASS: native no-damage defensive assist marker, identity, duplicate and cleanup filtering");
+
+var firstParry=new CombatHud();firstParry.Event("elapsed_ms\towner\ttrigger\tname");
+firstParry.Event("1000\tnew-owner\t2\t-AidAttack_Parry_Avatar_Multi");
+var unidentified=firstParry.Actions(t=>t,1.1).Single();
+if(unidentified.Label!="Defensive Assist" || unidentified.Agent!="")throw new Exception("First nondamaging parry hidden while identity unavailable");
+firstParry.Event("2500\tnew-owner\t1\tNangongYu_Evade");
+var identified=firstParry.Actions(t=>t,2.6).Single(r=>r.Label=="Defensive Assist");
+if(identified.Agent!="Nangong Yu" || identified.Key!=unidentified.Key)throw new Exception("Late parry identity fails to refine stable row");
+if(firstParry.Actions(t=>t,4).Any(r=>r.Label=="Defensive Assist"))throw new Exception("Late identity restarts parry fade");
+Console.WriteLine("PASS: first no-hit parry displays immediately, late identity refines portrait without resetting fade");
+
+var startParry=new CombatHud();startParry.Event("elapsed_ms\towner\ttrigger\tname");
+string[] ParryState(int ms,string kind,string name)=>new[]{ms.ToString(),kind,"modifier","new-owner","","","","","","","",name};
+startParry.State(ParryState(1000,"modA","WitchModifier_ParryAid"));
+if(startParry.Actions(t=>t,1.001).Single().Label!="Defensive Assist")throw new Exception("Parry start must show before cleanup event");
+startParry.Event("1400\tnew-owner\t2\t-AidAttack_Parry_Avatar_Multi");
+var started=startParry.Actions(t=>t,1.5);
+if(started.Count!=1 || started[0].Stacks!=1 || !started[0].Key.EndsWith(":1"))throw new Exception("Cleanup duplicates/refreshed start parry");
+startParry.State(ParryState(1600,"modD","WitchModifier_ParryAid"));
+startParry.State(ParryState(1700,"modA","TimeSlow02_ParryAidDelay_Modifier"));
+if(startParry.Actions(t=>t,1.8).Single().Stacks!=1)throw new Exception("Delay/removal counted as new parry");
+Console.WriteLine("PASS: defensive assist uses native modifier attach immediately; cleanup and delay do not duplicate it");
+
+var phoenixParry=new CombatHud();phoenixParry.Event("elapsed_ms\towner\ttrigger\tname");
+phoenixParry.Hit("","phoenix-owner","boss","",0,"Buff",.5,"unidentified-effect");
+phoenixParry.Event("1000\tphoenix-owner\t1\tPheony_Normal");
+phoenixParry.State(new[]{"2000","modA","modifier","phoenix-owner","","","","","","","","WitchModifier_ParryAid"});
+if(phoenixParry.Actions(t=>t,2.1).First().Agent!="Phoenix")throw new Exception("Phoenix animator alias missing parry portrait");
+var skillParry=new CombatHud();skillParry.Event("elapsed_ms\towner\ttrigger\tname");
+skillParry.State(new[]{"1000","modA","modifier","phoenix-owner","","","","","","","","WitchModifier_ParryAid"});
+skillParry.Hit("","phoenix-owner","boss","",0,"Buff",.5,"empty-agent");
+int phoenixSkill=OverlayCatalog.Skills.First(p=>p.Value.Agent=="Phoenix").Key;
+skillParry.Hit("Pheony","phoenix-owner","boss","",phoenixSkill,"",1.1,"known-skill");
+if(skillParry.Actions(t=>t,1.2).First().Agent!="Phoenix")throw new Exception("Empty/raw hit identity masks canonical skill portrait");
+Console.WriteLine("PASS: Phoenix Pheony animator alias and canonical skill identity resolve nondamaging assist portrait");
+
+var bloomElements=new CombatHud();
+bloomElements.Hit("Remielle","r","boss","",0,"Buff|Luminize",1,"l-fire","Fire");
+bloomElements.Hit("Remielle","r","boss","",0,"Buff|Luminize",2,"l-wind","Wind");
+bloomElements.Hit("Phoenix","p","boss","",0,"Buff|Abloom",2,"a-fire","Fire");
+var elemental=bloomElements.Effects(t=>t,2,s=>s);
+if(!elemental.Any(r=>r.Icon=="Luminize:Fire") || !elemental.Any(r=>r.Icon=="Luminize:Wind") || !elemental.Any(r=>r.Icon=="Abloom:Fire"))throw new Exception("Abloom/Luminize must retain actual recorded elements");
+Console.WriteLine("PASS: Abloom and Luminize counters use captured element, with separate rows for different elements");
+
+var instantInputs=new CombatHud();instantInputs.Event("elapsed_ms\towner\ttrigger\tname");
+instantInputs.State(new[]{"500","ztag","p","tags","","add","","","","","","Pheony"});
+instantInputs.State(new[]{"1000","swin","p","rem","","","","","","","","qte=0 side=0 mode=0 special=0 flags=0"});
+var switched=instantInputs.Actions(t=>t,1.01).Single();
+if(switched.Label!="Switch" || switched.Agent!="Phoenix")throw new Exception("No-hit switch missing incoming identity");
+instantInputs.Event("1500\tp\t1\tPheony_ExQTE");
+if(instantInputs.Actions(t=>t,1.501).First().Label!="Ultimate")throw new Exception("Ultimate waits for damage");
+instantInputs.Event("2000\tp\t1\tPheony_QTE");
+if(instantInputs.Actions(t=>t,2.001).First().Label!="Chain Attack")throw new Exception("Chain waits for damage");
+instantInputs.Hit("Phoenix","p","boss","",1641012,"",2.2,"chain-hit");
+if(instantInputs.Actions(t=>t,2.3).Count!=3)throw new Exception("Damage duplicates early input");
+Console.WriteLine("PASS: direct switch records with spawn-tag identity; Ultimate and Chain start before damage");
+
+var duplicateSwitch=new CombatHud();
+string[] switchRow={"1000","swin","p","rem","","","","","","","","qte=0 side=0 mode=0 special=0 flags=0"};
+duplicateSwitch.State(switchRow);duplicateSwitch.State(switchRow);
+if(duplicateSwitch.Actions(t=>t,1.1).Single().Stacks!=1)throw new Exception("Immediate and delayed switch streams double count same event");
+Console.WriteLine("PASS: immediate companion stream and original delayed state switch deduplicate");
+
+var delayedBridge=new CombatHud();
+delayedBridge.State(new[]{"1000","swin_live","p","rem","","","","","","","","qte=0 side=0 mode=0 special=0 flags=0"});
+delayedBridge.State(new[]{"1007","swin","p","rem","","","","","","","","qte=0 side=0 mode=0 special=0 flags=0"});
+if(delayedBridge.Actions(t=>t,1.1).Single().Stacks!=1 || !delayedBridge.Actions(t=>t,1.1).Single().Key.EndsWith(":1"))throw new Exception("Buffered switch duplicates immediate stream with slightly later timestamp");
+Console.WriteLine("PASS: companion switch remains authoritative when buffered logger timestamps differ slightly");
+
+var assistSwitch=new CombatHud();assistSwitch.Event("elapsed_ms\towner\ttrigger\tname");
+assistSwitch.State(new[]{"1000","swin_live","p","rem","","-1","","","","","","qte=0 mode=0 special=0"});
+assistSwitch.State(new[]{"1001","parry_live","p","rem","","50","","","","","","qte=0 mode=0 special=0"});
+assistSwitch.State(new[]{"1004","swin","p","rem","","50","","","","","","qte=0 mode=0 special=0"});
+assistSwitch.State(new[]{"1005","modA","modifier","p","","","","","","","","WitchModifier_ParryAid"});
+var assistOnly=assistSwitch.Actions(t=>t,1.1);
+if(assistOnly.Count!=1 || assistOnly[0].Label!="Defensive Assist" || assistOnly[0].Stacks!=1)throw new Exception("Defensive switch still emits Switch or duplicate assist");
+assistSwitch.State(new[]{"2000","action_live","p","0x0","","-1","","","","","","Pheony_ExQTE"});
+if(assistSwitch.Actions(t=>t,2.001).First().Label!="Ultimate")throw new Exception("Immediate DLL Ultimate action not displayed without damage");
+assistSwitch.Event("2005\tp\t1\tPheony_ExQTE");
+if(assistSwitch.Actions(t=>t,2.1).Count(r=>r.Label=="Ultimate")!=1)throw new Exception("Delayed animator row duplicates immediate Ultimate");
+assistSwitch.State(new[]{"2500","action_live","p","0x0","","-1","","","","","","Pheony_QTE"});
+if(assistSwitch.Actions(t=>t,2.501).First().Label!="Chain Attack")throw new Exception("Immediate DLL Chain action not displayed");
+Console.WriteLine("PASS: defensive assist replaces switch, paired records deduplicate; immediate Ultimate/Chain precede damage and delayed events");
+
+var ultStart=new CombatHud();
+ultStart.State(new[]{"1000","ztag","p","0","","add","","","","","","Pheony"});
+ultStart.State(new[]{"2000","ultimate_live","p","0","","-1","","","","","","ExQTE"});
+if(ultStart.Actions(t=>t,2.01).Single().Label!="Ultimate")throw new Exception("Ultimate tag must show before animation or damage");
+ultStart.State(new[]{"5719","action_live","p","0","","-1","","","","","","Pheony_ExQTE"});
+if(ultStart.Actions(t=>t,5.8).Any())throw new Exception("Late Ultimate animation must not resurrect expired start row");
+Console.WriteLine("PASS: Ultimate tag precedes cinematic; delayed named event does not duplicate or refresh expired row");

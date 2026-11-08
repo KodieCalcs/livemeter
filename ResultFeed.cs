@@ -9,10 +9,28 @@ namespace LiveMeter;
 sealed class ResultFeed
 {
     Dictionary<string, int> columns;
-    sealed record Layout(int Attacker, int Target, int Damage, int Crit, int Daze, int Buildup, string PropertyColumn);
-    static readonly Layout Version342 = new(0xc8, 0x60, 0x1f8, 0x11c, 0x1ac, 0x108, "a8s18_hex");
-    static readonly Layout Version343 = new(0xa0, 0x58, 0x1c0, 0x1a0, 0x178, 0x120, "a8s20_hex");
+    Dictionary<string, int> configColumns;
+    readonly Dictionary<ulong, HashSet<int>> effects = new();
+    sealed record Layout(int Attacker, int Target, int Damage, int Crit, int Daze, int Buildup, string PropertyColumn, int Effect1, int Effect2, int Element);
+    static readonly Layout Version342 = new(0xc8, 0x60, 0x1f8, 0x11c, 0x1ac, 0x108, "a8s18_hex", 0x98, 0xa8, 0x1bc);
+    static readonly Layout Version343 = new(0xa0, 0x58, 0x1c0, 0x1a0, 0x178, 0x120, "a8s20_hex", 0x48, 0xc8, 0xe4);
     Layout layout;
+    public void Clear() { effects.Clear(); configColumns = null; columns = null; layout = null; }
+    public void Config(string line)
+    {
+        var f = line.Split('\t');
+        if (f[0] == "elapsed_ms") { configColumns = f.Select((n,i)=>(n,i)).ToDictionary(x=>x.n,x=>x.i); return; }
+        if (configColumns == null) return;
+        string Cell(string key) => configColumns.TryGetValue(key,out int i) && i < f.Length ? f[i] : "";
+        if (!int.TryParse(Cell("skillId"), out int skill) || skill <= 0) return;
+        foreach (var key in new[] { "attackEffect", "groundHitEffect", "downHitEffect", "skyHitEffect" })
+        {
+            if (!ulong.TryParse(Cell(key).Replace("0x", ""), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var ptr) || ptr == 0) continue;
+            if (!effects.TryGetValue(ptr, out var ids)) effects[ptr] = ids = new(); ids.Add(skill);
+        }
+    }
+
+    static string ElementName(int code) => code switch { 200 => "Physical", 201 => "Fire", 202 => "Ice", 203 => "Electric", 204 => "Wind", 205 => "Ether", _ => "" };
 
     public string Normalize(string line)
     {
@@ -47,12 +65,24 @@ sealed class ResultFeed
             double buildup = BitConverter.ToSingle(result, layout.Buildup);
             if (!double.IsFinite(damage) || !double.IsFinite(daze) || !double.IsFinite(buildup)) return null;
             string Text(string key) => Encoding.Unicode.GetString(Convert.FromHexString(Get(key)));
+            string property = Text(layout.PropertyColumn);
+            var ids = new HashSet<int>();
+            foreach (int offset in new[] { layout.Effect1, layout.Effect2 })
+                if (effects.TryGetValue(BitConverter.ToUInt64(result, offset), out var found)) ids.UnionWith(found);
+            int skill = ids.Count == 1 ? ids.Single() : OverlayCatalog.PropertyId(property);
+            var tags = new List<string>();
+            foreach (var cell in Get("tags").Split('|', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = cell.Split(':');
+                if (parts.Length < 4) continue;
+                try { tags.Add(Encoding.Unicode.GetString(Convert.FromHexString(parts[3]))); } catch (FormatException) { }
+            }
             return string.Join('\t', Get("sequence"), Get("elapsed_ms"),
                 "0x" + BitConverter.ToUInt64(result, layout.Attacker).ToString("x"),
                 "0x" + BitConverter.ToUInt64(result, layout.Target).ToString("x"),
                 damage.ToString("R", CultureInfo.InvariantCulture), result[layout.Crit] == 0 ? "0" : "1",
                 daze.ToString("R", CultureInfo.InvariantCulture), buildup.ToString("R", CultureInfo.InvariantCulture),
-                Text("a8s10_hex"), Text(layout.PropertyColumn));
+                Text("a8s10_hex"), property, skill.ToString(CultureInfo.InvariantCulture), string.Join('|', tags), ElementName(BitConverter.ToInt32(result, layout.Element)));
         }
         catch (FormatException) { return null; }
     }
