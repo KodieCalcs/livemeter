@@ -93,3 +93,44 @@ foreach (var json in new[] { "{}", "{\"potential\":null}", "{\"potential\":{\"ma
 var unknownPotential = ReadPotential("{\"potential\":{\"level\":null,\"max\":6,\"enabled\":true}}");
 if (unknownPotential.Level != null) throw new Exception("unknown Potential fabricated");
 Console.WriteLine("PASS: Potential level, disabled state, old reports, no Potential, unknown level");
+
+// Versioned schema-5 fixtures: poison the other version's final-damage field.
+foreach (bool current in new[] { false, true })
+{
+    string client = current ? "CNBetaWin3.4.3" : "CNBetaWin3.4.2";
+    var bytes = new byte[0x2b0];
+    BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0xa0 : 0xc8), 0x123UL);
+    BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0x58 : 0x60), 0x456UL);
+    BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0x1f8 : 0x1c0), 987654321d);
+    BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0x1c0 : 0x1f8), 12345d);
+    BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0x178 : 0x1ac), 12.5f);
+    BitConverter.TryWriteBytes(bytes.AsSpan(current ? 0x120 : 0x108), 4.25f);
+    bytes[current ? 0x1a0 : 0x11c] = 1;
+    string Hex(string value) => Convert.ToHexString(System.Text.Encoding.Unicode.GetBytes(value));
+    var decoder = new ResultFeed();
+    decoder.Normalize($"# schema=5 client={client}");
+    decoder.Normalize("sequence\telapsed_ms\tresult_hex\ta8s10_hex\ta8s18_hex\ta8s20_hex");
+    string row = $"1\t1000\t{Convert.ToHexString(bytes)}\t{Hex("Remielle_Normal01")}\t{Hex(current ? "unrelated-other" : "Remielle_Normal01_AttackProperty")}\t{Hex(current ? "Remielle_Normal01_AttackProperty" : "unrelated-other")}";
+    var normalized = decoder.Normalize(row)?.Split('\t') ?? throw new Exception(client + " result rejected");
+    if (normalized[2] != "0x123" || normalized[3] != "0x456" || normalized[5] != "1") throw new Exception(client + " identity/crit layout");
+    Equal(double.Parse(normalized[4], System.Globalization.CultureInfo.InvariantCulture),12345,client + " final double damage");
+    Equal(double.Parse(normalized[6], System.Globalization.CultureInfo.InvariantCulture),12.5,client + " daze");
+    Equal(double.Parse(normalized[7], System.Globalization.CultureInfo.InvariantCulture),4.25,client + " buildup");
+    if (normalized[8] != "Remielle_Normal01" || normalized[9] != "Remielle_Normal01_AttackProperty") throw new Exception(client + " ability/property slots");
+    if (decoder.Normalize(row.Replace(Convert.ToHexString(bytes),"00")) != null) throw new Exception("truncated result accepted");
+    if (decoder.Normalize(row.Replace(Convert.ToHexString(bytes),"invalid")) != null) throw new Exception("malformed result accepted");
+    decoder.Normalize("# schema=5 client=CNBetaWin9.0.0");
+    if (decoder.Normalize(row) != null) throw new Exception("unknown client accepted");
+    decoder.Normalize($"# schema=99 client={client}");
+    if (decoder.Normalize(row) != null) throw new Exception("unknown schema accepted");
+}
+Console.WriteLine("PASS: 3.4.2/3.4.3 result layouts, final double damage, property slots, unknown and malformed rows");
+
+// Actual native contracts: wrappers 7/2/6, nested field27 plain varint 60000.
+byte[] score343 = [0x3a, 0x05, 0xd8, 0x01, 0xe0, 0xd4, 0x03];
+byte[] score342 = [0x12, 0x05, 0xd8, 0x01, 0xe0, 0xd4, 0x03];
+byte[] score341 = [0x32, 0x05, 0xd8, 0x01, 0xe0, 0xd4, 0x03];
+if (SettlementScore.Read(score343,"CNBetaWin3.4.3") != 60000 || SettlementScore.Read(score342,"CNBetaWin3.4.2") != 60000 || SettlementScore.Read(score341,"CNBetaWin3.4.1") != 60000) throw new Exception("versioned settlement score");
+if (SettlementScore.Read(score341) != 60000 || SettlementScore.Read(score342) != 60000) throw new Exception("legacy score fallback");
+if (SettlementScore.Read(score342,"CNBetaWin3.4.3") != null || SettlementScore.Read(score343,"CNBetaWin9.0.0") != null || SettlementScore.Read(score343[..^1],"CNBetaWin3.4.3") != null) throw new Exception("wrong-version/malformed score fabricated");
+Console.WriteLine("PASS: 3.4.3/3.4.2/3.4.1 settlement scores and malformed/wrong-version rejection");

@@ -140,7 +140,7 @@ sealed class ReportData
         if (!File.Exists(logPath)) return null;
         using var doc = JsonDocument.Parse(File.ReadAllBytes(logPath));
         var root = doc.RootElement;
-        var r = new ReportData { Name = name, Duration = root.TryGetProperty("durationSeconds", out var du) ? D(du) : 0, Score = ReadScore(folder) };
+        var r = new ReportData { Name = name, Duration = root.TryGetProperty("durationSeconds", out var du) ? D(du) : 0, Score = ReadScore(folder, root.TryGetProperty("gameVersion", out var version) && version.ValueKind == JsonValueKind.String ? version.GetString() : null) };
         r.BuffEffectsUnavailable = root.TryGetProperty("capture", out var capture)
             && capture.TryGetProperty("detailedStatSources", out var detailed) && detailed.ValueKind == JsonValueKind.False;
 
@@ -200,46 +200,14 @@ sealed class ReportData
         return r;
     }
 
-    // ---- the battle result packet: field 6 is the fight result, and its field 27 is the Deadly Assault score ----
-    static bool Varint(byte[] b, ref int i, out ulong v)
-    {
-        v = 0; int s = 0;
-        while (i < b.Length) { var c = b[i++]; v |= (ulong)(c & 0x7f) << s; if ((c & 0x80) == 0) return true; s += 7; if (s > 63) return false; }
-        return false;
-    }
-    /// <summary>The next field of a protobuf message: its number, wire type and (for length-delimited ones) its bytes; false at the end or on bad data.</summary>
-    static bool Next(byte[] b, ref int i, out int field, out int wire, out ulong num, out byte[] bytes)
-    {
-        field = wire = 0; num = 0; bytes = null;
-        if (i >= b.Length || !Varint(b, ref i, out var key)) return false;
-        field = (int)(key >> 3); wire = (int)(key & 7);
-        switch (wire)
-        {
-            case 0: return Varint(b, ref i, out num);
-            case 1: i += 8; return i <= b.Length;
-            case 5: i += 4; return i <= b.Length;
-            case 2:
-                if (!Varint(b, ref i, out var n) || n > (ulong)(b.Length - i)) return false;
-                bytes = b[i..(i + (int)n)]; i += (int)n; return true;
-            default: return false;
-        }
-    }
-    public static long? ReadScore(string folder)
+    public static long? ReadScore(string folder, string client = null)
     {
         try
         {
-            var pb = Directory.EnumerateFiles(folder, "endbattle_*.pb").FirstOrDefault(); if (pb == null) return null;
-            var b = File.ReadAllBytes(pb); int i = 0;
-            while (Next(b, ref i, out var f, out var w, out _, out var inner))
-                if ((f == 2 || f == 6) && w == 2)
-                {
-                    int j = 0;
-                    while (Next(inner, ref j, out var f2, out var w2, out var v2, out _)) if (f2 == 27 && w2 == 0) return (long)v2;
-                    return null;
-                }
+            var packet = Directory.EnumerateFiles(folder, "endbattle_*.pb").FirstOrDefault();
+            return packet == null ? null : SettlementScore.Read(File.ReadAllBytes(packet), client);
         }
-        catch { }
-        return null;
+        catch { return null; }
     }
     /// <summary>When the battle began, from battle.txt's awake time, or null.</summary>
     public static DateTime? ReadStart(string folder)

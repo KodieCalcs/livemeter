@@ -1,6 +1,6 @@
 # LiveMeter
 
-A live damage meter for the **Zenless Zone Zero CNBetaWin3.4.2** combat logger, with support for existing 3.4.1 reports. Keep it open on a second monitor while you fight: it shows damage, DPS and buff uptime as the fight happens, and keeps a report for every battle you have finished.
+A live damage meter for the **Zenless Zone Zero CNBetaWin3.4.2 and CNBetaWin3.4.3** combat loggers, with support for existing 3.4.1 reports. Keep it open on a second monitor while you fight: it shows damage, DPS and buff uptime as the fight happens, and keeps a report for every battle you have finished.
 
 It is a Windows desktop app. It only **reads** the logger's `Combat Logs` folder and never writes to it.
 
@@ -26,9 +26,9 @@ The **Battles** list shows each team's portraits beside the battle name, and eac
 To **run** it:
 
 - Windows 10 or 11.
-- The CNBetaWin3.4.2 client set up with the patch and a logger that writes the live feed. Use one of these branches (they hold the same logger):
+- A matching CNBetaWin3.4.2 or CNBetaWin3.4.3 client, patch, server and logger that writes the live feed. Check each branch's documented client version before using it:
   - [kaysanrooms, branch `kaysanroomswithparse`](https://gitlab.com/na-group9403544/kaysanrooms/-/tree/kaysanroomswithparse): the server, the client patch and the logger together. This is the easy route: run `Build.cmd`, then `Play.cmd`.
-  - [kaysanpatch, branch `kaysanpatchlog`](https://gitlab.com/na-group9403544/kaysanpatch/-/tree/kaysanpatchlog): just the client patch and logger, if you already run the server.
+  - [kaysanpatch, branch `kaysanpatchlog`](https://gitlab.com/na-group9403544/kaysanpatch/-/tree/kaysanpatchlog): the source client patch and logger for 3.4.2, if you already run its matching server. This branch is not a 3.4.3 logger.
 - [Node.js](https://nodejs.org/) (LTS). The logger uses it to write each battle's `combat-log.json` once the server settles the battle. The live tabs work without it, but **Battles** and **Report** need that file.
 
 To **build** it:
@@ -58,7 +58,7 @@ The result is `publish\LiveMeter.exe`: a single file you can copy anywhere. `dot
 
 ## How it works
 
-- **Live view:** LiveMeter follows `damage-live-*.tsv`, or the supplied 3.4.2 logger's schema-5 `damage-result-*.tsv`, together with `state.tsv` for buff events. When both hit formats exist in one folder, it uses only the compact live feed. The result reader checks the client/schema before decoding; other versions need their own layout.
+- **Live view:** LiveMeter follows `damage-live-*.tsv`, or the supplied 3.4.2/3.4.3 loggers' schema-5 `damage-result-*.tsv`, together with `state.tsv` for buff events. When both hit formats exist in one folder, it uses only the compact live feed. The result reader checks the client/schema before decoding; other versions need their own layout.
 - **Settled battles:** each battle's folder holds `combat-log.json`, `endbattle_N.pb` (which carries the score) and `endbattle_N_loadout.json` (the team's equipment). Battles and Report are built from those.
 - **Fight time:** with recorded clock samples, live DPS counts game time from the first damaging hit, including gaps between attacks. Hits keep their original capture timestamps so delayed clock writes cannot permanently inflate DPS. Older captures without a clock retain the 5-second idle-gap fallback.
 - **Pauses:** when `timescale.tsv` is available, live damage, rolling DPS and buff timestamps use its recorded simulation clock, including slow motion. Between clock samples, captured game events advance time using the last recorded speed and pause state. Paused world-clock integration is excluded. The meter does not advance time merely because the PC clock advances. Older captures without that file advance only when captured events arrive.
@@ -67,7 +67,7 @@ The result is `publish\LiveMeter.exe`: a single file you can copy anywhere. `dot
 
 ## Notes
 
-- Report loading accepts the 3.4.2 settlement layout and the older 3.4.1 score wrapper.
+- Report loading accepts the 3.4.3 and 3.4.2 settlement layouts and the older 3.4.1 score wrapper. Unknown client versions are not decoded as a known score format.
 - If a capture explicitly marks detailed buff effects as unavailable, its recorded buff lifetimes still appear with **Effect not recorded**. Missing effects are not treated as measured zeroes.
 - Older battles made before the live feed existed still open: their report only needs `combat-log.json`.
 - `codenames.json` maps the game's internal character names to display names. It is the same table the logger's summaries use.

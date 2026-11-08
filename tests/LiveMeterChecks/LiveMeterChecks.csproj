@@ -6,5 +6,6 @@
     <Compile Include="../../BattleClock.cs" Link="BattleClock.cs" />
     <Compile Include="../../BattleFiles.cs" Link="BattleFiles.cs" />
     <Compile Include="../../PotentialLoadout.cs" Link="PotentialLoadout.cs" />
+    <Compile Include="../../SettlementScore.cs" Link="SettlementScore.cs" />
   </ItemGroup>
 </Project>
