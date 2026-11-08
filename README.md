@@ -28,7 +28,7 @@ To **run** it:
 - Windows 10 or 11.
 - A matching CNBetaWin3.4.2 or CNBetaWin3.4.3 client, patch, server and logger that writes the live feed. Check each branch's documented client version before using it:
   - [kaysanrooms, branch `kaysanroomswithparse`](https://gitlab.com/na-group9403544/kaysanrooms/-/tree/kaysanroomswithparse): the server, the client patch and the logger together. This is the easy route: run `Build.cmd`, then `Play.cmd`.
-  - [kaysanpatch, branch `kaysanpatchlog`](https://gitlab.com/na-group9403544/kaysanpatch/-/tree/kaysanpatchlog): the source client patch and logger for 3.4.2, if you already run its matching server. This branch is not a 3.4.3 logger.
+  - The historical standalone logger branch `kaysanpatchlog` is deprecated and supports only 3.4.2. Use the server branch above for the supported 3.4.3 logger and companion setup.
 - [Node.js](https://nodejs.org/) (LTS). The logger uses it to write each battle's `combat-log.json` once the server settles the battle. The live tabs work without it, but **Battles** and **Report** need that file.
 
 To **build** it:
