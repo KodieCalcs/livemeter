@@ -47,6 +47,7 @@ sealed class MainForm : Form, IBackdrop
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
     public MainForm(string[] args)
     {
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         timer=new UiPulse(this,2);
         Text = "Live damage meter"; BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.Font(9.5f);
         AutoScaleMode = AutoScaleMode.None; DoubleBuffered = true; // sizes are scaled by hand, per monitor
