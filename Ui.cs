@@ -159,6 +159,15 @@ static class Theme
 class GlassControl : Control
 {
     public Action<Graphics> Content;
+    bool modern;
+    public bool Modern { get => modern; set { if(modern==value)return; modern=value;bool focus=value&&(this is Pill or Segment or Choice or GuiSwitch or Table);SetStyle(ControlStyles.Selectable,focus);TabStop=focus;back?.Dispose();back=null;Invalidate(); } }
+    public bool Primary;
+    public Color GuiBackColor=GuiTheme.Bg;
+    protected Color UiText => Modern ? GuiTheme.Text : Theme.Text;
+    protected Color UiDim => Modern ? GuiTheme.Dim : Theme.Dim;
+    protected Color UiAccent => Modern ? GuiTheme.Accent : Theme.Accent;
+    protected Color UiField => Modern ? GuiTheme.Field : Theme.Field;
+    protected Color UiFaint => Modern ? GuiTheme.Dim : Theme.Faint;
     /// <summary>Pixels per design pixel on the monitor this control is on right now.</summary>
     protected float S => DeviceDpi / 96f;
     protected Font F(float pt, FontStyle style = FontStyle.Regular, bool display = false) => Theme.Font(pt, style, DeviceDpi, display);
@@ -179,6 +188,7 @@ class GlassControl : Control
     protected override void OnPaintBackground(PaintEventArgs e) { }
     protected override void OnPaint(PaintEventArgs e)
     {
+        if(Modern){GuiRaster.WithSurface(e.Graphics,this,GuiBackColor,g=>{g.SmoothingMode=SmoothingMode.AntiAlias;PaintBack(g);Paint2(g);});return;}
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         PaintBack(e.Graphics);
         Paint2(e.Graphics);
@@ -192,6 +202,7 @@ class GlassControl : Control
     Bitmap back; Point backAt; Size backSize; Bitmap backSrc; int backDpi;
     void PaintBack(Graphics g)
     {
+        if(Modern) { g.Clear(GuiBackColor); PaintStatic(g); return; }
         var form = FindForm(); var img = (form as IBackdrop)?.Image;
         if (img == null || Width < 1 || Height < 1) { g.Clear(Theme.Bg); return; }
         var at = form.PointToClient(PointToScreen(Point.Empty));
@@ -214,7 +225,9 @@ class GlassControl : Control
 sealed class Pill : GlassControl
 {
     bool hot, down;
-    public bool Toggle, Checked;
+    public bool Toggle, Checked,GuiPlain;public float GuiPointY=float.NaN;public bool GuiPlainBold;public float GuiPlainSize=12;public Color GuiPlainColor=GuiTheme.Dim;
+    public void InvokeClick()=>OnClick(EventArgs.Empty);
+    protected override void OnKeyDown(KeyEventArgs e){base.OnKeyDown(e);if(Modern&&e.KeyCode is Keys.Enter or Keys.Space){if(Toggle)Checked=!Checked;InvokeClick();Invalidate();e.Handled=true;}}
     public Pill(string text) { Text = text; Cursor = Cursors.Hand; Height = 30; }
     public override Size GetPreferredSize(Size _) => new(Measure(Text, F(9.5f)) + (int)(32 * S), (int)(30 * S));
     protected override void OnMouseEnter(EventArgs e) { hot = true; Invalidate(); base.OnMouseEnter(e); }
@@ -229,15 +242,21 @@ sealed class Pill : GlassControl
     }
     protected override void Paint2(Graphics g)
     {
+        if(Modern) {
+            if(GuiPlain){if(float.IsNaN(GuiPointY))GuiTheme.Label(g,Text,GuiPlainSize,GuiPlainColor,ClientRectangle,DeviceDpi,GuiPlainBold);else GuiTheme.PointText(g,Text,GuiPlainSize,GuiPlainColor,new(0,GuiPointY*S),DeviceDpi,GuiPlainBold);return;}
+            var box=new RectangleF(1,1,Width-2,Height-2);
+            GuiTheme.Card(g,new RectangleF(0,0,Width,Height),Primary||Checked ? GuiTheme.Accent : hot ? GuiTheme.Hover : Color.FromArgb(35,37,48),8*S,!Primary&&!Checked);
+            GuiTheme.Label(g,Text,14,Primary||Checked?GuiTheme.Bg:UiText,box,DeviceDpi,true,true);return;
+        }
         // pressed buttons shrink a touch, so the press is felt before the release
         var r = new RectangleF(1, 1, Width - 2, Height - 2); if (down) r.Inflate(-1.5f * S, -1f * S);
         if (Checked)
         {
-            Theme.Fill(g, r, 8 * S, Theme.A(Theme.Accent, down ? 70 : hot ? 56 : 44));
+            Theme.Fill(g, r, 8 * S, Theme.A(UiAccent, down ? 70 : hot ? 56 : 44));
             Theme.Glass(g, r, 8 * S, fill: 0, lift: 0);
         }
         else Theme.Glass(g, r, 8 * S, fill: down ? 5 : hot ? 13 : 8, lift: 5);
-        TextRenderer.DrawText(g, Text, F(9.5f), Rectangle.Round(r), Checked ? Color.FromArgb(120, 190, 255) : hot ? Theme.Text : Theme.Dim,
+        TextRenderer.DrawText(g, Text, F(9.5f), Rectangle.Round(r), Checked ? Color.FromArgb(120, 190, 255) : hot ? UiText : UiDim,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 }
@@ -260,12 +279,14 @@ sealed class Segment : GlassControl
     }
 
     float[] widths; int widthsDpi;
+    public float GuiItemWidth; public float GuiGap=12,GuiTextSize=14;public bool GuiPrimary,GuiAllBold,GuiSelectedBold=true;public Color? GuiUnselectedFill;public float GuiRadius=8;public bool GuiInactiveBorder;
     float TabW(int i)
     {
+        if(Modern&&GuiItemWidth>0)return GuiItemWidth*S;
         if (widths == null || widthsDpi != DeviceDpi) { widths = items.Select(t => Measure(t, F(10f)) + 32 * S).ToArray(); widthsDpi = DeviceDpi; }
         return widths[i];
     }
-    RectangleF TabRect(int i) { float x = 4 * S; for (int k = 0; k < i; k++) x += TabW(k); return new RectangleF(x, 4 * S, TabW(i), Height - 8 * S); }
+    RectangleF TabRect(int i) { if(Modern&&GuiItemWidth>0)return new RectangleF(i*GuiItemWidth*S,0,GuiItemWidth*S-GuiGap*S,Height);float x = 4 * S; for (int k = 0; k < i; k++) x += TabW(k); return new RectangleF(x, 4 * S, TabW(i), Height - 8 * S); }
     public int TotalWidth => (int)(Enumerable.Range(0, items.Count).Sum(TabW) + 8 * S);
     protected override void OnScale() { widths = null; Retarget(true); }
 
@@ -285,13 +306,21 @@ sealed class Segment : GlassControl
         Invalidate();
     }
 
+    protected override bool IsInputKey(Keys keyData)=>Modern&&((keyData&Keys.KeyCode) is Keys.Left or Keys.Right)||base.IsInputKey(keyData);
+    protected override void OnKeyDown(KeyEventArgs e){base.OnKeyDown(e);if(Modern&&(e.KeyCode is Keys.Left or Keys.Right)){Selected=Math.Clamp(Selected+(e.KeyCode==Keys.Right?1:-1),0,items.Count-1);e.Handled=true;}}
     int At(Point p) { for (int i = 0; i < items.Count; i++) if (TabRect(i).Contains(p)) return i; return -1; }
     protected override void OnMouseMove(MouseEventArgs e) { int h = At(e.Location); if (h != hover) { hover = h; Invalidate(); } base.OnMouseMove(e); }
     protected override void OnMouseLeave(EventArgs e) { hover = -1; Invalidate(); base.OnMouseLeave(e); }
-    protected override void OnMouseDown(MouseEventArgs e) { int i = At(e.Location); if (i >= 0) Selected = i; base.OnMouseDown(e); }
+    protected override void OnMouseDown(MouseEventArgs e) { if(Modern&&e.Button!=MouseButtons.Left)return;int i = At(e.Location); if (i >= 0) Selected = i; base.OnMouseDown(e); }
 
     protected override void Paint2(Graphics g)
     {
+        if(Modern) {
+            for(int i=0;i<items.Count;i++) {
+                var r=TabRect(i);if(i!=selected&&(GuiUnselectedFill.HasValue||GuiPrimary))GuiTheme.Card(g,r,GuiUnselectedFill??Color.FromArgb(35,37,48),GuiRadius*S,GuiInactiveBorder);if(i==selected||i==hover)GuiTheme.Card(g,r,i==selected?(GuiPrimary?GuiTheme.Accent:GuiTheme.Selected):GuiTheme.Hover,GuiRadius*S,false);
+                GuiTheme.Label(g,items[i],GuiTextSize,i==selected?(GuiPrimary?GuiTheme.Bg:UiAccent):GuiPrimary?GuiTheme.Text:UiDim,r,DeviceDpi,(GuiSelectedBold&&i==selected)||GuiAllBold,true);
+            } return;
+        }
         var track = new RectangleF(1, 1, TotalWidth - 2, Height - 2);
         Theme.Fill(g, track, 9 * S, Color.FromArgb(22, 22, 24));
         Theme.Glass(g, track, 9 * S, fill: 4, lift: 0);
@@ -299,38 +328,47 @@ sealed class Segment : GlassControl
         Theme.Fill(g, pill, 6 * S, Color.FromArgb(99, 99, 102));
         Theme.Glass(g, pill, 6 * S, fill: 6, lift: 10);
         for (int i = 0; i < items.Count; i++)
-            TextRenderer.DrawText(g, items[i], F(10f), Rectangle.Round(TabRect(i)), i == selected || i == hover ? Theme.Text : Theme.Dim,
+            TextRenderer.DrawText(g, items[i], F(10f), Rectangle.Round(TabRect(i)), i == selected || i == hover ? UiText : UiDim,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 }
 
 /// <summary>A capsule text box, set into the glass.</summary>
+sealed class GuiTextBox : TextBox
+{
+    public bool ModernCue;public float GuiVerticalOffset,GuiPointY=float.NaN;
+    protected override void WndProc(ref Message m){base.WndProc(ref m);if(m.Msg is not (0xF or 0x317 or 0x318))return;if(!ModernCue||Focused)return;
+        using var g=m.Msg==0xF?Graphics.FromHwnd(Handle):m.WParam!=IntPtr.Zero?Graphics.FromHdc(m.WParam):null;if(g==null)return;g.SetClip(ClientRectangle,CombineMode.Intersect);string shown=TextLength==0?PlaceholderText:UseSystemPasswordChar?new string('•',TextLength):Text;GuiRaster.WithSurface(g,this,BackColor,canvas=>{if(float.IsNaN(GuiPointY))GuiTheme.Label(canvas,shown,Font.Size*96/DeviceDpi,ForeColor,new(0,GuiVerticalOffset,ClientSize.Width,ClientSize.Height),DeviceDpi);else GuiTheme.PointText(canvas,shown,Font.Size*96/DeviceDpi,ForeColor,new(0,GuiPointY),DeviceDpi);});
+    }
+}
 sealed class Field : GlassControl
 {
-    public readonly TextBox Box = new();
+    public readonly GuiTextBox Box = new();public bool GuiPlain;public float GuiPointY=float.NaN,GuiRadius=8;
     public Field(string placeholder)
     {
         Height = 32;
-        Box.BorderStyle = BorderStyle.None; Box.BackColor = Theme.Field; Box.ForeColor = Theme.Text; Box.Font = Theme.Font(10f); Box.PlaceholderText = placeholder;
-        Controls.Add(Box); Box.GotFocus += (_, _) => Invalidate(); Box.LostFocus += (_, _) => Invalidate();
+        Box.BorderStyle = BorderStyle.None; Box.BackColor = UiField; Box.ForeColor = UiText; Box.Font = Theme.Font(10f); Box.PlaceholderText = placeholder;
+        Controls.Add(Box);Box.GotFocus += (_, _) => Invalidate(); Box.LostFocus += (_, _) => Invalidate();
     }
+    void UpdateCue(){Box.ModernCue=Modern;}
     // the native text box is given a pixel font for this monitor by hand
-    void FitFont() { Box.Font = F(10f); PerformLayout(); }
+    void FitFont() { Box.Font = Modern?GuiTheme.Font(14,DeviceDpi):F(10f); PerformLayout(); }
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); FitFont(); }
     protected override void OnScale() => FitFont();
-    protected override void OnLayout(LayoutEventArgs e) { int pad = (int)(12 * S); Box.SetBounds(pad, (Height - Box.PreferredHeight) / 2, Math.Max(10, Width - pad * 2), Box.PreferredHeight); base.OnLayout(e); }
+    protected override void OnLayout(LayoutEventArgs e) { int pad = GuiPlain?0:(int)(12 * S); Box.BackColor=Modern?(GuiPlain?GuiTheme.Bg:GuiTheme.Field):Theme.Field;Box.Font=Modern?GuiTheme.Font(GuiPlain?12:14,DeviceDpi):F(10f);Box.SetBounds(pad, (Height - Box.PreferredHeight) / 2, Math.Max(10, Width - pad * 2), Box.PreferredHeight);Box.GuiVerticalOffset=Height/2f-Box.Top-Box.Height/2f;Box.GuiPointY=float.IsNaN(GuiPointY)?float.NaN:GuiPointY*S-Box.Top;UpdateCue(); base.OnLayout(e); }
     protected override void Paint2(Graphics g)
     {
         var r = new RectangleF(1, 1, Width - 2, Height - 2);
-        Theme.Fill(g, r, 8 * S, Theme.Field);
-        if (Box.Focused) { using var p = Theme.Round(r, 8 * S); using var pen = new Pen(Theme.A(Theme.Accent, 190), 1.5f); g.DrawPath(pen, p); }
+        if(Modern){if(!GuiPlain)GuiTheme.Card(g,new RectangleF(0,0,Width,Height),UiField,GuiRadius*S);UpdateCue();return;}
+        Theme.Fill(g, r, 8 * S, UiField);
+        if (Box.Focused) { using var p = Theme.Round(r, 8 * S); using var pen = new Pen(Theme.A(UiAccent, 190), 1.5f); g.DrawPath(pen, p); }
         else Theme.Glass(g, r, 8 * S, fill: 0, lift: 0);
     }
 }
 
 sealed class Row
 {
-    public string[] Cells = Array.Empty<string>();
+    public string[] Cells = Array.Empty<string>();public string GuiTooltip;
     public double Bar;             // 0..1 under the row; negative for none
     public Color Color = Theme.Dim;
     public bool Strong, Dot;
@@ -352,22 +390,29 @@ sealed class Table : GlassControl
     readonly Col[] cols;
     List<Row> rows = new();
     double[] shown = Array.Empty<double>();
-    int hover = -1; float scroll;
+    int hover = -1; float scroll;readonly ToolTip guiTip=new(){InitialDelay=400,ReshowDelay=100,AutoPopDelay=10000};
     Font head => F(8f, FontStyle.Bold); Font body => F(10f); Font strong => F(10f, FontStyle.Bold);
     readonly System.Windows.Forms.Timer anim = new() { Interval = 33 };
     public string Empty = "Nothing yet";
     public bool BoldFirst = true;
-    int RowH => (int)(40 * S); int HeadH => (int)(34 * S);
+    public int[] GuiColumns,GuiCellColumns;public string[] GuiHeaders;public bool GuiHorizontalScroll,GuiAutoHideScrollbars;float guiScrollX;bool guiDragging,guiVerticalDragging,guiSuppressClick,guiMouseInside;float guiDragAnchor;
+    public int GuiRowHeight=64; public bool GuiIcons=true;
+    public bool GuiSelection;public bool GuiExpandColumns;public int GuiTeamColumn=-1;public int GuiWrapColumn=-1;public int GuiAgentColumn=-1;public int GuiWeaponColumn=-1;
+    int RowH => (int)((Modern?GuiRowHeight:40) * S); int HeadH => (int)((Modern?44:34) * S);
 
     public Table(params Col[] columns) { cols = columns; anim.Tick += (_, _) => Ease(); }
 
     public bool Clickable;
     public event Action<int> RowClicked;
     public object TagAt(int i) => i >= 0 && i < rows.Count ? rows[i].Tag : null;
-    int RowAtPoint(Point p) { int h = p.Y < HeadH ? -1 : (int)((p.Y - HeadH + scroll) / RowH); return h >= rows.Count ? -1 : h; }
+    int RowAtPoint(Point p) { int h = p.Y < HeadH ? -1 : (int)((p.Y - HeadH + scroll) / (Modern?GuiRowHeight*S:RowH)); return h >= rows.Count ? -1 : h; }
     protected override void OnMouseClick(MouseEventArgs e)
     {
         base.OnMouseClick(e);
+        if(guiSuppressClick){guiSuppressClick=false;return;}
+        if(Modern&&e.X>=Width-16*S&&MaxScroll()>0)return;
+        if(Modern&&GuiHorizontalScroll&&e.Y>Height-12*S)return;
+        if(Modern&&e.Button!=MouseButtons.Left)return;
         int h = RowAtPoint(e.Location);
         if (Clickable && h >= 0) RowClicked?.Invoke(h);
     }
@@ -383,7 +428,7 @@ sealed class Table : GlassControl
         var s = new double[next.Count];
         for (int i = 0; i < s.Length; i++) s[i] = Theme.Motion && i < shown.Length ? shown[i] : next[i].Bar;
         shown = s;
-        if (Theme.Motion && !anim.Enabled) anim.Start();
+        if(Modern)anim.Stop();else if (Theme.Motion && !anim.Enabled) anim.Start();
         scroll = Math.Clamp(scroll, 0, MaxScroll());
         Invalidate();
     }
@@ -400,7 +445,8 @@ sealed class Table : GlassControl
         if (!moving) anim.Stop();
     }
 
-    float MaxScroll() => Math.Max(0, rows.Count * RowH - (Height - HeadH - 8 * S));
+    public bool CanScrollGui => Modern&&MaxScroll()>0;
+    float MaxScroll() {float extent=Math.Max(0, rows.Count * (Modern?GuiRowHeight*S:RowH) - (Height - HeadH - (Modern?0:8 * S)));return Modern&&extent<S?0:extent;}
 
     List<(Col col, int x, int w)> Layout()
     {
@@ -416,32 +462,109 @@ sealed class Table : GlassControl
         return res;
     }
 
+    (float Top,float Track,float Thumb) GuiVerticalTrack(){float track=Math.Max(1,Height-HeadH-20*S),thumb=Math.Min(track,Math.Max(24*S,track*(Height-HeadH)/Math.Max(1,rows.Count*GuiRowHeight*S)));return(HeadH+10*S,track,thumb);}
+    protected override void OnMouseDown(MouseEventArgs e){
+        base.OnMouseDown(e);if(!Modern||e.Button!=MouseButtons.Left)return;guiSuppressClick=false;
+        if(e.X>=Width-16*S&&e.Y>=HeadH&&MaxScroll()>0){
+            var t=GuiVerticalTrack();float top=t.Top+(t.Track-t.Thumb)*scroll/MaxScroll();
+            guiDragAnchor=e.Y>=top&&e.Y<=top+t.Thumb?e.Y-top:t.Thumb/2;
+            guiVerticalDragging=true;guiSuppressClick=true;Capture=true;GuiVerticalTo(e.Y);return;
+        }
+        if(GuiHorizontalScroll&&e.Y>Height-12*S){float total=(GuiColumns?.Sum()??0)*S;if(total<=Width)return;float thumb=Width*Width/total,top=guiScrollX/total*Width;guiDragAnchor=e.X>=top&&e.X<=top+thumb?e.X-top:thumb/2;guiDragging=true;guiSuppressClick=true;Capture=true;GuiScrollTo(e.X);}
+    }
+    void GuiVerticalTo(int y){var t=GuiVerticalTrack();scroll=Math.Clamp((y-t.Top-guiDragAnchor)/Math.Max(1,t.Track-t.Thumb)*MaxScroll(),0,MaxScroll());Invalidate();}
+    protected override void OnMouseUp(MouseEventArgs e){guiDragging=guiVerticalDragging=false;Capture=false;base.OnMouseUp(e);}
+    protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture)guiDragging=guiVerticalDragging=false;base.OnMouseCaptureChanged(e);}
+    protected override void OnMouseEnter(EventArgs e){guiMouseInside=true;if(Modern&&GuiAutoHideScrollbars)Invalidate();base.OnMouseEnter(e);}
+    protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);if(Modern&&GuiAutoHideScrollbars)Invalidate();}
+    protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);if(Modern&&GuiAutoHideScrollbars)Invalidate();}
+    void GuiScrollTo(int x){float total=(GuiColumns?.Sum()??0)*S;float thumb=total>Width?Width*Width/total:Width;guiScrollX=Math.Clamp((x-guiDragAnchor)/Math.Max(1,Width-thumb)*Math.Max(0,total-Width),0,Math.Max(0,total-Width));Invalidate();}
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        int h = e.Y < HeadH ? -1 : (int)((e.Y - HeadH + scroll) / RowH); if (h >= rows.Count) h = -1;
-        if (h != hover) { hover = h; Invalidate(); }
+        if(guiVerticalDragging){GuiVerticalTo(e.Y);return;}
+        if(guiDragging){GuiScrollTo(e.X);return;}
+        int h = RowAtPoint(e.Location);
+        if (h != hover) { hover = h;if(Modern)guiTip.SetToolTip(this,h>=0&&h<rows.Count?rows[h].GuiTooltip:null);Invalidate(); }
         Cursor = Clickable && h >= 0 ? Cursors.Hand : Cursors.Default;
         base.OnMouseMove(e);
     }
-    protected override void OnMouseLeave(EventArgs e) { hover = -1; Invalidate(); base.OnMouseLeave(e); }
-    protected override void OnMouseWheel(MouseEventArgs e) { scroll = Math.Clamp(scroll - e.Delta * 0.5f, 0, MaxScroll()); Invalidate(); base.OnMouseWheel(e); }
+    protected override void OnMouseLeave(EventArgs e) { guiMouseInside=false;hover = -1; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnMouseWheel(MouseEventArgs e) { if(Modern&&GuiHorizontalScroll&&(ModifierKeys&Keys.Shift)!=0){guiScrollX=Math.Clamp(guiScrollX-e.Delta,0,Math.Max(0,(GuiColumns?.Sum()??0)*S-Width));Invalidate();return;}scroll = Math.Clamp(scroll - e.Delta * 0.5f, 0, MaxScroll()); Invalidate(); base.OnMouseWheel(e); }
 
     static Color Lift(Color c, float k) => Color.FromArgb(c.A, (int)(c.R + (255 - c.R) * k), (int)(c.G + (255 - c.G) * k), (int)(c.B + (255 - c.B) * k));
 
     protected override void PaintStatic(Graphics g)
     {
         var card = new RectangleF(1, 1, Width - 2, Height - 2); float radius = 12 * S;
+        if(Modern){GuiTheme.Card(g,new(0,0,Width,Height),GuiTheme.Surface,radius);return;}
         Theme.Fill(g, card, radius, Color.FromArgb(44, 44, 46));
         Theme.Glass(g, card, radius, fill: 0, lift: 0);
     }
 
+    internal static string[] WrapGuiCell(string text,float width,float px)
+    {
+        var lines=new List<string>();string line="";
+        foreach(var word in text.Split(' ',StringSplitOptions.RemoveEmptyEntries)){
+            string candidate=line.Length==0?word:line+word;
+            if(line.Length>0&&GuiRaster.InkSize(candidate,px).Width>width){lines.Add(line);line="";}
+            foreach(char ch in word){
+                string next=line+ch;
+                if(line.Length>0&&GuiRaster.InkSize(next,px).Width>width){lines.Add(line);line="";}
+                line+=ch;
+            }
+            line+=" ";
+        }
+        if(line.TrimEnd().Length>0)lines.Add(line.TrimEnd());
+        return lines.Select(l=>l.TrimEnd()).ToArray();
+    }
+    void PaintGuiTable(Graphics g)
+    {
+        scroll=Math.Clamp(scroll,0,MaxScroll());
+        float s=S,rowH=GuiRowHeight*S;var widths=GuiColumns??cols.Select((c,i)=>i==0?Math.Max(100,(int)(Width/s)-cols.Skip(1).Sum(x=>x.Width)):c.Width).ToArray();
+        float total=widths.Sum(),scale=GuiHorizontalScroll?1:(GuiExpandColumns?Math.Max(1,Width/s-36)/Math.Max(1,total):Math.Min(1,(Width/s)/Math.Max(1,total)));guiScrollX=GuiHorizontalScroll?Math.Clamp(guiScrollX,0,Math.Max(0,total*s-Width)):0;
+        using var pen=new Pen(GuiTheme.Border,s);
+        float x=18*s-guiScrollX;var headerText=g.Save();if(GuiHorizontalScroll)g.SetClip(new RectangleF(16*s,0,Math.Max(0,Width-32*s),Height),CombineMode.Intersect);
+        for(int c=0;c<cols.Length;c++){float w=widths[c]*s*scale;GuiTheme.Label(g,GuiHeaders?[c]??cols[c].Title,11,GuiTheme.Dim,new(x,0,Math.Max(1,w-18*s),HeadH),DeviceDpi,true);x+=w;}g.Restore(headerText);
+        var state=g.Save();g.SetClip(new Rectangle(0,HeadH,Width,Math.Max(0,Height-HeadH)),CombineMode.Intersect);
+        for(int i=Math.Max(0,(int)(scroll/rowH));i<rows.Count;i++){
+            float y=HeadH+i*rowH-scroll;if(y>Height)break;GuiLines.Draw(g,new[]{(16d,(double)y/s),((double)Width/s-16,(double)y/s)},GuiTheme.Border);
+            if(GuiSelection&&rows[i].Dot){
+                GuiTheme.Fill(g,new(1,y,Width-2,rowH),0,GuiTheme.Selected);
+                GuiTheme.Fill(g,new(2*s,y+8*s,3*s,Math.Max(1,rowH-16*s)),1.5f*s,GuiTheme.Accent);
+            }else if(i==hover&&Clickable)GuiTheme.Fill(g,new(1,y,Width-2,rowH),0,GuiTheme.Hover);
+            var rowText=g.Save();if(GuiHorizontalScroll)g.SetClip(new RectangleF(16*s,0,Math.Max(0,Width-32*s),Height),CombineMode.Intersect);x=18*s-guiScrollX;var row=rows[i];for(int c=0;c<cols.Length&&c<row.Cells.Length;c++){int ci=GuiCellColumns?[c]??c;
+                float w=widths[c]*s*scale,off=0;
+                if(ci==GuiAgentColumn){GuiPortraits.Agent(g,row.Cells[ci],30,new PointF(x,y+(rowH-30*s)/2),DeviceDpi);off=40*s;}
+                else if(ci==GuiWeaponColumn&&row.Cells.Length>1&&int.TryParse(row.Cells[1],out int weaponId)){var box=new RectangleF(x,y+(rowH-30*s)/2,30*s,30*s);if(!GuiPortraits.Draw(g,"w"+weaponId,30,box.Location,DeviceDpi)){GuiTheme.Card(g,box,GuiTheme.Field,7*s);GuiTheme.Label(g,"W",14,GuiTheme.Dim,box,DeviceDpi,true,true);}off=40*s;}
+                else if(c==0&&GuiIcons&&row.Lead!=null){g.DrawImage(row.Lead,new RectangleF(x,y+(rowH-28*s)/2,28*s,28*s));off=38*s;}
+                if(ci==GuiTeamColumn){
+                    var clip=g.Save();g.SetClip(new RectangleF(x,y,Math.Max(1,w-12*s),rowH),CombineMode.Intersect);
+                    var names=row.Cells[ci].Split(", ",StringSplitOptions.RemoveEmptyEntries).Take(3).ToArray();
+                    for(int n=0;n<names.Length;n++)GuiPortraits.Agent(g,names[n],30,new PointF(x+n*36*s,y+6*s),DeviceDpi);
+                    GuiTheme.Label(g,row.Cells[ci],12,GuiTheme.Dim,new(x,y+39*s,Math.Max(1,w-12*s),20*s),DeviceDpi);
+                    g.Restore(clip);
+                }else if(ci==GuiWrapColumn){
+                    float px=13,available=Math.Max(1,w/s-22);var lines=WrapGuiCell(row.Cells[ci],available,px);
+                    while(lines.Length>3&&px>8){px--;lines=WrapGuiCell(row.Cells[ci],available,px);}
+                    float lineHeight=(px+4)*s,top=y+(rowH-lines.Length*lineHeight)/2;
+                    for(int n=0;n<lines.Length;n++)GuiTheme.Label(g,lines[n],px,GuiTheme.Dim,new(x,top+n*lineHeight,Math.Max(1,w-18*s),lineHeight),DeviceDpi);
+                }else GuiTheme.Label(g,row.Cells[ci],14,c==0?(GuiSelection&&row.Dot?GuiTheme.Accent:GuiTheme.Text):GuiTheme.Dim,new(x+off,y,Math.Max(1,w-18*s-off),rowH),DeviceDpi,c==0&&BoldFirst);
+                x+=w;
+            }g.Restore(rowText);
+        }
+        if(rows.Count==0)GuiTheme.Label(g,Empty,14,GuiTheme.Dim,new(18*s,HeadH,Width-36*s,Math.Min(120*s,Height-HeadH)),DeviceDpi,false,true);
+        g.Restore(state);
+        if((!GuiAutoHideScrollbars||guiMouseInside||Focused||guiDragging)&&GuiHorizontalScroll&&total*s>Width)GuiTheme.Fill(g,new(guiScrollX/(total*s)*Width,Height-4*s,Width*Width/(total*s),3*s),1*s,GuiTheme.Accent);
+        if((!GuiAutoHideScrollbars||guiMouseInside||Focused||guiDragging)&&MaxScroll()>0){float track=Height-HeadH-20*s,thumb=Math.Max(24*s,track*(Height-HeadH)/(rows.Count*rowH)),top=HeadH+10*s+(track-thumb)*scroll/MaxScroll();GuiTheme.Fill(g,new(Width-9*s,top,3*s,thumb),2*s,GuiTheme.Dim);}
+    }
     protected override void Paint2(Graphics g)
     {
+        if(Modern){PaintGuiTable(g);return;}
         float radius = 12 * S;
         var layout = Layout();
         int pad = (int)(12 * S);
         if (rows.Count == 0)
-            TextRenderer.DrawText(g, Empty, body, new Rectangle(0, HeadH, Width, (int)(120 * S)), Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            TextRenderer.DrawText(g, Empty, body, new Rectangle(0, HeadH, Width, (int)(120 * S)), UiFaint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
         // rows live below the header and inside the card's rounded corners
         var state = g.Save();
@@ -466,7 +589,7 @@ sealed class Table : GlassControl
                 }
             }
             if (i < rows.Count - 1) { using var sep = new Pen(Theme.White(14)); g.DrawLine(sep, pad + 14 * S, y + RowH - 1, Width - pad - 14 * S, y + RowH - 1); }
-            int dotW = (int)(18 * S), lift = (int)(4 * S);
+            int dotW = (int)(18 * S), lift = Modern?0:(int)(4 * S);
             if (row.Dot) { using var b = new SolidBrush(row.Color); g.FillEllipse(b, rr.X + 14 * S, rr.Y + rr.Height / 2 - 3.5f * S - lift, 7 * S, 7 * S); }
             if (row.Icons is { Length: > 0 })
                 foreach (var (col0, x0, w0) in layout)
@@ -503,13 +626,13 @@ sealed class Table : GlassControl
                     g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.DrawImage(row.Lead, new RectangleF(lb.X + (lb.Width - fw2) / 2, lb.Y + (lb.Height - fh2) / 2, fw2, fh2)); g.Restore(st2);
                 }
                 var r = new Rectangle(x + off, y - lift, w - off, RowH);
-                var color = first0 || col.Emphasis ? Theme.Text : Theme.Dim;
+                var color = first0 || col.Emphasis ? UiText : UiDim;
                 Theme.Draw(g, row.Cells[ci], (first0 && BoldFirst) || row.Strong || col.Emphasis ? strong : body, color, r, !col.Left);
             }
         }
         g.Restore(state);
 
-        foreach (var (col, x, w) in layout) Theme.Draw(g, col.Title, head, Theme.Faint, new Rectangle(x, 0, w, HeadH), !col.Left);
+        foreach (var (col, x, w) in layout) Theme.Draw(g, col.Title, head, UiFaint, new Rectangle(x, 0, w, HeadH), !col.Left);
         using (var pen = new Pen(Theme.White(30))) g.DrawLine(pen, 12 * S, HeadH - 1, Width - 12 * S, HeadH - 1);
         if (MaxScroll() > 0)
         {
@@ -517,6 +640,7 @@ sealed class Table : GlassControl
             Theme.Fill(g, new RectangleF(Width - 11 * S, top, 3 * S, thumb), 2, Theme.White(70));
         }
     }
+    protected override void Dispose(bool disposing){if(disposing){guiTip.Dispose();anim.Dispose();}base.Dispose(disposing);}
 }
 
 /// <summary>The headline card: team DPS large, supporting numbers quiet beside it.</summary>
@@ -537,15 +661,15 @@ sealed class Hero : GlassControl
     protected override void Paint2(Graphics g)
     {
         float s = DeviceDpi / 96f; int pad = (int)(26 * s);
-        Theme.Draw(g, Label, cap, Theme.Dim, new Rectangle(pad, (int)(16 * s), (int)(200 * s), (int)(14 * s)));
-        Theme.Draw(g, Big, big, Theme.Text, new Rectangle(pad, (int)(32 * s), (int)(250 * s), (int)(60 * s)));
+        Theme.Draw(g, Label, cap, UiDim, new Rectangle(pad, (int)(16 * s), (int)(200 * s), (int)(14 * s)));
+        Theme.Draw(g, Big, big, UiText, new Rectangle(pad, (int)(32 * s), (int)(250 * s), (int)(60 * s)));
         int x = (int)(250 * s) + pad, cell = (int)(132 * s);
         foreach (var (label, value) in Stats)
         {
             if (x + cell > Width - pad) break;
             using (var pen = new Pen(Theme.White(30))) g.DrawLine(pen, x - 16 * s, 26 * s, x - 16 * s, Height - 26 * s);
-            Theme.Draw(g, label, cap, Theme.Dim, new Rectangle(x, (int)(28 * s), cell, (int)(14 * s)));
-            Theme.Draw(g, value, val, Theme.Text, new Rectangle(x, (int)(46 * s), cell, (int)(30 * s)));
+            Theme.Draw(g, label, cap, UiDim, new Rectangle(x, (int)(28 * s), cell, (int)(14 * s)));
+            Theme.Draw(g, value, val, UiText, new Rectangle(x, (int)(46 * s), cell, (int)(30 * s)));
             x += cell + (int)(16 * s);
         }
     }

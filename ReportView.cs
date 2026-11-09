@@ -10,7 +10,7 @@ namespace LiveMeter;
 sealed class ReportView : GlassControl
 {
     ReportData data;
-    float scroll, contentH;
+    float scroll, contentH;bool scrollDragging;float scrollAnchor;
     string buffGroup = "All"; bool showAllBuffs;
     readonly List<(RectangleF rect, Action act)> hot = new();
 
@@ -51,16 +51,24 @@ sealed class ReportView : GlassControl
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
+        if(e.Button==MouseButtons.Left&&e.X>=Width-18*S&&contentH>Height){
+            float track=Math.Max(1,Height-8*S),thumb=Math.Min(track,Math.Max(30*S,track*Height/contentH)),top=4*S+(track-thumb)*scroll/(contentH-Height);
+            scrollAnchor=e.Y>=top&&e.Y<=top+thumb?e.Y-top:thumb/2;scrollDragging=true;Capture=true;DragScroll(e.Y);return;
+        }
         var p = new PointF(e.X, e.Y + scroll);
         foreach (var (r, act) in hot) if (r.Contains(p)) { act(); Invalidate(); return; }
     }
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        if(scrollDragging){DragScroll(e.Y);return;}
         mouse = e.Location; inside = true;
         Probe(false);
         base.OnMouseMove(e);
     }
 
+    void DragScroll(int y){float track=Math.Max(1,Height-8*S),thumb=Math.Min(track,Math.Max(30*S,track*Height/Math.Max(1,contentH)));scroll=Math.Clamp((y-4*S-scrollAnchor)/Math.Max(1,track-thumb)*Math.Max(0,contentH-Height),0,Math.Max(0,contentH-Height));tip=null;current=null;Invalidate();}
+    protected override void OnMouseUp(MouseEventArgs e){scrollDragging=false;Capture=false;base.OnMouseUp(e);}
+    protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture)scrollDragging=false;base.OnMouseCaptureChanged(e);}
     /// <summary>Find the region under the pointer (the last drawn wins, so a bar beats the card behind it) and ask it for its tooltip.</summary>
     void Probe(bool force)
     {

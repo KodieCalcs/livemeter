@@ -2,13 +2,13 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 namespace LiveMeter;
 
-// Coalesced UI dispatch: never queue a backlog of stale frames when rendering is busy.
+// Native UI timers yield to input and painting. BeginInvoke timers can keep the
+// shared WinForms callback drain busy when several HUD windows render together.
 sealed class UiPulse : IDisposable
 {
     readonly Control owner;
     readonly int period;
-    System.Threading.Timer timer;
-    int pending, generation;
+    System.Windows.Forms.Timer timer;
     bool resolution;
     public event EventHandler Tick;
     [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint period);
@@ -17,26 +17,22 @@ sealed class UiPulse : IDisposable
     public void Start()
     {
         if(timer!=null)return;
-        if(!owner.IsHandleCreated) { owner.HandleCreated+=HandleReady;return; }
+        if(owner.IsDisposed)return;
+        if(!owner.IsHandleCreated) { owner.HandleCreated-=HandleReady;owner.HandleCreated+=HandleReady;return; }
         resolution=timeBeginPeriod(1)==0;
-        int active=++generation;
-        timer=new System.Threading.Timer(_=> {
-            if(active!=Volatile.Read(ref generation) || Interlocked.CompareExchange(ref pending,active,0)!=0)return;
-            try { owner.BeginInvoke((Action)(()=> {
-                // Keep the gate held for the entire callback. WinForms drains marshaled
-                // callbacks before ordinary messages; requeuing during a slow render
-                // can otherwise keep that drain alive indefinitely and freeze input.
-                try { if(active==generation && !owner.IsDisposed)Tick?.Invoke(this,EventArgs.Empty); }
-                finally { Interlocked.CompareExchange(ref pending,0,active); }
-            })); }
-            catch(InvalidOperationException) {Interlocked.CompareExchange(ref pending,0,active);}
-        },null,0,period);
+        timer=new System.Windows.Forms.Timer { Interval=Math.Max(1,period) };
+        timer.Tick+=OnTick;timer.Start();
+    }
+    void OnTick(object sender,EventArgs e)
+    {
+        if(owner.IsDisposed) { Stop();return; }
+        Tick?.Invoke(this,e);
     }
     void HandleReady(object sender,EventArgs e) {owner.HandleCreated-=HandleReady;Start();}
     public void Stop()
     {
         owner.HandleCreated-=HandleReady;
-        generation++;timer?.Dispose();timer=null;Interlocked.Exchange(ref pending,0);
+        if(timer!=null){timer.Stop();timer.Tick-=OnTick;timer.Dispose();timer=null;}
         if(resolution){timeEndPeriod(1);resolution=false;}
     }
     public void Dispose()=>Stop();
@@ -49,7 +45,7 @@ sealed class UiPulse : IDisposable
         pulse.Start();while(watch.ElapsedMilliseconds<300){Application.DoEvents();Thread.Sleep(1);}
         pulse.Stop();int count=intervals.Count;
         watch.Restart();while(watch.ElapsedMilliseconds<30){Application.DoEvents();Thread.Sleep(1);}
-        if(count<5 || intervals.Count!=count)throw new Exception("UI pulse did not run/stop correctly");
+        if(count<5 || intervals.Count!=count)throw new Exception("Native UI timer did not run/stop correctly");
         int messages=0,slowFrames=0;
         using var nativeTimer=new System.Windows.Forms.Timer { Interval=20 };
         nativeTimer.Tick+=(_,_)=>messages++;
@@ -59,6 +55,6 @@ sealed class UiPulse : IDisposable
         while(watch.ElapsedMilliseconds<350){Application.DoEvents();Thread.Sleep(1);}
         slow.Stop();nativeTimer.Stop();
         if(messages<4 || slowFrames<4 || watch.ElapsedMilliseconds>2000)throw new Exception("Slow render starved ordinary window messages");
-        intervals.Sort();File.WriteAllText(path,$"PASS: coalesced UI pulse dispatch and stop; 4ms requested, {count} intervals, median {intervals[count/2]:F2}ms, max {intervals[^1]:F2}ms. Slow-render backpressure: {slowFrames} frames, {messages} native timer messages. Scheduler-only, not end-to-end game latency.");
+        intervals.Sort();File.WriteAllText(path,$"PASS: native UI timer dispatch and stop; 4ms requested, {count} intervals, median {intervals[count/2]:F2}ms, max {intervals[^1]:F2}ms. Slow-render backpressure: {slowFrames} frames, {messages} native timer messages. Scheduler-only, not end-to-end game latency.");
     }
 }

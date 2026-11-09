@@ -65,9 +65,24 @@ sealed class OverlayV2 : IDisposable
             FormClosed += (_, _) => { timer.Stop(); timer.Dispose(); };
         }
         protected override bool ShowWithoutActivation => true;
+        protected override void OnShown(EventArgs e)
+        {
+            // Protect the initial Show, then make this HWND eligible for WGC.
+            SetWindowLongPtr(Handle, -20, (IntPtr)(GetWindowLongPtr(Handle, -20).ToInt64() & ~0x08000000L));
+            base.OnShown(e);
+        }
+        protected override void WndProc(ref Message m)
+        {
+            // Keep mouse interaction from activating the HUD without
+            // WS_EX_NOACTIVATE, which Windows Graphics Capture rejects.
+            if (m.Msg == 0x21) { m.Result = (IntPtr)3; return; } // WM_MOUSEACTIVATE / MA_NOACTIVATE
+            base.WndProc(ref m);
+        }
         protected override CreateParams CreateParams
         {
-            get { var p = base.CreateParams; p.ExStyle |= 0x80000 | 0x08000000 | 0x80; return p; }
+            // WGC rejects NOACTIVATE windows; OBS also filters TOOLWINDOW.
+            // ShowWithoutActivation + WM_MOUSEACTIVATE preserve focus instead.
+            get { var p = base.CreateParams; p.ExStyle |= 0x80000 | 0x08000000; p.ExStyle &= ~0x80; return p; }
         }
         protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); UpdateFrame(); }
         void UpdateFrame()
@@ -275,6 +290,8 @@ sealed class OverlayV2 : IDisposable
         [StructLayout(LayoutKind.Sequential)] struct SZ { public int W, H; public SZ(int w, int h) { W = w; H = h; } }
         [StructLayout(LayoutKind.Sequential, Pack = 1)] struct Blend { public byte Op, Flags, Alpha, Format; }
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
         [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
         [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
         [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);

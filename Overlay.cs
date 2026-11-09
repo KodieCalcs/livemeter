@@ -32,9 +32,21 @@ sealed class Overlay : Form
     }
 
     protected override bool ShowWithoutActivation => true; // clicking the game must keep working; the overlay never steals focus
+    protected override void OnShown(EventArgs e)
+    {
+        SetWindowLongPtr(Handle, -20, (IntPtr)(GetWindowLongPtr(Handle, -20).ToInt64() & ~0x08000000L));
+        base.OnShown(e);
+    }
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x21) { m.Result = (IntPtr)3; return; } // WM_MOUSEACTIVATE / MA_NOACTIVATE
+        base.WndProc(ref m);
+    }
     protected override CreateParams CreateParams
     {
-        get { var p = base.CreateParams; p.ExStyle |= 0x08000000 /*WS_EX_NOACTIVATE*/ | 0x80 /*WS_EX_TOOLWINDOW*/; return p; }
+        get { var p = base.CreateParams; p.ExStyle |= 0x08000000; p.ExStyle &= ~0x80; return p; } // Protect initial Show; clear NOACTIVATE in OnShown for WGC.
     }
 
     float S => DeviceDpi / 96f;

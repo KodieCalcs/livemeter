@@ -43,13 +43,14 @@ static class CtlData
 /// <summary>Plain text on the window's backdrop: a heading or a quiet caption.</summary>
 sealed class Caption : GlassControl
 {
-    public bool Strong, Accent, Wrap; public float Size = 9.5f;
+    public bool Strong, Accent, Wrap;public float GuiPointY=float.NaN,GuiSize=12;public Color? GuiColor; public float Size = 9.5f;
     public Caption(string text, bool strong = false) { Text = text; Strong = strong; Height = 22; }
     public override string Text { get => base.Text; set { base.Text = value; Invalidate(); } }
     protected override void Paint2(Graphics g)
     {
+        if(Modern){var color=GuiColor??(Accent?UiAccent:Strong?UiText:UiDim);if(float.IsNaN(GuiPointY))GuiTheme.Label(g,Text,Strong?16:GuiSize,color,ClientRectangle,DeviceDpi,Strong);else GuiTheme.PointText(g,Text,GuiSize,color,new(0,GuiPointY*S),DeviceDpi,Strong);return;}
         TextRenderer.DrawText(g, Text, F(Strong ? 11f : Size, Strong ? FontStyle.Bold : FontStyle.Regular), new Rectangle(0, 0, Width, Height),
-            Accent ? Theme.Accent : Strong ? Theme.Text : Theme.Dim, Wrap ? TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix : TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            Accent ? UiAccent : Strong ? UiText : UiDim, Wrap ? TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix : TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
     }
 }
 
@@ -58,10 +59,11 @@ sealed class Choice : GlassControl
 {
     public readonly List<string> Items = new();
     string selected = ""; bool hot;
-    public string Placeholder = "Choose…", Prefix = "";
+    public string Placeholder = "Choose…", Prefix = ""; public bool AllowCustom,GuiPlain;public float GuiPointY=float.NaN;
     public event Action Changed;
     public string Selected { get => selected; set { if (value == selected) return; selected = value ?? ""; Invalidate(); Changed?.Invoke(); } }
     public Choice() { Height = 32; Cursor = Cursors.Hand; }
+    protected override void OnKeyDown(KeyEventArgs e){base.OnKeyDown(e);if(Modern&&(e.KeyCode is Keys.Enter or Keys.Space or Keys.Down)){PickPopup.Open(this,Items,selected,v=>Selected=v);e.Handled=true;}}
     public void SetItems(IEnumerable<string> items, string keep = null)
     {
         Items.Clear(); Items.AddRange(items);
@@ -79,14 +81,17 @@ sealed class Choice : GlassControl
     }
     protected override void Paint2(Graphics g)
     {
+        if(Modern&&GuiPlain){if(float.IsNaN(GuiPointY))GuiTheme.Label(g,selected.Length>0?selected:Placeholder,12,GuiTheme.Dim,ClientRectangle,DeviceDpi);else GuiTheme.PointText(g,selected.Length>0?selected:Placeholder,12,GuiTheme.Dim,new(0,GuiPointY*S),DeviceDpi);return;}
         var r = new RectangleF(1, 1, Width - 2, Height - 2);
-        Theme.Fill(g, r, 8 * S, Theme.Field); Theme.Glass(g, r, 8 * S, fill: hot ? 10 : 4, lift: 0);
+        if(Modern)GuiTheme.Card(g,new RectangleF(0,0,Width,Height),UiField,8*S);else{Theme.Fill(g, r, 8 * S, UiField); Theme.Glass(g, r, 8 * S, fill: hot ? 10 : 4, lift: 0);}
         int px = (int)(12 * S);
-        if (Prefix.Length > 0 && selected.Length > 0) { int pw = Measure(Prefix + "  ", F(9f)); TextRenderer.DrawText(g, Prefix, F(9f), new Rectangle(px, 0, pw, Height), Theme.Faint, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix); px += pw; }
-        TextRenderer.DrawText(g, selected.Length > 0 ? selected : Placeholder, F(10f), new Rectangle(px, 0, Width - px - (int)(30 * S), Height), selected.Length > 0 ? Theme.Text : Theme.Faint,
+        if(Modern){GuiTheme.Label(g,selected.Length>0?selected:Placeholder,14,GuiTheme.Text,new(px,0,Width-px-12*S,Height),DeviceDpi);return;}
+        if (Prefix.Length > 0 && selected.Length > 0) { int pw = Measure(Prefix + "  ", F(9f)); TextRenderer.DrawText(g, Prefix, F(9f), new Rectangle(px, 0, pw, Height), UiFaint, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix); px += pw; }
+        TextRenderer.DrawText(g, selected.Length > 0 ? selected : Placeholder, Modern?GuiTheme.Font(14,DeviceDpi):F(10f), new Rectangle(px, 0, Width - px - (int)(30 * S), Height), selected.Length > 0 ? UiText : UiFaint,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        if(Modern)return;
         float cx = Width - 18 * S, cy = Height / 2f;
-        using var pen = new Pen(Theme.Dim, 1.6f * S) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        using var pen = new Pen(UiDim, 1.6f * S) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
         g.DrawLines(pen, new[] { new PointF(cx - 4 * S, cy - 2 * S), new PointF(cx, cy + 2 * S), new PointF(cx + 4 * S, cy - 2 * S) });
     }
 }
@@ -94,7 +99,7 @@ sealed class Choice : GlassControl
 /// <summary>The list that opens under a Choice: large rows, a search box for long lists, closes on a pick, Esc or a click elsewhere.</summary>
 sealed class PickPopup : Form
 {
-    readonly ListBox list = new(); readonly TextBox filter = new(); readonly List<string> all; readonly Action<string> chosen; readonly int rowH; readonly Font font;
+    readonly ListBox list = new(); readonly GuiTextBox filter = new(); readonly List<string> all; readonly Action<string> chosen; readonly int rowH; readonly Font font;
     static PickPopup open;
     int hover = -1;
     [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int SetWindowTheme(IntPtr hwnd, string app, string list);
@@ -103,25 +108,25 @@ sealed class PickPopup : Form
     {
         open?.Close();
         float s = owner.DeviceDpi / 96f;
-        var p = new PickPopup(items, selected, chosen, s, Math.Max(owner.Width, (int)(340 * s)), owner.DeviceDpi);
+        var p = new PickPopup(items, selected, chosen, s, Math.Max(owner.Width, (int)(340 * s)), owner.DeviceDpi,owner.Modern,owner is Choice ch&&ch.AllowCustom);
         var at = owner.PointToScreen(new Point(0, owner.Height + 2)); var wa = Screen.FromControl(owner).WorkingArea;
         if (at.Y + p.Height > wa.Bottom) at.Y = Math.Max(wa.Top, owner.PointToScreen(Point.Empty).Y - p.Height - 2);
         p.Location = new Point(Math.Min(at.X, wa.Right - p.Width), at.Y);
         open = p; p.Show(owner.FindForm());
     }
 
-    PickPopup(List<string> items, string selected, Action<string> chosen, float s, int width, int dpi)
+    PickPopup(List<string> items, string selected, Action<string> chosen, float s, int width, int dpi, bool modern,bool allowCustom)
     {
-        all = items; this.chosen = chosen; font = Theme.Font(11.5f, FontStyle.Regular, dpi); rowH = (int)(40 * s);
-        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; BackColor = Color.FromArgb(40, 40, 43); TopMost = true;
-        int fh = items.Count > 12 ? (int)(44 * s) : 0, rows = Math.Min(items.Count, 11);
+        all = items; this.chosen = chosen; filter.ModernCue=modern; font = modern?GuiTheme.Font(14,dpi):Theme.Font(11.5f, FontStyle.Regular, dpi); rowH = (int)(40 * s);
+        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; BackColor = (modern?GuiTheme.Surface:Color.FromArgb(40, 40, 43)); TopMost = true;
+        int fh = items.Count > 12 || allowCustom ? (int)(44 * s) : 0, rows = Math.Min(items.Count, 11);
         ClientSize = new Size(width, fh + rows * rowH + (int)(8 * s));
         if (fh > 0)
         {
-            filter.BorderStyle = BorderStyle.None; filter.BackColor = Color.FromArgb(54, 54, 58); filter.ForeColor = Theme.Text; filter.Font = font; filter.PlaceholderText = "Search";
+            filter.BorderStyle = BorderStyle.None; filter.BackColor = modern?GuiTheme.Field:Color.FromArgb(54, 54, 58); filter.ForeColor = modern?GuiTheme.Text:Theme.Text; filter.Font = font; filter.PlaceholderText = "Search";
             filter.SetBounds((int)(10 * s), (int)(8 * s), width - (int)(20 * s), (int)(28 * s)); Controls.Add(filter);
             filter.TextChanged += (_, _) => Fill(filter.Text);
-            filter.KeyDown += (_, e) => { if (e.KeyCode == Keys.Down && list.Items.Count > 0) { list.Focus(); if (list.SelectedIndex < 0) list.SelectedIndex = 0; e.Handled = true; } else if (e.KeyCode == Keys.Enter && list.Items.Count > 0) { Pick(list.SelectedIndex >= 0 ? (string)list.SelectedItem : (string)list.Items[0]); e.Handled = e.SuppressKeyPress = true; } };
+            filter.KeyDown += (_, e) => { if (e.KeyCode == Keys.Down && list.Items.Count > 0) { list.Focus(); if (list.SelectedIndex < 0) list.SelectedIndex = 0; e.Handled = true; } else if(e.KeyCode==Keys.Enter&&allowCustom&&int.TryParse(filter.Text.Trim(),out var customId)){if(customId>0)Pick(filter.Text.Trim());e.Handled=e.SuppressKeyPress=true;} else if (e.KeyCode == Keys.Enter && list.Items.Count > 0) { Pick(list.SelectedIndex >= 0 ? (string)list.SelectedItem : (string)list.Items[0]); e.Handled = e.SuppressKeyPress = true; } };
         }
         list.BorderStyle = BorderStyle.None; list.BackColor = BackColor; list.ForeColor = Theme.Text; list.Font = font; list.DrawMode = DrawMode.OwnerDrawFixed; list.ItemHeight = rowH; list.IntegralHeight = false;
         list.SetBounds(0, fh + (int)(4 * s), width, rows * rowH + (int)(4 * s)); Controls.Add(list);
@@ -129,7 +134,8 @@ sealed class PickPopup : Form
         {
             if (e.Index < 0) return; var text = (string)list.Items[e.Index]; bool sel = e.Index == hover || (hover < 0 && (e.State & DrawItemState.Selected) != 0), cur = text == selected;
             using (var b = new SolidBrush(sel ? Color.FromArgb(72, 72, 78) : BackColor)) e.Graphics.FillRectangle(b, e.Bounds);
-            TextRenderer.DrawText(e.Graphics, text, font, new Rectangle(e.Bounds.X + (int)(14 * s), e.Bounds.Y, e.Bounds.Width - (int)(28 * s), e.Bounds.Height), cur ? Theme.Accent : Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            if(modern){GuiRaster.WithSurface(e.Graphics,list,e.Bounds,sel?Color.FromArgb(72,72,78):BackColor,g=>GuiTheme.Label(g,text,14,cur?GuiTheme.Accent:GuiTheme.Text,new(14*s,0,e.Bounds.Width-28*s,e.Bounds.Height),dpi));return;}
+            TextRenderer.DrawText(e.Graphics, text, font, new Rectangle(e.Bounds.X + (int)(14 * s), e.Bounds.Y, e.Bounds.Width - (int)(28 * s), e.Bounds.Height), cur ? (modern?GuiTheme.Accent:Theme.Accent) : (modern?GuiTheme.Text:Theme.Text), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         };
         list.MouseMove += (_, e) => { int i = list.IndexFromPoint(e.Location); if (i != hover) { hover = i; list.Invalidate(); } };
         list.MouseLeave += (_, _) => { if (hover != -1) { hover = -1; list.Invalidate(); } };
@@ -163,10 +169,11 @@ sealed class LogBox : GlassControl
     }
     protected override void Paint2(Graphics g)
     {
+        if(Modern){GuiTheme.Card(g,new(0,0,Width,Height),Color.FromArgb(19,21,27),10*S);GuiTheme.PointText(g,"COMMAND ACTIVITY",11,GuiTheme.Dim,new(20*S,16*S),DeviceDpi,true);GuiTheme.PointText(g,lines.Count>0?lines[^1].text:"Ready for your next command.",13,lines.Count>0?lines[^1].color:GuiTheme.Good,new(20*S,48*S),DeviceDpi);return;}
         var r = new RectangleF(1, 1, Width - 2, Height - 2);
         Theme.Fill(g, r, 10 * S, Color.FromArgb(22, 22, 24)); Theme.Glass(g, r, 10 * S, fill: 3, lift: 0);
         int lh = (int)(19 * S), room = Math.Max(1, (Height - (int)(16 * S)) / lh), first = Math.Max(0, lines.Count - room), y = (int)(8 * S);
-        if (lines.Count == 0) TextRenderer.DrawText(g, "Commands you run show up here.", F(9.5f), new Rectangle((int)(14 * S), y, Width, lh), Theme.Faint, TextFormatFlags.Left | TextFormatFlags.NoPadding);
+        if (lines.Count == 0) TextRenderer.DrawText(g, "Commands you run show up here.", F(9.5f), new Rectangle((int)(14 * S), y, Width, lh), UiFaint, TextFormatFlags.Left | TextFormatFlags.NoPadding);
         for (int i = first; i < lines.Count; i++, y += lh)
             TextRenderer.DrawText(g, lines[i].text, F(9.5f), new Rectangle((int)(14 * S), y, Width - (int)(28 * S), lh), lines[i].color, TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter);
     }
@@ -175,12 +182,13 @@ sealed class LogBox : GlassControl
 /// <summary>A portrait with the picked name and a line under it.</summary>
 sealed class Badge : GlassControl
 {
-    public Bitmap Image; public string Title = "", Sub = "";
+    public Bitmap Image; public string Title = "", Sub = "", GuiPortraitKey = "";
     protected override void Paint2(Graphics g)
     {
+        if(Modern){if(Image!=null&&!GuiPortraits.Draw(g,GuiPortraitKey,86,PointF.Empty,DeviceDpi))g.DrawImage(Image,new RectangleF(0,0,86*S,86*S));GuiTheme.PointText(g,Title,26,GuiTheme.Text,new(108*S,12*S),DeviceDpi,true);GuiTheme.PointText(g,Sub,13,GuiTheme.Dim,new(108*S,51*S),DeviceDpi);return;}
         float size = Math.Min(Height, 84 * S);
         var box = new RectangleF(1, (Height - size) / 2, size, size);
-        Theme.Fill(g, box, 14 * S, Theme.Field);
+        Theme.Fill(g, box, 14 * S, UiField);
         if (Image != null)
         {
             var st = g.Save(); using (var clip = Theme.Round(box, 14 * S)) g.SetClip(clip, CombineMode.Intersect);
@@ -189,8 +197,8 @@ sealed class Badge : GlassControl
         }
         using (var rim = new Pen(Theme.White(40), 1f)) using (var rp = Theme.Round(box, 14 * S)) g.DrawPath(rim, rp);
         float tx = box.Right + 16 * S;
-        TextRenderer.DrawText(g, Title, F(14f, FontStyle.Bold), new Rectangle((int)tx, (int)(Height / 2f - 26 * S), Width - (int)tx, (int)(28 * S)), Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
-        TextRenderer.DrawText(g, Sub, F(9.5f), new Rectangle((int)tx, (int)(Height / 2f + 4 * S), Width - (int)tx, (int)(22 * S)), Theme.Dim, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(g, Title, F(14f, FontStyle.Bold), new Rectangle((int)tx, (int)(Height / 2f - 26 * S), Width - (int)tx, (int)(28 * S)), UiText, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(g, Sub, F(9.5f), new Rectangle((int)tx, (int)(Height / 2f + 4 * S), Width - (int)tx, (int)(22 * S)), UiDim, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
     }
 }
 
@@ -201,10 +209,11 @@ sealed class PictureBox2 : GlassControl
     protected override void Paint2(Graphics g)
     {
         var box = new RectangleF(1, 1, Width - 2, Height - 2);
-        Theme.Fill(g, box, 12 * S, Theme.Field); Theme.Glass(g, box, 12 * S, fill: 3, lift: 0);
+        if(Modern)GuiTheme.Card(g,new RectangleF(0,0,Width,Height),Color.FromArgb(23,26,35),12*S);else{Theme.Fill(g, box, 12 * S, UiField); Theme.Glass(g, box, 12 * S, fill: 3, lift: 0);}
         if (Image == null)
         {
-            TextRenderer.DrawText(g, Hint, F(10f), new Rectangle((int)(16 * S), 0, Width - (int)(32 * S), Height), Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            if(Modern){GuiTheme.PointText(g,"Drop a disc screenshot here",19,GuiTheme.Text,new(66*S,144*S),DeviceDpi,true);GuiTheme.PointText(g,"Or import your discs from HoYoLAB",13,GuiTheme.Dim,new(62*S,183*S),DeviceDpi);return;}
+            TextRenderer.DrawText(g, Hint, F(10f), new Rectangle((int)(16 * S), 0, Width - (int)(32 * S), Height), UiFaint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
             return;
         }
         var st = g.Save(); using (var clip = Theme.Round(box, 12 * S)) g.SetClip(clip, System.Drawing.Drawing2D.CombineMode.Intersect);
@@ -217,14 +226,16 @@ sealed class PictureBox2 : GlassControl
 /// <summary>A light and a line: whether the game server is running, and whether rmctl was found.</summary>
 sealed class ServerChip : GlassControl
 {
-    public bool Running; string text = "";
+    public bool Running,CompactLabel; string text = "";
     public void Set(bool running, string t) { if (running == Running && t == text) return; Running = running; text = t; Invalidate(); }
     protected override void Paint2(Graphics g)
     {
-        var color = Running ? Theme.Good : Theme.Faint;
+        if(Modern&&CompactLabel){GuiTheme.PointText(g,Running?"● Server ready":"● Server offline",12,Running?GuiTheme.Good:GuiTheme.Dim,new(0,6*S),DeviceDpi);return;}
+        if(Modern){var c=Running?GuiTheme.Good:GuiTheme.Dim;GuiTheme.Fill(g,new(0,Height/2f-3*S,6*S,6*S),3*S,c);GuiTheme.Label(g,CompactLabel?(Running?"Server ready":"Server offline"):text.ToUpperInvariant(),12,c,new(16*S,0,Width-16*S,Height),DeviceDpi,!CompactLabel);return;}
+        var color = Running ? Theme.Good : UiFaint;
         using (var glow = new SolidBrush(Theme.A(color, Running ? 70 : 30))) g.FillEllipse(glow, 0, Height / 2f - 7 * S, 14 * S, 14 * S);
         using (var b = new SolidBrush(color)) g.FillEllipse(b, 3.5f * S, Height / 2f - 3.5f * S, 7 * S, 7 * S);
-        TextRenderer.DrawText(g, text, F(9.5f), new Rectangle((int)(24 * S), 0, Math.Max(0, Width - (int)(24 * S)), Height), Running ? Theme.Text : Theme.Dim,
+        TextRenderer.DrawText(g, text, F(9.5f), new Rectangle((int)(24 * S), 0, Math.Max(0, Width - (int)(24 * S)), Height), Running ? UiText : UiDim,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
     }
 }
@@ -234,7 +245,7 @@ sealed class ServerChip : GlassControl
 /// and open Hadal entrances, by sending commands to the running game server through rmctl.exe. Every id can also be typed in by hand,
 /// so things the built-in lists don't know about yet still work.
 /// </summary>
-sealed class CtlTab : GlassControl
+sealed partial class CtlTab : GlassControl
 {
     readonly string settingsFile = Path.Combine(AppContext.BaseDirectory, "livemeter-ctl.txt");
     string rmctl = "", uid = "666", serverFolder = "";
@@ -259,13 +270,13 @@ sealed class CtlTab : GlassControl
     string agentName = "";
     // weapon
     readonly Field weaponSearch = new("Search W-Engines"); readonly Table weaponTable = new(new Col("W-ENGINE", 0, true), new Col("ID", 80)) { Empty = "No W-Engine matches", BoldFirst = true, Clickable = true };
-    readonly Badge weaponBadge = new(); readonly Caption weaponLvlCap = new("Level"), phaseCap = new("Phase"), modInfo = new("") { Size = 9f }, weaponIdCap = new("W-Engine id  (type any id, even one that isn't in the list)");
+    readonly Badge weaponBadge = new(); readonly Caption weaponLvlCap = new("Level"), phaseCap = new("Overclock"), modInfo = new("") { Size = 9f }, weaponIdCap = new("W-Engine id  (type any id, even one that isn't in the list)");
     readonly Segment weaponLevel = new("0", "10", "20", "30", "40", "50", "60") { Selected = 6 }, phase = new("1", "2", "3", "4", "5");
     readonly Field weaponId = IdField("item id");
     readonly Pill giveWeapon = new("Give W-Engine");
     string weaponName = "";
     // disc
-    readonly Segment discMode = new("One disc", "Full set", "Copy Set");
+    readonly Segment discMode = new("One disc", "Full set", "Copy set");
     readonly Field setSearch = new("Search disc sets"); readonly Table setTable = new(new Col("DISC SET", 0, true), new Col("ID", 70)) { Empty = "No set matches", BoldFirst = true, Clickable = true };
     readonly Badge setBadge = new();
     readonly Caption slotCap = new("Slot"), dLevelCap = new("Level"), mainCap = new("Main stat"), subCap = new("Substats   (rolls: 1 is just the starting roll, 2 is +1 in game)"), setIdCap = new("Disc set id  (type any id)");
@@ -285,7 +296,7 @@ sealed class CtlTab : GlassControl
     readonly Pill makeSet = new("Make all 6 discs");
     readonly List<(string main, List<(string stat, int rolls)> subs)> plan = new();
     // copy set (read a picture of six discs)
-    readonly Pill scanOpen = new("Open picture…"), scanPaste = new("Paste picture"), scanMake = new("Make these discs"), scanHoyo = new("From HoYoLAB");
+    readonly Pill scanOpen = new("Open picture"), scanPaste = new("Paste picture"), scanMake = new("Make these discs"), scanHoyo = new("From HoYoLAB");
     readonly PictureBox2 scanPic = new() { Hint = "Open a picture of the six discs, paste one, or drag it here" };
     readonly Caption scanState = new("Pick or drop a screenshot of the six discs", true) { Size = 10f };
     readonly Caption scanNote = new("") { Size = 9.5f, Wrap = true };
@@ -348,7 +359,7 @@ sealed class CtlTab : GlassControl
         };
         ShowWeapon();
         // disc
-        discMode.SelectedChanged += (_, _) => LayoutAll();
+        discMode.SelectedChanged += (_, _) => {LayoutAll();LayoutExtentChanged?.Invoke();};
         FillSets(""); setSearch.Box.TextChanged += (_, _) => FillSets(setSearch.Box.Text);
         setTable.RowClicked += i => { if (setTable.TagAt(i) is string n) { discSet = n; setId.Box.Text = CtlData.Disks[n].ToString(); FillSets(setSearch.Box.Text); } };
         setId.Box.TextChanged += (_, _) => ShowSet();
@@ -376,7 +387,7 @@ sealed class CtlTab : GlassControl
         RebuildPlan();
         // hadal
         FillHadal(-1);
-        hadalTable.RowClicked += i => { hadalIndex = i; hadalPick.Text = CtlData.Hadal[i].name; FillHadal(i); };
+        hadalTable.RowClicked += i => { hadalIndex = i; hadalPick.Text = CtlData.Hadal[i].name; FillHadal(i); Invalidate(); };
         hadalHint.Click += (_, _) => { try { Process.Start(new ProcessStartInfo("https://endgame.moe/") { UseShellExecute = true }); } catch { } };
         setHadal.Click += (_, _) =>
         {
@@ -384,34 +395,45 @@ sealed class CtlTab : GlassControl
             if (!uint.TryParse(zoneBox.Box.Text.Trim(), out _)) { Err("zone id must be a number"); return; }
             Run("mod-hadal-entrance", CtlData.Hadal[hadalIndex].type, zoneBox.Box.Text.Trim());
         };
-        ShowPage(0); UpdateStatus();
+        foreach(var button in new[]{applyMind,giveWeapon,makeDisc,makeSet,scanMake,setHadal})button.Primary=true;
+        InitializeConceptControls();ShowPage(0); UpdateStatus();
         var poll = new System.Windows.Forms.Timer { Interval = 2000 };
         poll.Tick += (_, _) => { if (Visible) UpdateStatus(); };
         poll.Start();
         VisibleChanged += (_, _) => { if (Visible) UpdateStatus(); };
     }
 
+    public string GuiTitle => page switch{0=>"Agent mindscapes",1=>"W-Engine library",2=>correcting?"Disc workshop / correct a disc":"Disc workshop",_=>"Hadal entrance"};
+    public event Action LayoutExtentChanged;
+    public int MinimumLayoutWidth => CompactGui?0:1146;
+    public int MinimumLayoutHeight => CompactGui?(page==2?(discMode.Selected==0?620:correcting?950:discMode.Selected==1?930:840):page==3?340:234):788;
+    Rectangle editorFrame;
+    protected override void Paint2(Graphics g)
+    {
+        if(!Modern)return;
+        PaintConcept(g);
+    }
     void Reg(int pg, params Control[] cs) { foreach (var c in cs) { pageControls[pg].Add(c); Controls.Add(c); } }
-    void FillHadal(int sel) => hadalTable.SetRows(CtlData.Hadal.Select((h, i) => new Row { Bar = -1, Cells = new[] { h.name, h.type }, Tag = i, Dot = i == sel, Color = Theme.Accent }).ToList());
+    void FillHadal(int sel) => hadalTable.SetRows(CtlData.Hadal.Select((h, i) => new Row { Bar = -1, Cells = new[] { h.name, h.type }, Tag = i, Dot = i == sel, Color = UiAccent }).ToList());
 
     protected override void OnResize(EventArgs e) { base.OnResize(e); LayoutAll(); }
     protected override void OnScale() => LayoutAll();
-    public void ShowPage(int i) { page = Math.Clamp(i, 0, 3); if (pages.Selected != page) { pages.Selected = page; return; } LayoutAll(); }
+    public void ShowPage(int i) { page = Math.Clamp(i, 0, 3); if (pages.Selected != page) { pages.Selected = page; return; } LayoutAll(); LayoutExtentChanged?.Invoke(); }
 
     // ---------- layout ----------
     void LayoutAll()
     {
         if (Width < 50 || Height < 50) return;
+        if(Modern){LayoutConcept();return;}
         int gap = P(10), w = Width, y, h = P(36), fh = P(36);
         pages.SetBounds(0, 0, pages.TotalWidth, h);
-        int x = w; kick.Width = kick.GetPreferredSize(Size.Empty).Width; kick.SetBounds(x -= kick.Width, P(3), kick.Width, P(30)); x -= gap;
-        uidBox.SetBounds(x -= P(86), P(2), P(86), P(32)); x -= P(8);
-        uidCap.SetBounds(x -= P(66), P(7), P(66), P(22)); x -= gap * 2;
-        browse.Width = browse.GetPreferredSize(Size.Empty).Width; browse.SetBounds(x -= browse.Width, P(3), browse.Width, P(30)); x -= gap;
-        status.SetBounds(pages.Right + gap * 2, P(7), Math.Max(0, x - pages.Right - gap * 3), P(22));
-        status.Visible = x >= pages.Right + P(60);
+        int x = w-P(16), row=P(60);
+        kick.Width=kick.GetPreferredSize(Size.Empty).Width;kick.SetBounds(x-=kick.Width,row,kick.Width,P(36));x-=gap;
+        browse.Width=browse.GetPreferredSize(Size.Empty).Width;browse.SetBounds(x-=browse.Width,row,browse.Width,P(36));
+        status.SetBounds(P(18),row,P(190),P(36));status.Visible=true;
+        uidCap.SetBounds(P(230),row,P(76),P(36));uidBox.SetBounds(P(314),row,P(130),P(36));
         int logH = Math.Clamp(Height / 6, P(60), P(92)); log.SetBounds(0, Height - logH, w, logH);
-        y = h + P(10); int bottom = Height - logH - gap, bodyH = Math.Max(P(120), bottom - y);
+        y = h + P(86); int bottom = Height - logH - gap, bodyH = Math.Max(P(120), bottom - y);
 
         foreach (var list in pageControls) foreach (var c in list) c.Visible = false;
         int left = Math.Min(P(360), (int)(w * 0.34)), rx = left + P(24), rw = Math.Max(P(200), w - rx);
@@ -497,6 +519,12 @@ sealed class CtlTab : GlassControl
                 hadalPick.SetBounds(hx, y, hw, P(26)); zoneCap.SetBounds(hx, y + P(46), hw, P(22)); zoneBox.SetBounds(hx, y + P(70), Math.Min(P(180), hw), P(36));
                 Place(setHadal, hx, y + P(130)); hadalHint.SetBounds(hx, y + P(182), hw, P(22)); Show(3); break;
         }
+        editorFrame=page is 0 or 1 ? new Rectangle(rx-P(16),y-P(8),rw+P(16),bodyH+P(8)) : page==2&&discMode.Selected==0 ? new Rectangle(rx-P(16),y+P(40),rw+P(16),Math.Max(P(100),bodyH-P(40))) : Rectangle.Empty;
+        foreach(Control control in Controls)if(control is GlassControl gc) {
+            bool inEditor=editorFrame.Contains(new Point(control.Left+control.Width/2,control.Top+control.Height/2));
+            bool inStatus=control.Top>=P(48)&&control.Bottom<=P(108);
+            gc.GuiBackColor=inEditor||inStatus?GuiTheme.Surface:GuiTheme.Bg;gc.Invalidate();
+        }
         Invalidate(true);
     }
     void Place(Pill p, int x, int y) { var sz = p.GetPreferredSize(Size.Empty); p.SetBounds(x, y, sz.Width, P(34)); }
@@ -509,23 +537,24 @@ sealed class CtlTab : GlassControl
     void FillAgents(string q)
     {
         q = (q ?? "").Trim();
-        agentTable.SetRows(CtlData.Avatars.Where(a => Match(a.Key, q)).Select(a => new Row { Bar = -1, Cells = new[] { a.Key, a.Value.ToString() }, Tag = a.Key, Lead = Portraits.For(a.Key), Dot = a.Key == agentName, Color = Theme.Accent }).ToList());
+        agentTable.SetRows(CtlData.Avatars.Where(a => Match(a.Key, q)||Match(a.Value.ToString(),q)).Select(a => new Row { Bar = -1, Cells = new[] { a.Key, a.Value.ToString() }, Tag = a.Key, Lead = Portraits.For(a.Key), Dot = a.Key == agentName, Color = UiAccent }).ToList());
     }
     void ShowAgent()
     {
         string typed = agentId.Box.Text.Trim(); int id = int.TryParse(typed, out var v) ? v : 0;
         string known = id > 0 ? NameOf(CtlData.Avatars, id) : null;
-        if (known != null) agentName = known; else if (id > 0) agentName = "";
-        agentBadge.Image = known != null ? Portraits.For(known) : null;
+        agentName = known ?? "";
+        agentBadge.Image = known != null ? Portraits.For(known) : null; agentBadge.GuiPortraitKey = id > 0 ? id.ToString() : "";
         agentBadge.Title = known ?? (id > 0 ? "Agent " + id : "Pick an agent");
-        agentBadge.Sub = known != null ? "id " + id : id > 0 ? "not in the list: sent as typed" : "from the list, or type an id below";
-        agentBadge.Invalidate();
+        agentBadge.Sub = known != null ? (Modern?"Agent ":"id ") + id : id > 0 ? "not in the list: sent as typed" : "from the list, or type an id below";
+        if(conceptReady){syncConcept=true;compactAgent.Selected=known!=null?$"{known} · {id}":typed;syncConcept=false;}
+        agentBadge.Invalidate();FillAgents(agentSearch.Box.Text);
     }
 
     void FillWeapons(string q)
     {
         q = (q ?? "").Trim();
-        weaponTable.SetRows(CtlData.Weapons.Where(a => Match(a.Key, q)).Select(a => new Row { Bar = -1, Cells = new[] { a.Key, a.Value.ToString() }, Tag = a.Key, Lead = Portraits.Engine(a.Value), Dot = a.Key == weaponName, Color = Theme.Accent }).ToList());
+        weaponTable.SetRows(CtlData.Weapons.Where(a => Match(a.Key, q)||Match(a.Value.ToString(),q)).Select(a => new Row { Bar = -1, Cells = new[] { a.Key, a.Value.ToString() }, Tag = a.Key, GuiTooltip=Portraits.Engine(a.Value)==null?a.Key+" — artwork unavailable":a.Key, Lead = Portraits.Engine(a.Value), Dot = a.Key == weaponName, Color = UiAccent }).ToList());
     }
     int WeaponLevel() => int.Parse(new[] { "0", "10", "20", "30", "40", "50", "60" }[weaponLevel.Selected]);
     int ModLevel() { int lv = WeaponLevel(); return lv <= 10 ? 0 : Math.Min((lv - 1) / 10, 5); }
@@ -533,26 +562,28 @@ sealed class CtlTab : GlassControl
     {
         string typed = weaponId.Box.Text.Trim(); int id = int.TryParse(typed, out var v) ? v : 0;
         string known = id > 0 ? NameOf(CtlData.Weapons, id) : null;
-        if (known != null) weaponName = known; else if (id > 0) weaponName = "";
-        weaponBadge.Image = id > 0 ? Portraits.Engine(id) : null;
+        weaponName = known ?? "";
+        weaponBadge.Image = id > 0 ? Portraits.Engine(id) : null; weaponBadge.GuiPortraitKey = id > 0 ? "w" + id : "";
         weaponBadge.Title = known ?? (id > 0 ? "W-Engine " + id : "Pick a W-Engine");
         weaponBadge.Sub = known != null ? "item id " + id : id > 0 ? "not in the list: sent as typed" : "from the list, or type an id below";
-        weaponBadge.Invalidate(); modInfo.Text = $"modification level {ModLevel()}";
+        if(conceptReady){syncConcept=true;compactWeapon.Selected=known!=null?$"{known} · {id}":typed;syncConcept=false;}
+        weaponBadge.Invalidate(); modInfo.Text = $"modification level {ModLevel()}";FillWeapons(weaponSearch.Box.Text);
     }
 
     void FillSets(string q)
     {
         q = (q ?? "").Trim();
-        setTable.SetRows(CtlData.Disks.Where(a => Match(a.Key, q)).Select(a => new Row { Bar = -1, Cells = new[] { a.Key, a.Value.ToString() }, Tag = a.Key, Lead = Portraits.Disc(a.Value), Dot = a.Key == discSet, Color = Theme.Accent }).ToList());
+        setTable.SetRows(CtlData.Disks.Where(a => Match(a.Key, q)).Select(a => new Row { Bar = -1, Cells = new[] { a.Key, a.Value.ToString() }, Tag = a.Key, Lead = Portraits.Disc(a.Value), Dot = a.Key == discSet, Color = UiAccent }).ToList());
     }
     void ShowSet()
     {
         string typed = setId.Box.Text.Trim(); int id = int.TryParse(typed, out var v) ? v : 0;
         string known = id > 0 ? NameOf(CtlData.Disks, id) : null;
         if (known != null) discSet = known; else if (id > 0) discSet = "";
-        setBadge.Image = id > 0 ? Portraits.Disc(id) : null;
+        setBadge.Image = id > 0 ? Portraits.Disc(id) : null; setBadge.GuiPortraitKey = id > 0 ? "d" + id : "";
         setBadge.Title = known ?? (id > 0 ? "Disc set " + id : "Pick a disc set");
         setBadge.Sub = known != null ? "set id " + id : id > 0 ? "not in the list: sent as typed" : "from the list, or type an id";
+        if(conceptReady){syncConcept=true;setValue.Selected=known??typed;syncConcept=false;}
         setBadge.Invalidate();
     }
 
@@ -631,6 +662,7 @@ sealed class CtlTab : GlassControl
                 }
             }
         }
+        RefreshConceptPlan();
         planTable.SetRows(plan.Select((p, d) => new Row { Bar = -1, Cells = new[] { $"Disc {d + 1}  ·  {p.main}   " + (p.subs.Count == 0 ? "(no substats)" : DiscLine(p.subs)) } }).ToList());
         // what the whole set adds up to
         var every = plan.SelectMany(p => p.subs).GroupBy(x => x.stat).Select(g => (stat: g.Key, rolls: g.Sum(x => x.rolls))).OrderByDescending(t => t.rolls).ToList();
@@ -707,7 +739,7 @@ sealed class CtlTab : GlassControl
     }
 
     static string DiscText(ScannedDisc d) => $"{(d.Notes.Count > 0 || !d.Ok ? "(check)  " : "")}[{d.Slot}]  {d.SetName}{(d.Level != 15 ? $"  Lv {d.Level}" : "")}  ·  {d.Main}   " + string.Join("   ", d.Subs.Select(s => $"{s.stat} x{s.rolls}"));
-    void RefreshScanTable() => scanTable.SetRows(scanned.Select((d, i) => new Row { Bar = -1, Cells = new[] { DiscText(d) }, Tag = i, Dot = i == scanSel, Color = Theme.Accent }).ToList());
+    void RefreshScanTable() { scanTable.SetRows(scanned.Select((d, i) => new Row { Bar = -1, Cells = new[] { DiscText(d) }, Tag = i, Dot = i == scanSel, Color = UiAccent }).ToList());RefreshConceptScan(); }
 
     void SelectScanned(int i)
     {
@@ -721,7 +753,7 @@ sealed class CtlTab : GlassControl
             if (k < d.Subs.Count) { edSub[k].Selected = d.Subs[k].stat; edRolls[k].Selected = Math.Clamp(d.Subs[k].rolls, 0, 6); }
             else { edSub[k].Selected = "(none)"; edRolls[k].Selected = 0; }
         }
-        loadingEd = false; RefreshScanTable(); LayoutAll();
+        loadingEd = false; if(Modern)BeginCorrection();RefreshScanTable(); LayoutAll();
     }
 
     void EditChanged()
@@ -869,7 +901,7 @@ sealed class CtlTab : GlassControl
     {
         bool up = ServerRunning(), ok = File.Exists(rmctl);
         string tail = ok ? "rmctl ready" : "pick the server folder";
-        status.Set(up, (up ? "Server running" : "Server not running") + "   ·   " + tail);
+        status.Set(up, Modern ? (up ? (ok ? "Server ready" : "Server running") : "Server not running") : (up ? "Server running" : "Server not running") + "   ·   " + tail);
     }
     void Browse()
     {
@@ -912,7 +944,7 @@ sealed class CtlTab : GlassControl
             catch (Exception ex) { Post(cmd + "  -  error: " + ex.Message, true); }
         }) { IsBackground = true }.Start();
     }
-    void Post(string text, bool error, bool note = false) { try { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)(() => log.Add(text, note ? Theme.Dim : error ? Color.FromArgb(255, 120, 110) : Color.FromArgb(120, 210, 140)))); } catch { } }
+    void Post(string text, bool error, bool note = false) { try { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)(() => log.Add(text, note ? UiDim : error ? Color.FromArgb(255, 120, 110) : Color.FromArgb(120, 210, 140)))); } catch { } }
     void Info(string text) => log.Add(text, Color.FromArgb(130, 190, 255));
     void Err(string text) => log.Add(text, Color.FromArgb(255, 120, 110));
 }

@@ -12,7 +12,7 @@ sealed class BattleInfo
     public double Length, Damage, Dps;
 }
 
-sealed class MainForm : Form, IBackdrop
+sealed partial class MainForm : Form, IBackdrop
 {
     Bitmap backdrop;
     public Bitmap Image => backdrop;
@@ -21,17 +21,18 @@ sealed class MainForm : Form, IBackdrop
     Tail earlyEvents, earlyClock, earlyConfig, earlyState, earlyLiveInput;
     string earlyCapturePath = "";
     readonly Hero hero = new();
-    readonly Segment tabs = new("Damage", "Buff uptime", "Skills", "Damage taken", "Battles", "Report", "CTL");
+    readonly Segment tabs = new("Damage", "Buff uptime", "Skills", "Battles", "Report", "CTL");
     readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top"), overlayBtn = new("Overlay"), overlayV2Btn = new("Overlay V2"), backToLive = new("Back to live");
     readonly Field filter = new("Filter by buff or character");
     readonly Pill allBuffs = new("All holders and system buffs") { Toggle = true };
-    readonly Table damage, buffs, skills, taken, battles;
+    readonly Table damage, buffs, skills, battles;
     readonly ReportView report = new();
     readonly CtlTab ctl = new();
     readonly GlassControl footer = new GlassControl { Height = 28 };
     readonly UiPulse timer; // frequent ingestion; main tables remain throttled separately
     readonly string settingsFile = Path.Combine(AppContext.BaseDirectory, "livemeter-folder.txt");
     string logsRoot = "", feedPath = "", footerText = "", latestCapturePath = "";
+    string lastGuiFooter = "";
     Tail feed, state, clock, animationEvents, hitConfig, liveInput;
     long lastScan, lastRows, lastRowAt, lastPaint;
     Table[] views; bool customSize; string lastHero = "", lastBig = "";
@@ -51,8 +52,8 @@ sealed class MainForm : Form, IBackdrop
         timer=new UiPulse(this,2);
         Text = "Live damage meter"; BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.Font(9.5f);
         AutoScaleMode = AutoScaleMode.None; DoubleBuffered = true; // sizes are scaled by hand, per monitor
-        ClientSize = new Size(980, 600); MinimumSize = new Size(560, 420);
-        Load += (_, _) => { if (customSize) return; float k = DeviceDpi / 96f; ClientSize = new Size((int)(980 * k), (int)(600 * k)); MinimumSize = new Size((int)(560 * k), (int)(420 * k)); };
+        ClientSize = new Size(1440, 1000); UpdateMinimumSize();
+        Load += (_, _) => { if (customSize) return; float k = DeviceDpi / 96f; ClientSize = new Size((int)(1440 * k), (int)(1000 * k)); UpdateMinimumSize(); };
 
         damage = new Table(new Col("CHARACTER", 0, true), new Col("DAMAGE", 96, priority: 6), new Col("SHARE", 64, priority: 5),
             new Col("DPS", 84, priority: 9, emphasis: true), new Col("DPS 10 S", 84, priority: 8), new Col("CRIT", 62, priority: 4),
@@ -60,26 +61,26 @@ sealed class MainForm : Form, IBackdrop
         buffs = new Table(new Col("BUFF", 0, true), new Col("HOLDER", 120, true, priority: 1), new Col("UPTIME", 80, priority: 9, emphasis: true),
             new Col("ACTIVE", 62, priority: 5), new Col("APPLIED", 74, priority: 4), new Col("SECONDS", 78, priority: 3)) { Empty = "No buffs yet", BoldFirst = false };
         skills = new Table(new Col("SKILL", 0, true), new Col("CHARACTER", 120, true, priority: 4), new Col("DAMAGE", 96, priority: 9, emphasis: true),
-            new Col("SHARE", 64, priority: 5), new Col("HITS", 62, priority: 3)) { Empty = "No skills yet", BoldFirst = false };
-        taken = new Table(new Col("TARGET", 0, true), new Col("DAMAGE TAKEN", 120, priority: 9, emphasis: true), new Col("SHARE", 64, priority: 5)) { Empty = "Nothing taken", BoldFirst = false };
+            new Col("TEAM SHARE", 64, priority: 5), new Col("HITS", 62, priority: 3)) { Empty = "No skills yet", BoldFirst = false };
         battles = new Table(new Col("BATTLE", 0, true), new Col("STARTED", 124, true, priority: 4), new Col("TEAM", 230, true, priority: 8),
             new Col("ENEMY", 200, true, priority: 7), new Col("LENGTH", 62, priority: 3), new Col("DAMAGE", 88, priority: 5), new Col("SCORE", 80, priority: 6), new Col("TEAM DPS", 92, priority: 9, emphasis: true))
             { Empty = "No earlier battles found yet", BoldFirst = true, Clickable = true };
-        views = new[] { damage, buffs, skills, taken, battles };
+        views = new[] { damage, buffs, skills, battles };
 
-        foreach (Control c in new Control[] { hero, tabs, reset, folder, pin, overlayBtn, overlayV2Btn, backToLive, filter, allBuffs, damage, buffs, skills, taken, battles, report, ctl, footer }) { c.BackColor = Theme.Bg; Controls.Add(c); }
+        foreach (Control c in new Control[] { hero, tabs, reset, folder, pin, overlayBtn, overlayV2Btn, backToLive, filter, allBuffs, damage, buffs, skills, battles, report, ctl, footer }) { c.BackColor = Theme.Bg; Controls.Add(c); }
+        InitializeGui();
         footer.Content = PaintFooter;
-        tabs.SelectedChanged += (_, _) => { OpenLatestReport(); LayoutAll(); Refresh2(); };
-        reset.Click += (_, _) => { engine.Reset(); Refresh2(); };
+        tabs.SelectedChanged += (_, _) => { navigation.Selected=tabs.Selected; OpenLatestReport(); LayoutAll(); Refresh2(); };
+        reset.Click += (_, _) => { engine.Reset();Refresh2(); };
         folder.Click += (_, _) => PickFolder();
-        pin.Click += (_, _) => TopMost = !TopMost; // no lit state: it could fall out of step with the window
+        pin.Click += (_, _) => {TopMost = !TopMost;pin.Checked=View!=AppView.Report&&TopMost;pin.Invalidate();}; // no lit state: it could fall out of step with the window
         overlayBtn.Click += (_, _) => ToggleOverlay();
         overlayV2Btn.Click += (_, _) => ToggleOverlayV2();
         FormClosed += (_, _) => { timer.Dispose(); overlay?.Close(); overlayV2?.Dispose(); };
-        backToLive.Click += (_, _) => { viewing = null; viewingName = viewingPath = ""; report.SetData(null); currentReport = null; if (tabs.Selected == 5) tabs.Selected = 0; LayoutAll(); Refresh2(); };
+        backToLive.Click += (_, _) => { historyRequest++; loadingView=false; viewing = null; viewingName = viewingPath = ""; report.SetData(null); currentReport = null; if (View == AppView.Report) tabs.Selected = 0; LayoutAll(); Refresh2(); };
         allBuffs.Click += (_, _) => Refresh2();
         filter.Box.TextChanged += (_, _) => Refresh2();
-        battles.RowClicked += i => { if (battles.TagAt(i) is BattleInfo b) OpenBattle(b); };
+        battles.RowClicked += i => { if (battles.TagAt(i) is BattleInfo b) { selectedBattle=b;OpenBattle(b); } };
 
         logsRoot = Find();
         Resize += (_, _) => { Rebuild(); LayoutAll(); };
@@ -95,10 +96,12 @@ sealed class MainForm : Form, IBackdrop
     void Screenshot(string[] args)
     {
         int Arg(string name) => Array.IndexOf(args, name);
-        int t = Arg("--tab"); if (t >= 0 && t + 1 < args.Length && int.TryParse(args[t + 1], out var tab)) tabs.Selected = Math.Clamp(tab, 0, 6);
+        if(Arg("--damage-details")>=0)showDamageDetails=true;
+        if(Arg("--empty")>=0){logsRoot="";feedPath="";engine.Reset();}
+        int t = Arg("--tab"); if (t >= 0 && t + 1 < args.Length && int.TryParse(args[t + 1], out var tab)) tabs.Selected = Math.Clamp(tab, 0, 5);
         int sz = Arg("--size"); if (sz >= 0 && sz + 1 < args.Length) { customSize = true; var p = args[sz + 1].Split('x'); ClientSize = new Size(int.Parse(p[0]), int.Parse(p[1])); }
         int op = Arg("--open"); if (op >= 0 && op + 1 < args.Length && int.TryParse(args[op + 1], out var which)) autoOpen = which;
-        int cs = Arg("--ctl"); if (cs >= 0 && cs + 1 < args.Length) { var pp = args[cs + 1].Split(','); tabs.Selected = 6; Shown += (_, _) => { ctl.ShowPage(int.Parse(pp[0])); if (pp.Length > 1) ctl.DevMode(int.Parse(pp[1])); }; }
+        int cs = Arg("--ctl"); if (cs >= 0 && cs + 1 < args.Length) { var pp = args[cs + 1].Split(','); tabs.Selected = (int)AppView.Ctl; Shown += (_, _) => { ctl.ShowPage(int.Parse(pp[0])); if (pp.Length > 1) ctl.DevMode(int.Parse(pp[1])); }; }
         int ck = Arg("--clicktest"); if (ck >= 0 && ck + 1 < args.Length)
         {
             var outp = args[ck + 1]; int count = 0; reset.Click += (_, _) => count++;
@@ -114,8 +117,8 @@ sealed class MainForm : Form, IBackdrop
                 t.Start();
             };
         }
-        int cn = Arg("--ctlscan"); if (cn >= 0 && cn + 1 < args.Length) { tabs.Selected = 6; var img = args[cn + 1]; Shown += (_, _) => ctl.DevScan(img); }
-        int cp = Arg("--ctlpopup"); if (cp >= 0 && cp + 1 < args.Length) { tabs.Selected = 6; var pth = args[cp + 1]; Shown += (_, _) => ctl.DevPopup(pth); return; }
+        int cn = Arg("--ctlscan"); if (cn >= 0 && cn + 1 < args.Length) { tabs.Selected = (int)AppView.Ctl; var img = args[cn + 1]; Shown += (_, _) => ctl.DevScan(img); }
+        int cp = Arg("--ctlpopup"); if (cp >= 0 && cp + 1 < args.Length) { tabs.Selected = (int)AppView.Ctl; var pth = args[cp + 1]; Shown += (_, _) => ctl.DevPopup(pth); return; }
         int sc = Arg("--scroll"); if (sc >= 0 && sc + 1 < args.Length && float.TryParse(args[sc + 1], out var scrollTo)) report.InitialScroll = scrollTo;
         int hv = Arg("--hover"); PointF? hoverAt = null; if (hv >= 0 && hv + 1 < args.Length) { var hp = args[hv + 1].Split(','); hoverAt = new PointF(float.Parse(hp[0]), float.Parse(hp[1])); }
         int ov = Arg("--overlay");
@@ -145,7 +148,7 @@ sealed class MainForm : Form, IBackdrop
     {
         var oldSize = Size;
         base.OnDpiChanged(e);
-        float k = DeviceDpi / 96f; MinimumSize = new Size((int)(560 * k), (int)(420 * k));
+        float k = DeviceDpi / 96f; UpdateMinimumSize();
         // Windows Forms keeps the same pixel size when sizes are scaled by hand, so scale it by the DPI ratio here
         double ratio = (double)e.DeviceDpiNew / e.DeviceDpiOld;
         Bounds = new Rectangle(e.SuggestedRectangle.Location, new Size((int)(oldSize.Width * ratio), (int)(oldSize.Height * ratio)));
@@ -182,15 +185,13 @@ sealed class MainForm : Form, IBackdrop
 
     protected override void OnPaintBackground(PaintEventArgs e)
     {
-        if (backdrop == null) { e.Graphics.Clear(Theme.Bg); return; }
-        e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
-        e.Graphics.DrawImage(backdrop, ClientRectangle, 0, 0, backdrop.Width, backdrop.Height, GraphicsUnit.Pixel);
+        GuiRaster.WithSurface(e.Graphics,this,GuiTheme.Bg,PaintGuiBackground);
     }
 
-    void LayoutAll()
+    void LayoutReport()
     {
         float s = DeviceDpi / 96f; int pad = (int)(20 * s), w = ClientSize.Width - pad * 2, y = pad;
-        bool onCtl = tabs.Selected == 6; // the CTL tab is not about a fight, so it gets the room the headline would take
+        bool onCtl = View == AppView.Ctl; // the CTL tab is not about a fight, so it gets the room the headline would take
         hero.Visible = !onCtl;
         if (!onCtl) { hero.SetBounds(pad, y, w, (int)(104 * s)); y += hero.Height + (int)(14 * s); }
         tabs.SetBounds(pad, y, tabs.TotalWidth, (int)(36 * s));
@@ -198,7 +199,8 @@ sealed class MainForm : Form, IBackdrop
         var buttons = viewing != null || loadingView ? new[] { overlayV2Btn, overlayBtn, pin, folder, reset, backToLive } : new[] { overlayV2Btn, overlayBtn, pin, folder, reset };
         foreach (var b in buttons) { var sz = b.GetPreferredSize(Size.Empty); x -= sz.Width; b.SetBounds(x, top, sz.Width, h); x -= (int)(8 * s); }
         // keep the toolbar buttons clear of the tabs on a narrow window
-        bool room = x > tabs.Right;
+        int legacyTabsWidth=(int)(new[]{"Damage","Buff uptime","Skills","Damage taken","Battles","Report","CTL"}.Sum(t=>TextRenderer.MeasureText(t,Theme.Font(10,FontStyle.Regular,DeviceDpi),new Size(int.MaxValue,1000),TextFormatFlags.NoPadding).Width+32*s)+8*s);
+        bool room = x > pad+legacyTabsWidth;
         overlayV2Btn.Visible = overlayBtn.Visible = pin.Visible = folder.Visible = reset.Visible = true;
         backToLive.Visible = viewing != null || loadingView;
         y += tabs.Height + (int)(10 * s);
@@ -213,7 +215,7 @@ sealed class MainForm : Form, IBackdrop
             }
             y += h + (int)(10 * s);
         }
-        bool onBuffs = tabs.Selected == 1;
+        bool onBuffs = View == AppView.Buffs;
         filter.Visible = allBuffs.Visible = onBuffs;
         if (onBuffs)
         {
@@ -229,7 +231,7 @@ sealed class MainForm : Form, IBackdrop
             views[i].Visible = i == tabs.Selected;
             views[i].SetBounds(pad, y, w, Math.Max(40, footer.Top - y - (int)(6 * s)));
         }
-        report.Visible = tabs.Selected == 5;
+        report.Visible = View == AppView.Report;
         report.SetBounds(pad, y, w, Math.Max(40, footer.Top - y - (int)(6 * s)));
         ctl.Visible = onCtl;
         ctl.SetBounds(pad, y, w, Math.Max(40, footer.Top - y - (int)(6 * s)));
@@ -238,12 +240,8 @@ sealed class MainForm : Form, IBackdrop
 
     void PaintFooter(Graphics g)
     {
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        bool live = Environment.TickCount64 - lastRowAt < 4000 && feedPath.Length > 0;
-        var color = viewing != null || loadingView ? Theme.Accent : live ? Theme.Good : feedPath.Length > 0 ? Theme.Warn : Theme.Faint;
-        using (var glow = new SolidBrush(Theme.A(color, 60))) g.FillEllipse(glow, 0, footer.Height / 2f - 6.5f, 13, 13);
-        using (var b = new SolidBrush(color)) g.FillEllipse(b, 3, footer.Height / 2f - 3.5f, 7, 7);
-        Theme.Draw(g, footerText, Theme.Font(9f, FontStyle.Regular, DeviceDpi), Theme.Dim, new Rectangle(22, 0, footer.Width - 22, footer.Height));
+        {float s=DeviceDpi/96f;using var pen=new Pen(GuiTheme.Border,s);GuiLines.Draw(g,new[]{(0d,0d),((double)footer.Width/s,0d)},GuiTheme.Border);GuiTheme.PointText(g,"●  "+(feedPath.Length>0?"Connected":"Waiting for logs")+"    ·    "+footerText,11,GuiTheme.Dim,new(0,16*s),DeviceDpi);GuiTheme.PointText(g,viewing!=null?"Historical attempt":feedPath.Length>0?"Watching live combat":"Choose a log folder",11,GuiTheme.Dim,new(Math.Max(0,footer.Width-294*s),16*s),DeviceDpi);return;}
+
     }
 
     string Find()
@@ -402,7 +400,7 @@ sealed class MainForm : Form, IBackdrop
 
     void OpenLatestReport()
     {
-        if (tabs.Selected != 5 || loadingView || currentReport != null || viewingPath.Length > 0) return;
+        if (View != AppView.Report || loadingView || currentReport != null || viewingPath.Length > 0) return;
         var latest = battleItems.FirstOrDefault(b => File.Exists(Path.Combine(b.Folder, "combat-log.json")));
         if (latest != null) OpenBattle(latest);
         else report.Message = "No generated battle report yet. Complete a fight and wait for its report, or choose a battle from the Battles tab.";
@@ -423,7 +421,7 @@ sealed class MainForm : Form, IBackdrop
                 info.Length = rd.Duration; info.Damage = rd.TotalDamage; info.Dps = rd.Dps; info.Score = rd.Score ?? info.Score;
                 info.Team = string.Join(", ", rd.Members.Where(m => !m.Bangboo).Select(m => m.Name));
                 info.Top = rd.Members.OrderByDescending(m => m.Damage).Select(m => m.Name).FirstOrDefault() ?? "";
-                info.Enemy = rd.Enemy.StartsWith("Monster_") ? ReportData.Pretty(rd.Enemy[8..]) : rd.Enemy; // older logs carry the raw code name
+                info.Enemy = EnemyNames.Resolve(folder,rd.Enemy); // older logs carry the raw code name
                 return info;
             }
             if (feedFile == null) return null;
@@ -437,7 +435,7 @@ sealed class MainForm : Form, IBackdrop
             if (team == null || team.Damage <= 0) return null;
             var chars = rows.Where(r => r.Name != "Team" && !r.Name.StartsWith("Counter") && !r.Name.StartsWith("#") && !r.Name.StartsWith("Anomalies") && !r.Name.EndsWith("(Bangboo)")).OrderByDescending(r => r.Damage).Select(r => r.Name).ToList();
             info.Length = fight; info.Damage = team.Damage; info.Dps = team.Dps; info.Team = string.Join(", ", chars); info.Top = chars.FirstOrDefault() ?? "";
-            var foe = e.Enemies.Values.Select(a => a.Name).FirstOrDefault(); if (foe != null) info.Enemy = ReportData.Pretty(foe.Replace("Monster_", ""));
+            var foe = e.Enemies.Values.Select(a => a.Name).FirstOrDefault(); if (foe != null) info.Enemy = EnemyNames.Resolve(folder,foe);
             return info;
         }
         catch { return null; }
@@ -445,8 +443,10 @@ sealed class MainForm : Form, IBackdrop
 
     static string When(DateTime t) => (t.Date == DateTime.Today ? "Today " : t.ToString("MMM d") + " ") + t.ToString("h:mm tt");
 
+    int historyRequest;
     void OpenBattle(BattleInfo info)
     {
+        int request=++historyRequest;
         loadingView = true; viewingPath = info.Folder; viewingName = info.Name + " (" + When(info.Started) + ")";
         LayoutAll(); Refresh2();
         var folder = info.Folder; var feedFile = info.Feed;
@@ -457,7 +457,7 @@ sealed class MainForm : Form, IBackdrop
             if (feedFile != null) { var t = new Tail(feedFile); for (List<string> g; (g = t.Read()).Count > 0;) foreach (var l in g) e.Feed(l); }
             var s = new Tail(Path.Combine(folder, "state.tsv")); for (List<string> g; (g = s.Read()).Count > 0;) foreach (var l in g) e.State(l);
             ReportData rd = null; try { rd = ReportData.Load(folder, info.Name); } catch { }
-            BeginInvoke(() => { if (viewingPath != folder) return; viewing = e; loadingView = false; currentReport = rd; report.SetData(rd); tabs.Selected = rd != null ? 5 : 0; LayoutAll(); Refresh2(); });
+            BeginInvoke(() => { if (historyRequest!=request || viewingPath != folder) return; viewing = e; loadingView = false; currentReport = rd; report.SetData(rd); tabs.Selected = (int)(rd != null ? AppView.Report : AppView.Damage); LayoutAll(); Refresh2(); });
         });
     }
 
@@ -491,49 +491,43 @@ sealed class MainForm : Form, IBackdrop
             logsRoot.Length == 0 ? "Pick the Combat Logs folder next to kaysan.exe with “Logs folder…”" :
             feedPath.Length == 0 ? "Watching for a battle. Start one with the new zzzanalpromax.dll." :
             $"{Path.GetFileName(Path.GetDirectoryName(feedPath))}  ·  {engine.FeedRows:N0} hits  ·  {engine.StateRows:N0} buff events";
-        footer.Invalidate();
+        var footerState=$"{feedPath.Length>0}|{viewing!=null}|{footerText}";
+        if(lastGuiFooter!=footerState){lastGuiFooter=footerState;footer.Invalidate();}
+        var summaryValues=new[]{("TOTAL DAMAGE",GuiNumber(rep?.TotalDamage ?? team?.Damage ?? 0)),("TEAM DPS",(rep?.Dps??team?.Dps??0).ToString("N0")),("BATTLE TIME",GuiClock(rep?.Duration ?? fight,true)),("TOTAL HITS",(rep?.Hits.Count ?? team?.Hits ?? 0).ToString("N0"))};if(!guiSummary.Values.SequenceEqual(summaryValues)){guiSummary.Values=summaryValues;guiSummary.Invalidate();}
+        if(View==AppView.Damage){bool wasEmpty=guiDamage.Empty;guiDamage.Duration=rep?.Duration??fight;guiDamage.Update(rows,eng.DamageTimeline());if(wasEmpty!=guiDamage.Empty)LayoutAll();}
 
         double top = rows.Where(r => r.Name != "Team").Select(r => r.Damage).DefaultIfEmpty(1).Max();
-        if (tabs.Selected == 0)
+        if (View == AppView.Damage)
             damage.SetRows(rows.OrderBy(r => r.Name == "Team" ? 0 : 1).Select(r => new Row
             {
-                Cells = new[] { r.Name, N(r.Damage), r.Share.ToString("0.0") + "%", N(r.Dps), N(r.RollDps), r.CritPct.ToString("0") + "%", r.Hits.ToString("N0"), N(r.Daze), N(r.Buildup) },
+                Cells = new[] { r.Name, GuiNumber(r.Damage), r.Share.ToString("0.0") + "%", r.Dps.ToString("N0"), r.RollDps.ToString("N0"), r.CritPct.ToString("0.0") + "%", r.Hits.ToString("N0"), r.Daze.ToString("N0"), r.Buildup.ToString("N0") },
                 Bar = r.Name == "Team" ? -1 : top > 0 ? r.Damage / top : 0, Color = Theme.For(r.Name), Dot = r.Name != "Team", Strong = r.Name == "Team",
             }).ToList());
-        else if (tabs.Selected == 1)
+        else if (View == AppView.Buffs)
         {
             var list = eng.Buffs(allBuffs.Checked, filter.Box.Text.Trim()).Take(400).ToList();
             buffs.SetRows(list.Select(b => new Row
             {
-                Cells = new[] { b.Buff, b.Holder, b.UptimePct.ToString("0.0") + "%", b.Active ? "● on" : "", b.Applications.ToString("N0"), b.Seconds.ToString("0.0") + " s" },
+                Cells = new[] { b.Buff, b.Holder, b.UptimePct.ToString("0.0") + "%", b.Active ? "Yes" : "No", b.Applications.ToString("N0"), b.Seconds.ToString("0.0") + " s" },
                 Bar = b.UptimePct / 100, Color = Theme.Accent,
             }).ToList());
         }
-        else if (tabs.Selected == 2)
+        else if (View == AppView.Skills)
         {
             var list = eng.Skills();
             double max = list.Select(s => s.Damage).DefaultIfEmpty(1).Max();
             skills.SetRows(list.Select(s => new Row
             {
-                Cells = new[] { s.Skill, s.Agent, N(s.Damage), s.Share.ToString("0.0") + "%", s.Hits.ToString("N0") },
-                Bar = max > 0 ? s.Damage / max : 0, Color = Theme.For(s.Agent),
+                Cells = new[] { GuiSkillLabel(s.Skill), s.Agent, GuiNumber(s.Damage), ((team?.Damage??0)>0?s.Damage/team.Damage*100:0).ToString("0.0") + "%", s.Hits.ToString("N0") },
+                GuiTooltip=s.Skill, Bar = max > 0 ? s.Damage / max : 0, Color = Theme.For(s.Agent),
             }).ToList());
         }
-        else if (tabs.Selected == 3)
-        {
-            var list = eng.TakenRows(); double sum = list.Sum(t => t.dmg), max = list.Select(t => t.dmg).DefaultIfEmpty(1).Max();
-            taken.SetRows(list.Select(t => new Row
-            {
-                Cells = new[] { t.who, N(t.dmg), sum > 0 ? (t.dmg / sum * 100).ToString("0.0") + "%" : "" },
-                Bar = max > 0 ? t.dmg / max : 0, Color = Theme.Warn,
-            }).ToList());
-        }
-        else if (tabs.Selected == 5) { }
+        else if (View == AppView.Report) { }
         else
-            battles.SetRows(battleItems.Select(b => new Row
+            battles.SetRows(battleItems.Where(b=>battleSearch.Box.Text.Trim().Length==0||(b.Team+" "+b.Enemy+" "+b.Name).Contains(battleSearch.Box.Text.Trim(),StringComparison.OrdinalIgnoreCase)).Select(b => new Row
             {
-                Cells = new[] { b.Name, When(b.Started), b.Team, b.Enemy.Length > 0 ? b.Enemy : "-", Clock(b.Length), N(b.Damage), b.Score is long sc ? sc.ToString("N0") : "-", N(b.Dps) },
-                Bar = -1, Color = Theme.Accent, Dot = viewing != null && viewingPath == b.Folder, Tag = b,
+                Cells = new[] { b.Name, When(b.Started), b.Team, b.Enemy.Length > 0 ? b.Enemy : "-", GuiClock(b.Length), GuiNumber(b.Damage), b.Score is long sc ? sc.ToString("N0") : "-", b.Dps.ToString("N0") },
+                GuiTooltip=b.Enemy, Bar = -1, Color = Theme.Accent, Dot = viewing != null && viewingPath == b.Folder, Tag = b,
                 Icons = b.Team.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(Portraits.For).Where(p => p != null).Take(3).ToArray(),
             }).ToList());
     }

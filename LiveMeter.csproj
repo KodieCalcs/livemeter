@@ -19,7 +19,11 @@
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="gui-native\FreeType-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" TargetPath="licenses\FreeType-LICENSE.txt" />
+    <Content Include="gui-native\Pillow-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" TargetPath="licenses\Pillow-LICENSE.txt" />
+    <Content Include="gui-native\README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" TargetPath="licenses\Gui-rasterizer.md" />
     <Compile Remove="tests/**/*.cs" />
+    <EmbeddedResource Include="gui-native\livemeter_gui_raster.dll" LogicalName="gui.raster.dll" />
     <EmbeddedResource Include="codenames.json" LogicalName="codenames.json" />
     <EmbeddedResource Include="names.json" LogicalName="names.json" />
     <EmbeddedResource Include="ctl.json" LogicalName="ctl.json" />
@@ -28,5 +32,6 @@
     <EmbeddedResource Include="hud-fonts\Impact.ttf" LogicalName="hud.font.Impact.ttf" />
     <EmbeddedResource Include="hud-icons\*.png" LogicalName="hud.%(Filename).png" />
     <EmbeddedResource Include="portraits\*.png" LogicalName="portrait.%(Filename).png" />
+    <EmbeddedResource Include="gui-portraits\*.png" LogicalName="gui.portrait.%(Filename).png" />
   </ItemGroup>
 </Project>

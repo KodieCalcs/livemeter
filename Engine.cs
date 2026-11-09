@@ -36,6 +36,8 @@ static class Names
         return m.Success ? m.Value : "";
     }
 
+    public static IEnumerable<KeyValuePair<string,string>> EnemyCatalog => table.Where(p=>p.Key.StartsWith("Monster_",StringComparison.Ordinal)&&p.Value!=p.Key);
+
     public static string Display(string code) =>
         table.TryGetValue(code, out var n) ? n : code.StartsWith("Bangboo_") ? code[8..] + " (Bangboo)" : code.EndsWith("Origin") && code.Length > 6 ? Display(code[..^6]) : code;
 }
@@ -68,7 +70,8 @@ sealed class Engine
     public void HitConfig(string line) { lock (Gate) { resultFeed.Config(line); hud.Config(line); } }
     public object HudEvidence() { lock (Gate) return hud.Evidence(); }
     readonly BattleClock clock = new();
-    public void Clock(string line) { lock (Gate) clock.Feed(line); }
+    long clockRevision;
+    public void Clock(string line) { lock (Gate) {clock.Feed(line);clockRevision++;} }
     public void LoadClock(string folder)
     {
         var tail = new Tail(System.IO.Path.Combine(folder, "timescale.tsv"));
@@ -115,7 +118,7 @@ sealed class Engine
         {
             FirstHit = -1; LastT = 0; WallAtLastT = 0; ActiveSecs = 0; LastDmgT = -1; FeedRows = StateRows = 0; TakenTotal = 0;
             Agents.Clear(); Team.Damage = Team.Daze = Team.Buildup = 0; Team.Hits = Team.Crits = 0;
-            Team.Recent.Clear(); Team.Skills.Clear();
+            Team.Recent.Clear(); Team.Skills.Clear();timelineRows=-1;timelineClock=-1;timelineAt=-1000;timelineCache=Array.Empty<(double,double)>();
             EntityName.Clear(); pending.Clear(); Taken.Clear(); Enemies.Clear(); buffs.Clear(); open.Clear(); abilityOf.Clear();
             firstDamageCapture = lastDamageCapture = -1;
             lastObservedCapture = 0;
@@ -244,6 +247,30 @@ sealed class Engine
     public sealed record DamageRow(string Name, double Damage, double Share, double Dps, double RollDps, int Hits, double CritPct, double Daze, double Buildup);
     public sealed record BuffRow(string Holder, string Buff, double UptimePct, bool Active, int Applications, double Seconds);
     public sealed record SkillRow(string Agent, string Skill, double Damage, double Share, int Hits);
+
+    // Read-only GUI series, bounded to120 time bins. No HUD/report state is changed.
+    long timelineAt=-1000,timelineRows=-1,timelineClock=-1;
+    (double time,double dps)[] timelineCache=Array.Empty<(double,double)>();
+    public (double time,double dps)[] DamageTimeline()
+    {
+        lock(Gate)
+        {
+            if(Team.Recent.Count==0)return Array.Empty<(double,double)>();
+            if(timelineRows==FeedRows&&timelineClock==clockRevision || Environment.TickCount64-timelineAt<1000)return timelineCache;
+            double start=Team.Recent.Min(p=>p.t),end=Team.Recent.Max(p=>p.t);
+            double span=end-start,origin=clock.Map(start);
+            timelineRows=FeedRows;timelineClock=clockRevision;timelineAt=Environment.TickCount64;
+            if(span<.05){timelineCache=Array.Empty<(double,double)>();return timelineCache;}
+            int bins=Math.Clamp((int)Math.Ceiling(span*2),2,120);var damage=new double[bins];
+            foreach(var hit in Team.Recent){int b=Math.Clamp((int)((hit.t-start)/span*bins),0,bins-1);damage[b]+=hit.d;}
+            var result=new (double time,double dps)[bins];
+            for(int b=0;b<bins;b++){
+                double a=clock.Map(start+span*b/bins),z=clock.Map(start+span*(b+1)/bins);
+                result[b]=(Math.Max(0,(a+z)/2-origin),z-a>1e-6?damage[b]/(z-a):0);
+            }
+            timelineRows=FeedRows;timelineAt=Environment.TickCount64;timelineCache=result;return result;
+        }
+    }
 
     public (List<OverlayFeed.Row> actions, List<OverlayFeed.Row> effects) Hud()
     {
