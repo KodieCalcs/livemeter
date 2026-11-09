@@ -48,6 +48,30 @@ if(args.Length==2 && args[0]=="--polarity-replay")
     if(polarity==0)throw new Exception("Replay has no real Polarity events");
     Console.WriteLine($"PASS raw native captures: Polarity={polarity}, ordinary={normal}, other forced={other}; exact P totals and no Wind pairs");return;
 }
+if(args.Length==4 && args[0]=="--input-replay")
+{
+    var output=new List<object>();
+    foreach(var cutoff in args[2].Split(',').Select(v=>double.Parse(v,System.Globalization.CultureInfo.InvariantCulture)))
+    {
+        var h=new CombatHud();
+        void Read(string name,Action<string> accept)
+        {
+            string path=Path.Combine(args[1],name);if(!File.Exists(path))return;
+            foreach(var line in SharedLines(path))
+            {var f=line.Split('\t');if(f[0]=="elapsed_ms" || double.TryParse(f[0],out var t) && t<=cutoff*1000)accept(line);}
+        }
+        Read("events.tsv",h.Event);Read("hits.tsv",h.Config);Read("state.tsv",line=>h.State(line.Split('\t')));Read("input-live.tsv",line=>h.State(line.Split('\t')));
+        var decoder=new ResultFeed();
+        foreach(var file in Directory.GetFiles(args[1],"damage-result-*.tsv"))foreach(var line in SharedLines(file))
+        {
+            var normalized=decoder.Normalize(line);if(normalized==null)continue;var f=normalized.Split('\t');
+            if(f.Length<14 || !double.TryParse(f[1],out double ms) || ms>cutoff*1000)continue;
+            h.Hit("",f[2],f[3],f[9],int.Parse(f[10]),f[11],ms/1000,f[0],f[12],double.Parse(f[13],System.Globalization.CultureInfo.InvariantCulture));
+        }
+        output.Add(new{time=cutoff,actions=h.Actions(t=>t,cutoff)});
+    }
+    File.WriteAllText(args[3],System.Text.Json.JsonSerializer.Serialize(output,new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));return;
+}
 var engine = new Engine();
 // Each important move is counted once per animator activation, not once per hit or target.
 var hudCheck = new CombatHud();
@@ -565,3 +589,42 @@ for(int a=0;a<disorderElements.Length;a++)for(int b=a+1;b<disorderElements.Lengt
     if(rows.Count!=1 || rows[0].Stacks!=5 || rows[0].Icon!="Disorder:"+disorderElements[a]+"/"+disorderElements[b])throw new Exception("Reverse-order Disorder counters did not merge");
 }
 Console.WriteLine("PASS: all10 valid element pairs combine2+3 reverse-order procs into one stable x5 counter");
+
+string[] SwitchInput(int ms,string who,string from,string aid="-1")=>new[]{ms.ToString(),"swin_live",who,from,"",aid,"","","","","","qte=0 side=0 mode=0 special=0 flags=0"};
+foreach(bool reverse in new[]{false,true})
+{
+    var chainOnly=new CombatHud();
+    var chain= new[]{"1015","action_live","yu","0","","-1","","","","","","NangongYu_QTE"};
+    if(reverse)chainOnly.State(chain);
+    chainOnly.State(SwitchInput(1000,"yu","rem","10"));
+    if(!reverse)chainOnly.State(chain);
+    var rows=chainOnly.Actions(t=>t,1.05);
+    if(rows.Count!=1 || rows[0].Label!="Chain Attack")throw new Exception("Chain entry creates duplicate Switch");
+}
+var offField=new CombatHud();offField.State(SwitchInput(1000,"rem","yu"));
+offField.State(new[]{"1200","action_live","yu","0","","-1","","","","","","NangongYu_Normal"});
+offField.State(new[]{"1210","config_live","yu","0","","1511004","","","","","",""});
+offField.Hit("Nangong Yu","yu","boss","",1511004,"AttackNormal",1.3,"late-charge");
+if(offField.Actions(t=>t,1.4).Any(r=>r.Agent=="Nangong Yu"))throw new Exception("Off-field charge event/config/hit fabricates a held input");
+offField.State(SwitchInput(1500,"yuzuha","rem","70"));
+offField.State(new[]{"1530","action_live","yuzuha","0","","-1","","","","","","Yuzuha_ChainAttack"});
+offField.State(new[]{"1540","config_live","yuzuha","0","","1411020","","","","","",""});
+offField.State(new[]{"1550","action_live","rem","0","","-1","","","","","","RemielleOrigin_Normal"});
+var aftershockRows=offField.Actions(t=>t,1.6);
+if(aftershockRows.Any(r=>r.Agent=="Yuzuha") || !aftershockRows.Any(r=>r.Agent=="Remielle" && r.Label=="Basic Attack"))throw new Exception("CoAttack creates inputs or steals control from active agent");
+offField.State(SwitchInput(1700,"yuzuha","0x0"));
+if(offField.Actions(t=>t,1.8).Any(r=>r.Agent=="Yuzuha"))throw new Exception("CoAttack cleanup fabricates Switch");
+offField.State(SwitchInput(2000,"yuzuha","rem"));
+offField.State(new[]{"2100","action_live","yuzuha","0","","-1","","","","","","Yuzuha_Normal"});
+if(!offField.Actions(t=>t,2.2).Any(r=>r.Agent=="Yuzuha" && r.Label=="Basic Attack"))throw new Exception("Real controlled Yuzuha input was hidden");
+Console.WriteLine("PASS: Chain switch dedup in both callback orders, off-field NGY hold suppressed, Yuzuha CoAttack/cleanup produces no inputs or control change, real Yuzuha inputs retained");
+
+foreach(int index in new[]{10,40,41,50,51,54,60,70,1001,1491,1500,1501,1511,16611,16612,16613,130101,130102})
+{
+    var co=new CombatHud();var state=SwitchInput(1000,"off","rem",index.ToString());state[11]+=" switchtype=4";co.State(state);
+    co.State(new[]{"1010","action_live","off","0","","-1","","","","","","NangongYu_Normal"});
+    co.State(new[]{"1020","action_live","rem","0","","-1","","","","","","RemielleOrigin_Normal"});
+    var rows=co.Actions(t=>t,1.1);
+    if(rows.Count!=1 || rows[0].Agent!="Remielle")throw new Exception("Native CoAttack type mistaken for control transfer at index "+index);
+}
+Console.WriteLine("PASS: native CoAttack type excludes every discovered switch index, including indices shared with real Chain attacks");

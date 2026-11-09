@@ -23,10 +23,11 @@ sealed class CombatHud
     readonly HashSet<string> hitKeys = new();
     readonly Dictionary<string, Anchor> anchors = new();
     Dictionary<string, int> eventColumns;
+    readonly SortedDictionary<double,(string owner,string previous)> control = new();
     long revision, built = -1;
     List<(Entry entry, string agent, OverlayCatalog.Skill skill, int id)> casts = new();
     List<OverlayFeed.Row> counters = new();
-    public void Clear() { entries.Clear(); ownerAgents.Clear(); hits.Clear(); hints.Clear(); hintColumns=null; hitKeys.Clear(); anchors.Clear(); casts.Clear(); counters.Clear(); eventColumns = null; revision++; built = -1; }
+    public void Clear() { control.Clear(); entries.Clear(); ownerAgents.Clear(); hits.Clear(); hints.Clear(); hintColumns=null; hitKeys.Clear(); anchors.Clear(); casts.Clear(); counters.Clear(); eventColumns = null; revision++; built = -1; }
     static bool Number(string s, out double n) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out n) && double.IsFinite(n);
 
     public void Event(string line)
@@ -107,8 +108,20 @@ sealed class CombatHud
         {
             string owner=f[2].ToLowerInvariant();double t=switchMs/1000;
             bool live=f[1]!="swin";
-            bool parry=f[1]=="parry_live" || (int.TryParse(f[5],out var aid) && aid is 50 or 51);
+            bool hasAid=int.TryParse(f[5],out var aid);
+            // CoAttackStartAction (e.g. Yuzuha_MapleScar index70) summons a teammate,
+            // not a transfer of player control. A null outgoing owner is a return/cleanup callback.
+            string typeCell=f[11].Split(' ').FirstOrDefault(v=>v.StartsWith("switchtype="));
+            bool hasType=int.TryParse(typeCell?.Split('=')[1] ?? (f[1]=="swin"?f[6]:""),out int switchType);
+            bool coAttack=hasType ? switchType==4 : hasAid && aid==70;
+            string other=f[3].ToLowerInvariant();
+            if(coAttack && control.Count==0 && other.Length>0 && other!="0x0")
+            {control[t]=(other,other);revision++;}
+            if(!coAttack && other.Length>0 && other!="0x0")
+            {if(!control.TryGetValue(t,out var oldControl) || oldControl!=(owner,other)){control[t]=(owner,other);revision++;}}
+            bool parry=!coAttack && (f[1]=="parry_live" || (hasAid && aid is 50 or 51));
             if(parry){AddParry(owner,t,live);return;}
+            if(coAttack || other.Length==0 || other=="0x0" || (hasAid && aid>=0))return;
             if(!f[11].Split(' ').Contains("qte=0") || !f[11].Split(' ').Contains("special=0") || !f[11].Split(' ').Contains("mode=0"))return;
             if(!entries.TryGetValue(owner,out var timeline))entries[owner]=timeline=new();
             if(timeline.Values.Any(e=>e.Name=="@DefensiveAssistStart" && Math.Abs(e.T-t)<.25))return;
@@ -129,6 +142,13 @@ sealed class CombatHud
         if (!hitKeys.Add(sequence)) return;
         if (skill <= 0) skill = OverlayCatalog.PropertyId(property);
         hits.Add(new(owner.ToLowerInvariant(),target.ToLowerInvariant(),agent,skill,capture,tags,sequence,element,forcedDisorder)); revision++;
+    }
+    bool ControlledAt(string owner,double t)
+    {
+        var previous=control.LastOrDefault(p=>p.Key<=t+.001);
+        if(previous.Value.owner!=null)return previous.Value.owner==owner;
+        // The first actual control transfer also identifies who was controlled before it.
+        return control.Count==0 || control.First().Value.previous==owner;
     }
     void Rebuild()
     {
@@ -180,14 +200,14 @@ sealed class CombatHud
         var left=new Dictionary<(string owner,double t),(Entry entry,OverlayCatalog.Skill fallback,Dictionary<int,int> skills)>();
         foreach(var timeline in entries.Values)
         foreach(var entry in timeline.Values.Where(e=>e.Name.Length>0))
-            if(entry.Early is { } early && !(entry.Name=="-AidAttack_Parry_Avatar_Multi" &&
+            if(ControlledAt(entry.Owner,entry.T) && entry.Early is { } early && !(entry.Name=="-AidAttack_Parry_Avatar_Multi" &&
                 timeline.Values.Any(e=>e.Name=="@DefensiveAssistStart" && e.T<=entry.T && entry.T-e.T<10)))
                 left[(entry.Owner,entry.T)]=(entry,early,new());
         foreach (var timeline in entries.Values)
         foreach (var entry in timeline.Values)
         {
             int id=entry.Hits.Where(p=>OverlayCatalog.Skills.TryGetValue(p.Key,out var candidate) && candidate.InputMode=="direct").OrderByDescending(k=>k.Value).Select(k=>k.Key).FirstOrDefault();
-            if (OverlayCatalog.Skills.TryGetValue(id,out var skill))
+            if (ControlledAt(entry.Owner,entry.T) && OverlayCatalog.Skills.TryGetValue(id,out var skill))
             {
                 var named=NamedAt(entry.Owner,entry.T) ?? entry;
                 var key=(named.Owner,named.T);
@@ -204,7 +224,7 @@ sealed class CombatHud
         foreach(var hint in hints.Values)
         {
             var skill=OverlayCatalog.Skills[hint.skill];
-            if(!entries.TryGetValue(hint.owner,out var timeline))continue;
+            if(!ControlledAt(hint.owner,hint.t) || !entries.TryGetValue(hint.owner,out var timeline))continue;
             var named=NamedAt(hint.owner,hint.t);
             if(named==null)continue;
             var key=(named.Owner,named.T);
@@ -214,6 +234,9 @@ sealed class CombatHud
         }
         foreach(var action in left.Values)
         {
+            if(!ControlledAt(action.entry.Owner,action.entry.T))continue;
+            if(action.entry.Name=="@SwitchStart" && entries[action.entry.Owner].Values.Any(e=>
+                e.Early?.Icon=="Chain" && Math.Abs(e.T-action.entry.T)<.25))continue;
             if(action.entry.Name=="-AidAttack_Parry_Avatar_Multi" && entries[action.entry.Owner].Values.Any(e=>
                 e.Name=="@DefensiveAssistStart" && e.T<=action.entry.T && action.entry.T-e.T<10))continue;
             if(action.entry.Name!="@UltimateStart" && action.fallback.Icon=="Ultimate" && entries[action.entry.Owner].Values.Any(e=>
@@ -288,7 +311,7 @@ sealed class CombatHud
         string code=OverlayCatalog.AnimatorAliases.Keys.Where(k=>name.StartsWith(k+"_",StringComparison.Ordinal)).OrderByDescending(k=>k.Length).FirstOrDefault();
         if(code==null || !OverlayCatalog.Agents.TryGetValue(OverlayCatalog.AnimatorAliases[code],out var profile))return null;
         string suffix=name[(code.Length+1)..];
-        string icon=suffix switch { "Normal"=>"Normal", "ExSp"=>"EX", "ExSp02" when code=="Pheony"=>"EX", "ExSp_Enhance" when code=="Pheony"=>"Special", "Sp"=>"Special", "QTE"=>"Chain", "ExQTE"=>"Ultimate", _ when suffix.StartsWith("ExQTE_",StringComparison.Ordinal)=>"Ultimate", "ChainAttack"=>code=="Yuzuha"?"Normal":"Chain", "Evade"=>"Dodge", "AssaultAid"=>"Normal", "BeHitAid"=>"Switch", "Rush" or "Counter"=>"Normal", "Burst" or "Burst_Ex" when code=="RemielleOrigin"=>"Normal", "Brust" when code=="Pheony"=>"Normal", _=>"" };
+        string icon=suffix switch { "Normal"=>"Normal", "ExSp"=>"EX", "ExSp02" when code=="Pheony"=>"EX", "ExSp_Enhance" when code=="Pheony"=>"Special", "Sp"=>"Special", "QTE"=>"Chain", "ExQTE"=>"Ultimate", _ when suffix.StartsWith("ExQTE_",StringComparison.Ordinal)=>"Ultimate", "ChainAttack"=>code=="Yuzuha"?"":"Chain", "Evade"=>"Dodge", "AssaultAid"=>"Normal", "BeHitAid"=>"Switch", "Rush" or "Counter"=>"Normal", "Burst" or "Burst_Ex" when code=="RemielleOrigin"=>"Normal", "Brust" when code=="Pheony"=>"Normal", _=>"" };
         bool requiredHold=(code=="Pheony" && suffix=="Brust") || (code=="RemielleOrigin" && suffix is "Burst" or "Burst_Ex");
         return icon.Length==0?null:new("",icon,profile.Name,requiredHold,"direct");
     }

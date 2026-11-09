@@ -104,3 +104,8 @@ The custom Polarity P badge was designed in [Figma](https://www.figma.com/design
 The input catalogue covers 65 agents and 1,431 skill IDs, with actual button/required-hold rules from their kit instructions. Client-derived naming aliases cover the full roster. Both named entry and frame-start events are accepted; resolved direct skill configurations also reach the overlay immediately through the companion, including a first action without a named animator event. Automatic effects do not create input rows. Configuration-only fallback rows do not invent major-move activation counts. Alternate input routes retain their kit classifications; this is a game-event display, not a physical keyboard recorder.
 
 The current Overlay V2 uses explicit live skill IDs and native action starts. The old 3.3.4 attack-property name fallback is retired: a missing current ID is left unknown rather than assigned a stale skill. Retained GachaBase snapshots can be checked independently with `python tools/check-overlay-source-coverage.py <snapshot-directory>`; the input metadata generator uses explicit stat-ID links, never move-list section numbers.
+
+Input history follows actual control transfers. Chain entry produces only a Chain Attack row; automatic
+CoAttack switch callbacks and off-field animator/config/hit events cannot create player-input rows.
+The companion supplies native `switchtype` and flags immediately; late follow-up damage still contributes
+to damage and anomaly statistics. `Yuzuha_ChainAttack` is her automatic follow-up, not her selectable QTE.
