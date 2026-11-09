@@ -43,13 +43,13 @@ static class CtlData
 /// <summary>Plain text on the window's backdrop: a heading or a quiet caption.</summary>
 sealed class Caption : GlassControl
 {
-    public bool Strong, Accent, Wrap;public float GuiPointY=float.NaN,GuiSize=12;public Color? GuiColor; public float Size = 9.5f;
+    public bool Strong, Accent, Wrap;public float GuiPointY=float.NaN,GuiSize=12;public Color? GuiColor; public float TextSize = 9.5f;
     public Caption(string text, bool strong = false) { Text = text; Strong = strong; Height = 22; }
     public override string Text { get => base.Text; set { base.Text = value; Invalidate(); } }
     protected override void Paint2(Graphics g)
     {
         if(Modern){var color=GuiColor??(Accent?UiAccent:Strong?UiText:UiDim);if(float.IsNaN(GuiPointY))GuiTheme.Label(g,Text,Strong?16:GuiSize,color,ClientRectangle,DeviceDpi,Strong);else GuiTheme.PointText(g,Text,GuiSize,color,new(0,GuiPointY*S),DeviceDpi,Strong);return;}
-        TextRenderer.DrawText(g, Text, F(Strong ? 11f : Size, Strong ? FontStyle.Bold : FontStyle.Regular), new Rectangle(0, 0, Width, Height),
+        TextRenderer.DrawText(g, Text, F(Strong ? 11f : TextSize, Strong ? FontStyle.Bold : FontStyle.Regular), new Rectangle(0, 0, Width, Height),
             Accent ? UiAccent : Strong ? UiText : UiDim, Wrap ? TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix : TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
     }
 }
@@ -252,7 +252,7 @@ sealed partial class CtlTab : GlassControl
     int P(float v) => (int)(v * S);
 
     readonly Segment pages = new("Mindscape", "W-Engine", "Disc", "Hadal");
-    readonly ServerChip status = new(); readonly Caption uidCap = new("Player UID") { Size = 9f };
+    readonly ServerChip status = new(); readonly Caption uidCap = new("Player UID") { TextSize = 9f };
     readonly Pill browse = new("Server folder…"), kick = new("Kick player");
     readonly Field uidBox = new("666");
     readonly LogBox log = new();
@@ -270,7 +270,7 @@ sealed partial class CtlTab : GlassControl
     string agentName = "";
     // weapon
     readonly Field weaponSearch = new("Search W-Engines"); readonly Table weaponTable = new(new Col("W-ENGINE", 0, true), new Col("ID", 80)) { Empty = "No W-Engine matches", BoldFirst = true, Clickable = true };
-    readonly Badge weaponBadge = new(); readonly Caption weaponLvlCap = new("Level"), phaseCap = new("Overclock"), modInfo = new("") { Size = 9f }, weaponIdCap = new("W-Engine id  (type any id, even one that isn't in the list)");
+    readonly Badge weaponBadge = new(); readonly Caption weaponLvlCap = new("Level"), phaseCap = new("Overclock"), modInfo = new("") { TextSize = 9f }, weaponIdCap = new("W-Engine id  (type any id, even one that isn't in the list)");
     readonly Segment weaponLevel = new("0", "10", "20", "30", "40", "50", "60") { Selected = 6 }, phase = new("1", "2", "3", "4", "5");
     readonly Field weaponId = IdField("item id");
     readonly Pill giveWeapon = new("Give W-Engine");
@@ -290,7 +290,7 @@ sealed partial class CtlTab : GlassControl
     readonly Choice preset = new() { Placeholder = "Pick an agent's preset", Prefix = "Preset" }, set4 = new() { Placeholder = "4-piece set", Prefix = "4-piece" }, set2 = new() { Placeholder = "2-piece set", Prefix = "2-piece" };
     readonly Field set4Id = IdField("or set id"), set2Id = IdField("or set id");
     readonly Choice[] mains = { new() { Prefix = "Slot 4" }, new() { Prefix = "Slot 5" }, new() { Prefix = "Slot 6" } };
-    readonly Caption presetCap = new("Preset fills the sets, main stats and substats"), mainsCap = new("Main stats"), fLevelCap = new("Level"), totalA = new("", true) { Size = 10f }, totalB = new("") { Size = 9.5f, Wrap = true };
+    readonly Caption presetCap = new("Preset fills the sets, main stats and substats"), mainsCap = new("Main stats"), fLevelCap = new("Level"), totalA = new("", true) { TextSize = 10f }, totalB = new("") { TextSize = 9.5f, Wrap = true };
     readonly Segment fullLevel = new("5", "10", "15") { Selected = 2 };
     readonly Table planTable = new(new Col("DISC AND SUBSTATS", 0, true)) { Empty = "Pick a preset to see the six discs", BoldFirst = false };
     readonly Pill makeSet = new("Make all 6 discs");
@@ -298,10 +298,10 @@ sealed partial class CtlTab : GlassControl
     // copy set (read a picture of six discs)
     readonly Pill scanOpen = new("Open picture"), scanPaste = new("Paste picture"), scanMake = new("Make these discs"), scanHoyo = new("From HoYoLAB");
     readonly PictureBox2 scanPic = new() { Hint = "Open a picture of the six discs, paste one, or drag it here" };
-    readonly Caption scanState = new("Pick or drop a screenshot of the six discs", true) { Size = 10f };
-    readonly Caption scanNote = new("") { Size = 9.5f, Wrap = true };
+    readonly Caption scanState = new("Pick or drop a screenshot of the six discs", true) { TextSize = 10f };
+    readonly Caption scanNote = new("") { TextSize = 9.5f, Wrap = true };
     readonly Table scanTable = new(new Col("DISCS READ  (click one to correct it)", 0, true)) { Empty = "Nothing read yet", BoldFirst = false, Clickable = true };
-    readonly Caption edTitle = new("", true) { Size = 10f, Wrap = true }, edSubCap = new("Substats  (rolls: 1 is just the starting roll, shown as no + in game; 2 is +1)");
+    readonly Caption edTitle = new("", true) { TextSize = 10f, Wrap = true }, edSubCap = new("Substats  (rolls: 1 is just the starting roll, shown as no + in game; 2 is +1)");
     readonly Choice edSet = new() { Prefix = "Set" }, edMain = new() { Prefix = "Main stat" }; readonly Choice[] edSub = new Choice[4]; readonly Segment[] edRolls = new Segment[4]; readonly Segment edLevel = new("5", "10", "15");
     readonly List<ScannedDisc> scanned = new(); int scanSel = -1; bool loadingEd;
     // hadal

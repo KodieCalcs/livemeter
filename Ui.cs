@@ -448,7 +448,7 @@ sealed class Table : GlassControl
     public bool CanScrollGui => Modern&&MaxScroll()>0;
     float MaxScroll() {float extent=Math.Max(0, rows.Count * (Modern?GuiRowHeight*S:RowH) - (Height - HeadH - (Modern?0:8 * S)));return Modern&&extent<S?0:extent;}
 
-    List<(Col col, int x, int w)> Layout()
+    List<(Col col, int x, int w)> BuildColumnLayout()
     {
         int pad = (int)(24 * S), gap = (int)(8 * S);
         int avail = Width - pad * 2, minFlex = (int)(150 * S);
@@ -561,7 +561,7 @@ sealed class Table : GlassControl
     {
         if(Modern){PaintGuiTable(g);return;}
         float radius = 12 * S;
-        var layout = Layout();
+        var layout = BuildColumnLayout();
         int pad = (int)(12 * S);
         if (rows.Count == 0)
             TextRenderer.DrawText(g, Empty, body, new Rectangle(0, HeadH, Width, (int)(120 * S)), UiFaint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);

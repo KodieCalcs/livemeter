@@ -85,8 +85,8 @@ sealed class ReportView : GlassControl
     bool Vis(float y, float h) => y + h - scroll > -4 && y - scroll < Height + 4;
     float Y(float y) => y - scroll;
     bool IsHover(RectangleF r) => current != null && current.Rect == r;
-    void Region(RectangleF r, Func<PointF, Tip> probe) => building.Add(new Hover { Rect = r, Probe = probe });
-    void Region(RectangleF r, Tip t) => building.Add(new Hover { Rect = r, Probe = _ => t });
+    void AddHoverRegion(RectangleF r, Func<PointF, Tip> probe) => building.Add(new Hover { Rect = r, Probe = probe });
+    void AddHoverRegion(RectangleF r, Tip t) => building.Add(new Hover { Rect = r, Probe = _ => t });
     void Txt(Graphics g, string s, Font f, Color c, float x, float y, float w, float h, bool right = false) => Theme.Draw(g, s, f, c, new Rectangle((int)x, (int)Y(y), (int)Math.Max(1, w), (int)h), right);
 
     void CardBox(Graphics g, float x, float y, float w, float h, string title = null)
@@ -180,7 +180,7 @@ sealed class ReportView : GlassControl
             if (role.Length > 0) Txt(g, role, Small, color, tx, cy + 34 * S, tw, 18 * S);
             Txt(g, $"{Fmt.Pct(m.Share)} DMG   {Fmt.N(m.Damage)}   {Fmt.N(m.Dps)}/s", Body, Theme.Accent, tx, cy + (role.Length > 0 ? 52 : 36) * S, tw, 20 * S);
             var lines = new List<string> { $"{Fmt.Full(m.Damage)} damage  ({Fmt.Pct(m.Share)} of the team's)", $"{Fmt.Full(m.Dps)} DPS over the {data.Duration:0.0} s fight" };
-            if (m.Bangboo) { Txt(g, "Bangboo", Body, Theme.Dim, x + 16 * S, cy + 62 * S, cw - 32 * S, 20 * S); Region(new RectangleF(x, cy, cw, ch), new Tip(m.Name, lines.ToArray(), color)); continue; }
+            if (m.Bangboo) { Txt(g, "Bangboo", Body, Theme.Dim, x + 16 * S, cy + 62 * S, cw - 32 * S, 20 * S); AddHoverRegion(new RectangleF(x, cy, cw, ch), new Tip(m.Name, lines.ToArray(), color)); continue; }
             float ly = cy + 82 * S;
             if (m.Potential is { } potential)
             {
@@ -197,7 +197,7 @@ sealed class ReportView : GlassControl
             lines.Add($"W-Engine: {ReportData.WeaponName(m.WeaponId)}, refinement {m.WeaponRefine}");
             lines.Add("Main stats (slots 4-6): " + string.Join(", ", m.Mains));
             lines.Add("Most-rolled substats: " + string.Join(", ", m.Subs));
-            Region(new RectangleF(x, cy, cw, ch), new Tip(m.Name, lines.ToArray(), color));
+            AddHoverRegion(new RectangleF(x, cy, cw, ch), new Tip(m.Name, lines.ToArray(), color));
         }
         return y + ((list.Count + cols - 1) / cols) * (ch + gap) - gap;
     }
@@ -221,7 +221,7 @@ sealed class ReportView : GlassControl
             if (IsHover(new RectangleF(x, y, cw, h))) Theme.Fill(g, new RectangleF(x, Y(y), cw, h), 12 * S, Theme.White(7));
             Txt(g, items[i].label, Small, Theme.Dim, x + 14 * S, y + 10 * S, cw - 28 * S, 18 * S);
             Txt(g, items[i].value, F(13f, FontStyle.Bold), Theme.Text, x + 14 * S, y + 34 * S, cw - 28 * S, 30 * S);
-            Region(new RectangleF(x, y, cw, h), new Tip(items[i].label, items[i].what, Color.Empty));
+            AddHoverRegion(new RectangleF(x, y, cw, h), new Tip(items[i].label, items[i].what, Color.Empty));
         }
         return y + h;
     }
@@ -278,7 +278,7 @@ sealed class ReportView : GlassControl
         }
         var ring = new RectangleF(cx, y + 46 * S, d, d); var card = new RectangleF(x, y, w, h);
         // a region per ring: the pointer's angle picks the slice, and its distance from the centre decides whether it is on the ring
-        Region(ring, p =>
+        AddHoverRegion(ring, p =>
         {
             float ddx = p.X - (ring.X + d / 2), ddy = p.Y - (ring.Y + d / 2), dist = (float)Math.Sqrt(ddx * ddx + ddy * ddy);
             if (dist < d / 2 - th - 4 * S || dist > d / 2 + 4 * S) return null;
@@ -319,7 +319,7 @@ sealed class ReportView : GlassControl
             Txt(g, Fmt.N(s.Damage / Math.Max(1, data.Duration)) + "/s", Small, Theme.Dim, W - 110 * S, ry, 94 * S, row, true);
             if (i < top.Count - 1) using (var pen = new Pen(Theme.White(14))) g.DrawLine(pen, 16 * S, Y(ry) + row - 1, W - 16 * S, Y(ry) + row - 1);
             var sk = s;
-            Region(rr, new Tip(sk.Skill, new[] { $"{sk.Agent}  -  {sk.Category}", $"{Fmt.Full(sk.Damage / Math.Max(1, data.Duration))} DPS over the fight", $"{Fmt.Full(sk.Damage)} damage in {sk.Hits} hits", $"{Fmt.Pct(data.TotalDamage > 0 ? sk.Damage / data.TotalDamage * 100 : 0)} of the team's damage" }, color));
+            AddHoverRegion(rr, new Tip(sk.Skill, new[] { $"{sk.Agent}  -  {sk.Category}", $"{Fmt.Full(sk.Damage / Math.Max(1, data.Duration))} DPS over the fight", $"{Fmt.Full(sk.Damage)} damage in {sk.Hits} hits", $"{Fmt.Pct(data.TotalDamage > 0 ? sk.Damage / data.TotalDamage * 100 : 0)} of the team's damage" }, color));
         }
         return y + h;
     }
@@ -350,7 +350,7 @@ sealed class ReportView : GlassControl
                 bool hv = IsHover(seg);
                 Theme.Fill(g, new RectangleF(seg.X, Y(seg.Y), seg.Width, seg.Height), 2 * S, hv ? Lighten(CatColor(c)) : CatColor(c));
                 var cn = c; var vv = v; var mm = m; var ss = sum; var col = CatColor(c);
-                Region(seg, new Tip($"{mm.Name} - {cn}", unit == "damage"
+                AddHoverRegion(seg, new Tip($"{mm.Name} - {cn}", unit == "damage"
                     ? new[] { $"{Fmt.Full(vv / Math.Max(1, data.Duration))} DPS", $"{Fmt.Pct(teamTotal > 0 ? vv / teamTotal * 100 : 0)} of team damage", $"{Fmt.Pct(vv / ss * 100)} of {mm.Name}'s damage" }
                     : new[] { $"{vv:0.0} daze", $"{Fmt.Pct(teamTotal > 0 ? vv / teamTotal * 100 : 0)} of team daze", $"{Fmt.Pct(vv / ss * 100)} of {mm.Name}'s daze" }, col));
                 x += w;
@@ -418,7 +418,7 @@ sealed class ReportView : GlassControl
             float mx = Math.Clamp(mouse.X, px, px + pw);
             using var pen = new Pen(Theme.White(60)) { DashStyle = DashStyle.Dash }; g.DrawLine(pen, mx, Y(py), mx, Y(py) + ph);
         }
-        Region(plot, p =>
+        AddHoverRegion(plot, p =>
         {
             double t = (p.X - px) / pw * Math.Max(1, data.Duration); int bi = (int)Math.Clamp(Math.Round(t * (bins - 1) / Math.Max(1, data.Duration)), 0, bins - 1);
             var lines = series.OrderByDescending(s => s.v[bi]).Select(s => $"{s.m.Name}:  {Fmt.N(s.v[bi])}{(unit == "damage" ? "/s" : "")}").ToList();
@@ -455,7 +455,7 @@ sealed class ReportView : GlassControl
             }
             using (var pen = new Pen(Theme.White(14))) g.DrawLine(pen, x0, Y(ry) + row - 1, W - 16 * S, Y(ry) + row - 1);
             var cells = rows[i];
-            Region(rr, new Tip(cells[flex], Enumerable.Range(0, heads.Length).Where(c => c != flex && cells[c].Length > 0).Select(c => $"{heads[c]}:  {cells[c]}").ToArray(), rowColor?.Invoke(i) ?? Color.Empty));
+            AddHoverRegion(rr, new Tip(cells[flex], Enumerable.Range(0, heads.Length).Where(c => c != flex && cells[c].Length > 0).Select(c => $"{heads[c]}:  {cells[c]}").ToArray(), rowColor?.Invoke(i) ?? Color.Empty));
         }
         return y + h;
     }
@@ -558,7 +558,7 @@ sealed class ReportView : GlassControl
             if (i < list.Count - 1) using (var pen = new Pen(Theme.White(14))) g.DrawLine(pen, 16 * S, Y(ry) + row - 1, W - 16 * S, Y(ry) + row - 1);
             var bb = b;
             string P(double? v) => v is double d ? Fmt.Pct(d).Replace(".0%", "%") : "-";
-            Region(rr, new Tip(bb.Name, new[]
+            AddHoverRegion(rr, new Tip(bb.Name, new[]
             {
                 bb.Group, $"Used by: {bb.Holder}", $"Effect: {bb.Effect}", $"Uptime: {Fmt.Pct(bb.Uptime)} of the {data.Duration:0.0} s fight",
                 $"Time up in/out of stun: {P(bb.UpInStun)} / {P(bb.UpOutStun)}",
