@@ -252,7 +252,9 @@ sealed class OverlayV2 : IDisposable
             }
             using var path=new GraphicsPath();
             path.AddString(s,OverlayFont.Family,(int)FontStyle.Regular,pt*4f/3f,r,fmt);
-            using var edge=new Pen(Color.FromArgb((int)(c.A*.85),0,0,0),1.4f){LineJoin=LineJoin.Round};
+            using var slant=new Matrix(1,0,-.16f,1,.16f*(r.Y+r.Height/2),0);
+            path.Transform(slant);
+            using var edge=new Pen(Color.FromArgb((int)(c.A*.95),0,0,0),2.4f){LineJoin=LineJoin.Round};
             g.DrawPath(edge,path);g.FillPath(brush,path);
         }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; }
@@ -322,7 +324,7 @@ sealed class OverlayV2 : IDisposable
     }
     public static void NativeSmoke(string path)
     {
-        if(OverlayFont.Family.Name!="Mont Heavy")throw new Exception("Embedded Mont Heavy font failed to load");
+        if(OverlayFont.Family.Name!="Impact")throw new Exception("Embedded Impact font failed to load");
         if(HudIcons.For("Polarity") is not {Width:256,Height:256})throw new Exception("Embedded Polarity badge missing");
         using var p = new HudPanel(() => new(), true);
         if (!p.NativeSmoke()) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());

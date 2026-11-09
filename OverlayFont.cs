@@ -12,7 +12,7 @@ static class OverlayFont
     public static readonly FontFamily Family;
     static OverlayFont()
     {
-        using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("hud.font.MontHeavy.ttf")
+        using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("hud.font.Impact.ttf")
             ?? throw new InvalidOperationException("Embedded overlay font missing");
         using var data=new MemoryStream();stream.CopyTo(data);var bytes=data.ToArray();
         memory=Marshal.AllocCoTaskMem(bytes.Length);Marshal.Copy(bytes,0,memory,bytes.Length);
