@@ -119,3 +119,5 @@ the original official element artwork stays unchanged. Pair counting and canonic
 Overlay input labels and reaction counters use the client’s Impact face with uppercase labels, a combat-style slant and dark outline.
 Impact is bundled with the client and visually matches its combat callouts; the exact callout font binding remains unverified.
 The font is embedded in the app; no Windows font installation is required.
+
+Counter labels match their existing element/accent colors; input labels remain white and Hold stays yellow.

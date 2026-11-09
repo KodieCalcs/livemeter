@@ -167,7 +167,7 @@ sealed class OverlayV2 : IDisposable
                 if (!effects && (v.Row.Held || v.Row.Icon == "Hold")) DrawLabel(g,"Hold",16.5f,Alpha(Color.FromArgb(243,232,70),opacity),new(r.X+294,r.Y,87,58),true);
                 string badge = effects && v.Row.Stacks.HasValue ? "×" + v.Row.Stacks : "";
                 float textX = effects ? 66 : 130;
-                DrawLabel(g, v.Row.Label, 16.5f, Alpha(Color.White, opacity), new(r.X + textX, r.Y, effects ? 230 : ((v.Row.Held || v.Row.Icon=="Hold")?166:254), 58));
+                DrawLabel(g, v.Row.Label, 16.5f, Alpha(effects ? color : Color.White, opacity), new(r.X + textX, r.Y, effects ? 230 : ((v.Row.Held || v.Row.Icon=="Hold")?166:254), 58));
                 DrawLabel(g, badge, 20f + pulse*3, Alpha(color, opacity), new(r.X + 304, r.Y, 70, 58), true);
             }
             return b;
