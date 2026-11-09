@@ -179,7 +179,8 @@ sealed class OverlayV2 : IDisposable
             "Ether"=>Color.FromArgb(199,134,255), _=>Color.FromArgb(108,202,255) };
         static Color CounterColor(string icon)
         {
-            if(icon.StartsWith("Vortex:") || icon.StartsWith("Abloom:") || icon.StartsWith("Luminize:"))return ElementColor(icon[(icon.IndexOf(':')+1)..]);
+            if(icon=="Luminize" || icon.StartsWith("Luminize:"))return Color.FromArgb(255,158,219);
+            if(icon.StartsWith("Vortex:") || icon.StartsWith("Abloom:"))return ElementColor(icon[(icon.IndexOf(':')+1)..]);
             if(icon.StartsWith("Disorder:"))return ElementColor(icon[9..].Split('/').Last());
             return icon switch {
                 "Burn"=>ElementColor("Fire"), "Shock"=>ElementColor("Electric"),
