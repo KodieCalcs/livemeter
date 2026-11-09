@@ -116,10 +116,12 @@ sealed class OverlayV2 : IDisposable
                 DrawLabel(g, "/ key: reset positions", 8, Color.White, ResetButton);
                 DrawLabel(g, "×", 14, Color.White, new(BaseWidth-28, 0, 24, 23));
             }
-            foreach (var v in items)
+            var ordered=items.ToArray();
+            var newest=effects?null:ordered.Where(v=>v.Removed<0).OrderBy(v=>v.Row.Age).FirstOrDefault();
+            foreach (var v in ordered)
             {
                 double enter = Math.Clamp((time - v.Born) / .18, 0, 1), leave = v.Removed < 0 ? 1 : 1 - Math.Clamp((time - v.Removed) / .22, 0, 1);
-                double opacity = enter * leave;
+                double opacity = enter * leave * (!effects && v!=newest ? .65 : 1);
                 if (opacity <= 0) continue;
                 float x = (float)((1 - (1 - Math.Pow(1 - enter, 3))) * (effects ? 22 : -22) + (1 - leave) * (effects ? 22 : -22));
                 float y = 27 + v.Y;

@@ -109,3 +109,6 @@ Input history follows actual control transfers. Chain entry produces only a Chai
 CoAttack switch callbacks and off-field animator/config/hit events cannot create player-input rows.
 The companion supplies native `switchtype` and flags immediately; late follow-up damage still contributes
 to damage and anomaly statistics. `Yuzuha_ChainAttack` is her automatic follow-up, not her selectable QTE.
+
+The newest input row stays at full opacity; older input rows use 65% opacity. Existing entry, exit and
+three-second lifetime timings are unchanged. Counter-panel opacity is unchanged.
