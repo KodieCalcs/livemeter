@@ -192,28 +192,49 @@ sealed class OverlayV2 : IDisposable
             var image = HudIcons.For(kind);
             bool disorder = kind.StartsWith("Disorder:");
             if (image == null && !disorder) return;
+            if(disorder)
+            {
+                var elements=kind[9..].Split('/');
+                string first=elements.ElementAtOrDefault(0),second=elements.ElementAtOrDefault(1);
+                DrawBadgeLayer(g,"DisorderFrame",box,color);
+                var saved=g.Save();g.SetClip(new RectangleF(box.X,box.Y,box.Width/2,box.Height),CombineMode.Intersect);
+                DrawBadgeLayer(g,"DisorderAccents",box,color,PairAccent(first));g.Restore(saved);
+                saved=g.Save();g.SetClip(new RectangleF(box.X+box.Width/2,box.Y,box.Width/2,box.Height),CombineMode.Intersect);
+                DrawBadgeLayer(g,"DisorderAccents",box,color,PairAccent(second));g.Restore(saved);
+                DrawElement(g,first,new(box.X+box.Width*5/64,box.Y+box.Height*19/64,box.Width*26/64,box.Height*26/64),color);
+                DrawElement(g,second,new(box.X+box.Width*33/64,box.Y+box.Height*19/64,box.Width*26/64,box.Height*26/64),color);
+                DrawBadgeLayer(g,"DisorderDivider",box,color);
+                return;
+            }
             using var disk = new SolidBrush(Alpha(Color.FromArgb(22,20,26),color.A/255f));
             g.FillEllipse(disk,box);
             using var ring = new Pen(Alpha(Color.FromArgb(68,63,72),color.A/255f),1.5f);
             g.DrawEllipse(ring,box);
-            if(disorder)
-            {
-                var elements=kind[9..].Split('/');
-                DrawElement(g,elements.ElementAtOrDefault(0),new(box.X+2,box.Y+box.Height*.25f,box.Width*.38f,box.Height*.5f),color);
-                DrawElement(g,elements.ElementAtOrDefault(1),new(box.X+box.Width*.57f,box.Y+box.Height*.25f,box.Width*.38f,box.Height*.5f),color);
-                using var slash=new Pen(Alpha(Color.White,color.A/255f),Math.Max(1.2f,box.Width/26));
-                g.DrawLine(slash,box.X+box.Width*.57f,box.Y+box.Height*.25f,box.X+box.Width*.43f,box.Y+box.Height*.75f);
-                return;
-            }
             box.Inflate(-3,-3);
             using var attrs = new ImageAttributes();
             attrs.SetColorMatrix(new ColorMatrix { Matrix33 = color.A / 255f });
             g.DrawImage(image, Rectangle.Round(box), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, attrs);
         }
+        static Color PairAccent(string element)=>element switch {
+            "Physical"=>Color.FromArgb(233,187,75),"Ether"=>Color.FromArgb(189,148,236),_=>ElementColor(element) };
+        static void DrawBadgeLayer(Graphics g,string asset,RectangleF box,Color opacity,Color? tint=null)
+        {
+            var image=HudIcons.For(asset);if(image==null)return;
+            using var attrs=new ImageAttributes();var matrix=new ColorMatrix{Matrix33=opacity.A/255f};
+            if(tint is {} c)
+            {
+                matrix.Matrix00=matrix.Matrix11=matrix.Matrix22=0;
+                matrix.Matrix40=c.R/255f;matrix.Matrix41=c.G/255f;matrix.Matrix42=c.B/255f;
+            }
+            attrs.SetColorMatrix(matrix);
+            g.DrawImage(image,Rectangle.Round(box),0,0,image.Width,image.Height,GraphicsUnit.Pixel,attrs);
+        }
         static void DrawElement(Graphics g,string element,RectangleF box,Color color)
         {
             var image=HudIcons.For(element ?? "");
             if(image==null) { DrawLabel(g,"?",box.Height*.55f,Alpha(Color.Silver,color.A/255f),box);return; }
+            float fit=Math.Min(box.Width/image.Width,box.Height/image.Height);
+            box=new(box.X+(box.Width-image.Width*fit)/2,box.Y+(box.Height-image.Height*fit)/2,image.Width*fit,image.Height*fit);
             using var attrs=new ImageAttributes();attrs.SetColorMatrix(new ColorMatrix { Matrix33=color.A/255f });
             g.DrawImage(image,Rectangle.Round(box),0,0,image.Width,image.Height,GraphicsUnit.Pixel,attrs);
         }
@@ -276,9 +297,10 @@ sealed class OverlayV2 : IDisposable
         var rows = new[] {
             new Visual { Row = new("one", "Remielle", "Entry Skill", 3, null, null, 0,"Switch"), Born = 0, Pulse=.98, Y = 0 },
             new Visual { Row = new("two", "", "Burn", 19, null, null, 0,"Burn"), Born = 0, Pulse=.98, Y = 68 },
-            new Visual { Row = new("three", "", "Polarity Disorder", 3, null, null, 0,"Polarity"), Born = 0, Y = 136 }
+            new Visual { Row = new("three", "", "Polarity Disorder", 3, null, null, 0,"Polarity"), Born = 0, Y = 136 },
+            new Visual { Row = new("pair", "", "Disorder", 5, null, null, 0,"Disorder:Physical/Ether"), Born = 0, Y = 204 }
         };
-        using var b = HudPanel.Render(rows, 1, true, 1f, new Size(410, 242), false); b.Save(path);
+        using var b = HudPanel.Render(rows, 1, true, 1f, new Size(410, 310), false); b.Save(path);
         var inputs = new[] {
             new Visual { Row = new("a", "Remielle", "Entry Skill", null, null, null, 0,"Switch"),Born=0,Y=0 },
             new Visual { Row = new("b", "Miyabi", "Shimotsuki", null, null, null, 0,"Hold"),Born=0,Y=68 },

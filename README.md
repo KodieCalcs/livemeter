@@ -112,3 +112,6 @@ to damage and anomaly statistics. `Yuzuha_ChainAttack` is her automatic follow-u
 
 The newest input row stays at full opacity; older input rows use 65% opacity. Existing entry, exit and
 three-second lifetime timings are unchanged. Counter-panel opacity is unchanged.
+
+Disorder badges use the approved Figma shared frame, a subtle divider and element-colored rim accents;
+the original official element artwork stays unchanged. Pair counting and canonical element order are unchanged.
