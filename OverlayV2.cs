@@ -251,7 +251,7 @@ sealed class OverlayV2 : IDisposable
                 g.DrawString(s,font,brush,r,fmt);return;
             }
             using var path=new GraphicsPath();
-            path.AddString(s,OverlayFont.Family,(int)FontStyle.Regular,pt*4f/3f,r,fmt);
+            path.AddString(s.ToUpperInvariant(),OverlayFont.Family,(int)FontStyle.Regular,pt*4f/3f,r,fmt);
             using var slant=new Matrix(1,0,-.16f,1,.16f*(r.Y+r.Height/2),0);
             path.Transform(slant);
             using var edge=new Pen(Color.FromArgb((int)(c.A*.95),0,0,0),2.4f){LineJoin=LineJoin.Round};
