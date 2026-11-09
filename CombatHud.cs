@@ -269,7 +269,11 @@ sealed class CombatHud
             .Where(h=> {var tags=h.Tags.Split('|');var kind=Anomaly(tags);return tags.Contains("Buff") && kind is "Burn" or "Shock" or "Corruption" or "Windswept" or "Shatter" or "Assault" or "Frostburn";})
             .Where(h=>anchors.Values.Any(a=>a.Target==h.Target && Math.Abs(a.T-h.T)<=.03))
             .Select(h=>h.Element).Distinct().ToList();
-        return outgoing+"/"+(incoming.Count==1?incoming[0]:"?");
+        if(incoming.Count!=1)return outgoing+"/?";
+        // A counter represents the unordered element pair, regardless of which anomaly came first.
+        string[] order={"Physical","Fire","Ice","Electric","Ether"};
+        return Array.IndexOf(order,outgoing)<Array.IndexOf(order,incoming[0])
+            ? outgoing+"/"+incoming[0] : incoming[0]+"/"+outgoing;
     }
     static string Anomaly(string[] tags)
     {

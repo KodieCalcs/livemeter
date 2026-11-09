@@ -546,3 +546,22 @@ foreach(float flag in new[]{0f,1f,3f})
     if(decoder.Normalize(string.Join('\t',truncated))?.Split('\t')[13]!="-1")throw new Exception("Malformed optional modifier discarded damage or invented a mode");
 }
 Console.WriteLine("PASS: schema5 native modifier decoding and Engine routing distinguish normal, Polarity and other forced Disorder modes on342/343");
+
+// Every valid pair aggregates both directions into one stable counter and icon order.
+string[] disorderElements={"Physical","Fire","Ice","Electric","Ether"};
+string AnomalyTag(string e)=>e switch {"Physical"=>"Strike","Fire"=>"Burn","Ice"=>"Frozen","Electric"=>"Electric",_=>"Erosion"};
+for(int a=0;a<disorderElements.Length;a++)for(int b=a+1;b<disorderElements.Length;b++)
+{
+    var combined=new CombatHud();
+    for(int n=0;n<5;n++)
+    {
+        string outgoing=n<2?disorderElements[a]:disorderElements[b];
+        string incoming=n<2?disorderElements[b]:disorderElements[a];
+        combined.State(ProcAttach((n+1)*1000,"anchor"+n));
+        combined.Hit("A","a","boss","",0,"Buff|"+AnomalyTag(incoming),n+1,"proc"+n,incoming);
+        combined.Hit("B","b","boss","",0,"Buff|Disorder",n+1.01,"disorder"+n,outgoing);
+    }
+    var rows=combined.Effects(t=>t,7,_=>"").Where(r=>r.Label=="Disorder").ToList();
+    if(rows.Count!=1 || rows[0].Stacks!=5 || rows[0].Icon!="Disorder:"+disorderElements[a]+"/"+disorderElements[b])throw new Exception("Reverse-order Disorder counters did not merge");
+}
+Console.WriteLine("PASS: all10 valid element pairs combine2+3 reverse-order procs into one stable x5 counter");
