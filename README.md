@@ -115,3 +115,6 @@ three-second lifetime timings are unchanged. Counter-panel opacity is unchanged.
 
 Disorder badges use the approved Figma shared frame, a subtle divider and element-colored rim accents;
 the original official element artwork stays unchanged. Pair counting and canonical element order are unchanged.
+
+Overlay input labels and reaction counters use the client’s Mont Heavy face with a thin dark outline.
+The font is embedded in the app; no Windows font installation is required.

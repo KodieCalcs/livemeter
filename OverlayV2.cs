@@ -111,10 +111,10 @@ sealed class OverlayV2 : IDisposable
             if (controls)
             {
                 using var brush = new SolidBrush(Color.FromArgb(205, 12, 16, 24)); g.FillRectangle(brush, 0, 0, BaseWidth, 23);
-                DrawLabel(g, (effects ? "COUNTERS" : "INPUTS") + " · drag", 8, Color.Silver, new(9, 0, 146, 23));
+                DrawLabel(g, (effects ? "COUNTERS" : "INPUTS") + " · drag", 8, Color.Silver, new(9, 0, 146, 23),gameFont:false);
                 using(var button = new SolidBrush(Color.FromArgb(100,65,75,90))) g.FillRectangle(button,ResetButton);
-                DrawLabel(g, "/ key: reset positions", 8, Color.White, ResetButton);
-                DrawLabel(g, "×", 14, Color.White, new(BaseWidth-28, 0, 24, 23));
+                DrawLabel(g, "/ key: reset positions", 8, Color.White, ResetButton,gameFont:false);
+                DrawLabel(g, "×", 14, Color.White, new(BaseWidth-28, 0, 24, 23),gameFont:false);
             }
             var ordered=items.ToArray();
             var newest=effects?null:ordered.Where(v=>v.Removed<0).OrderBy(v=>v.Row.Age).FirstOrDefault();
@@ -238,12 +238,22 @@ sealed class OverlayV2 : IDisposable
             using var attrs=new ImageAttributes();attrs.SetColorMatrix(new ColorMatrix { Matrix33=color.A/255f });
             g.DrawImage(image,Rectangle.Round(box),0,0,image.Width,image.Height,GraphicsUnit.Pixel,attrs);
         }
-        static void DrawLabel(Graphics g, string s, float pt, Color c, RectangleF r, bool right = false)
+        static void DrawLabel(Graphics g, string s, float pt, Color c, RectangleF r, bool right = false,bool gameFont=true)
         {
-            using var font = new Font("Segoe UI", pt * 4f / 3f, FontStyle.Bold, GraphicsUnit.Pixel);
+            if(string.IsNullOrEmpty(s))return;
             using var brush = new SolidBrush(c);
-            using var fmt = new StringFormat { Alignment = right ? StringAlignment.Far : StringAlignment.Near, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
-            g.DrawString(s, font, brush, r, fmt);
+            using var fmt = gameFont ? StringFormat.GenericTypographic : new StringFormat();
+            fmt.Alignment=right?StringAlignment.Far:StringAlignment.Near;fmt.LineAlignment=StringAlignment.Center;
+            fmt.Trimming=StringTrimming.EllipsisCharacter;fmt.FormatFlags|=StringFormatFlags.NoWrap;
+            if(!gameFont)
+            {
+                using var font=new Font("Segoe UI",pt*4f/3f,FontStyle.Bold,GraphicsUnit.Pixel);
+                g.DrawString(s,font,brush,r,fmt);return;
+            }
+            using var path=new GraphicsPath();
+            path.AddString(s,OverlayFont.Family,(int)FontStyle.Regular,pt*4f/3f,r,fmt);
+            using var edge=new Pen(Color.FromArgb((int)(c.A*.85),0,0,0),1.4f){LineJoin=LineJoin.Round};
+            g.DrawPath(edge,path);g.FillPath(brush,path);
         }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (!dragging) hover = false; }
@@ -303,7 +313,7 @@ sealed class OverlayV2 : IDisposable
         using var b = HudPanel.Render(rows, 1, true, 1f, new Size(410, 310), false); b.Save(path);
         var inputs = new[] {
             new Visual { Row = new("a", "Remielle", "Entry Skill", null, null, null, 0,"Switch"),Born=0,Y=0 },
-            new Visual { Row = new("b", "Miyabi", "Shimotsuki", null, null, null, 0,"Hold"),Born=0,Y=68 },
+            new Visual { Row = new("b", "Miyabi", "Basic Attack", null, null, null, 0,"Hold"),Born=0,Y=68 },
             new Visual { Row = new("c", "Phoenix", "EX Special", null, null, null, 0,"EX"),Born=0,Y=136 },
             new Visual { Row = new("d", "Remielle", "Ultimate", null, null, null, 0,"Ultimate"),Born=0,Y=204 }
         };
@@ -312,6 +322,7 @@ sealed class OverlayV2 : IDisposable
     }
     public static void NativeSmoke(string path)
     {
+        if(OverlayFont.Family.Name!="Mont Heavy")throw new Exception("Embedded Mont Heavy font failed to load");
         if(HudIcons.For("Polarity") is not {Width:256,Height:256})throw new Exception("Embedded Polarity badge missing");
         using var p = new HudPanel(() => new(), true);
         if (!p.NativeSmoke()) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
