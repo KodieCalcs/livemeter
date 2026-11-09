@@ -17,8 +17,9 @@ sealed class OverlayV2 : IDisposable
         effects = new HudPanel(() => source().Hud().effects, true);
         void ResetPositions()
         {
-        actions.Location = new Point(area.Left + (int)(48 * area.Width / 2048f), area.Top + (int)(373 * area.Width / 2048f));
-        effects.Location = new Point(Math.Max(area.Left, area.Right - (int)(448 * area.Width / 2048f)), area.Top + (int)(293 * area.Width / 2048f));
+            int top = area.Top + (int)(293 * area.Width / 2048f);
+            actions.Location = new Point(area.Left + (int)(48 * area.Width / 2048f), top);
+            effects.Location = new Point(Math.Max(area.Left, area.Right - (int)(448 * area.Width / 2048f)), top);
         }
         actions.ResetRequested += ResetPositions; effects.ResetRequested += ResetPositions;
         ResetPositions();
