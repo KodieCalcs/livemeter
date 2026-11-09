@@ -20,6 +20,34 @@ if(args.Length==2 && args[0]=="--hud-bench")
     }
     Console.WriteLine($"rows={bench.FeedRows} HUD rebuild median={samples.Order().ElementAt(15):F3}ms max={samples.Max():F3}ms");return;
 }
+static IEnumerable<string> SharedLines(string path)
+{
+    using var input=new StreamReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete));
+    while(input.ReadLine() is {} line)yield return line;
+}
+if(args.Length==2 && args[0]=="--polarity-replay")
+{
+    int normal=0,polarity=0,other=0;
+    foreach(var file in Directory.GetFiles(args[1],"damage-result-*.tsv",SearchOption.AllDirectories))
+    {
+        var decoder=new ResultFeed();var hud=new Engine();int expected=0;
+        foreach(var line in SharedLines(file))
+        {
+            var decoded=decoder.Normalize(line);if(decoded==null || decoded.StartsWith("#"))continue;
+            var f=decoded.Split('\t');if(f.Length<14)continue;
+            if(f[11].Split('|').Contains("Disorder"))
+            {
+                if(f[13]=="1"){expected++;polarity++;}else if(f[13]=="0")normal++;else other++;
+            }
+            hud.Feed(decoded);
+        }
+        int actual=hud.Hud().effects.Where(r=>r.Icon=="Polarity").Sum(r=>r.Stacks??0);
+        if(actual!=expected)throw new Exception($"Raw replay Polarity mismatch {file}: {expected}/{actual}");
+        if(hud.Hud().effects.Any(r=>r.Icon.StartsWith("Disorder:") && r.Icon.Contains("Wind")))throw new Exception("Raw replay fabricated Wind pair");
+    }
+    if(polarity==0)throw new Exception("Replay has no real Polarity events");
+    Console.WriteLine($"PASS raw native captures: Polarity={polarity}, ordinary={normal}, other forced={other}; exact P totals and no Wind pairs");return;
+}
 var engine = new Engine();
 // Each important move is counted once per animator activation, not once per hit or target.
 var hudCheck = new CombatHud();
@@ -89,6 +117,30 @@ unknownDisorder.Hit("Other","other","boss","",0,"AttackNormal",2,"unrelated-fire
 unknownDisorder.Hit("Yu","yu","boss","",0,"Buff|Disorder",3,"no-element","");
 var unknownRows=unknownDisorder.Effects(t=>t,4,_=>"");
 if(unknownRows.Any(r=>r.Label=="Disorder"))throw new Exception("Disorder with unknown element must be hidden");
+
+// Polarity is a native attack mode shared across agents, not a damage-element pair.
+foreach(var agent in OverlayCatalog.Agents.Values)
+{
+    var polarity=new CombatHud();
+    polarity.State(ProcAttach(1000,"ether"));
+    polarity.Hit("Nicole","n","boss","",0,"Buff|Erosion",1,"ether","Ether");
+    polarity.Hit(agent.Name,"a","boss","",0,"Buff|Disorder",1.01,"polarity","Wind",1);
+    var row=polarity.Effects(t=>t,2,_=>"").Single(r=>r.Label=="Polarity Disorder");
+    if(row.Icon!="Polarity" || row.Stacks!=1 || polarity.Effects(t=>t,2,_=>"").Any(r=>r.Label=="Disorder"))throw new Exception("Polarity paired with an element: "+agent.Name);
+}
+foreach(var (outgoing,incoming) in new[]{("Wind","Ether"),("Ether","Wind")})
+{
+    var invalidPair=new CombatHud();invalidPair.State(ProcAttach(1000,"incoming"));
+    invalidPair.Hit("A","a","boss","",0,incoming=="Wind"?"Buff|Wind":"Buff|Erosion",1,"incoming",incoming);
+    invalidPair.Hit("B","b","boss","",0,"Buff|Disorder",1.01,"outgoing",outgoing);
+    if(invalidPair.Effects(t=>t,2,_=>"").Any(r=>r.Label=="Disorder"))throw new Exception("Invalid Wind Disorder pair displayed");
+}
+var unknownForced=new CombatHud();unknownForced.State(ProcAttach(1000,"incoming"));
+unknownForced.Hit("A","a","boss","",0,"Buff|Erosion",1,"incoming","Ether");
+unknownForced.Hit("B","b","boss","",0,"Buff|Disorder",1.01,"special","Fire",3);
+if(unknownForced.Effects(t=>t,2,_=>"").Any(r=>r.Label.Contains("Disorder")))throw new Exception("Unknown forced mode fabricated a pair or Polarity");
+Console.WriteLine("PASS: all65 agent identities share native Polarity P classification; ordinary Wind pairs and unknown forced modes never produce guessed badges");
+
 var actualTeam=OverlayCatalog.MovesForTeam(new[]{1581,1641,1411});
 if(actualTeam.Any(k=>k.StartsWith("1411:")))throw new Exception("Yuzuha tiny team damage incorrectly selected");
 if(!actualTeam.Contains("1581:entry"))throw new Exception("Explicit requested Remielle signature counter lost");
@@ -473,3 +525,24 @@ Console.WriteLine("PASS: independently discovered Vivian EX and Caesar/Seth foll
 
 if(OverlayCatalog.Properties.Count!=0)throw new Exception("Unverified legacy property fallback returned to current HUD");
 Console.WriteLine("PASS: current HUD cannot infer a skill from retired 3.3.4 property aliases");
+
+// Decode the native keyed attack modifier regardless of client, key slot or character.
+foreach(var client in new[]{"CNBetaWin3.4.2","CNBetaWin3.4.3"})
+foreach(float flag in new[]{0f,1f,3f})
+{
+    var decoder=new ResultFeed();decoder.Normalize($"# schema=5 client={client}");
+    decoder.Normalize("sequence\telapsed_ms\tresult_hex\ta8s10_hex\ta8s18_hex\ta8s20_hex\tkeys60\tentries60_hex\ttags");
+    byte[] result=new byte[0x300],mods=new byte[72];BitConverter.TryWriteBytes(mods.AsSpan(64),flag);
+    string Hex(string x)=>Convert.ToHexString(System.Text.Encoding.Unicode.GetBytes(x));
+    string line=string.Join('\t',"1","1000",Convert.ToHexString(result),"","","","2:0:0:"+Hex("Actor_DisorderByAttackProperty"),Convert.ToHexString(mods),"0:0:0:"+Hex("Buff")+"|1:0:0:"+Hex("Disorder"));
+    var fields=decoder.Normalize(line).Split('\t');
+    if(fields[13]!=flag.ToString(System.Globalization.CultureInfo.InvariantCulture))throw new Exception("Native forced mode dropped: "+client);
+    var normalizedEngine=new Engine();normalizedEngine.Feed(string.Join('\t',fields));
+    bool hasP=normalizedEngine.Hud().effects.Any(r=>r.Icon=="Polarity");
+    if(hasP!=(flag==1))throw new Exception("Native decoded mode not propagated through Engine");
+    var truncated=line.Split('\t');truncated[7]="00";
+    if(decoder.Normalize(string.Join('\t',truncated)).Split('\t')[13]!="-1")throw new Exception("Truncated modifier slot read");
+    truncated[7]="invalid";
+    if(decoder.Normalize(string.Join('\t',truncated))?.Split('\t')[13]!="-1")throw new Exception("Malformed optional modifier discarded damage or invented a mode");
+}
+Console.WriteLine("PASS: schema5 native modifier decoding and Engine routing distinguish normal, Polarity and other forced Disorder modes on342/343");

@@ -143,7 +143,7 @@ sealed class Engine
         // The HUD counts activations/procs even when their damage was absorbed or zero.
         // Observe before damage-only early returns; damage accounting below is unchanged.
         if (!code.StartsWith("Monster_",StringComparison.Ordinal))
-            lock (Gate) hud.Hit(EntityName.GetValueOrDefault(attacker,code.Length>0?Names.Display(code):""),attacker,target,prop,f.Length>10?(int)D(f[10]):0,f.Length>11?f[11]:"",capture,f[0],f.Length>12?f[12]:"");
+            lock (Gate) hud.Hit(EntityName.GetValueOrDefault(attacker,code.Length>0?Names.Display(code):""),attacker,target,prop,f.Length>10?(int)D(f[10]):0,f.Length>11?f[11]:"",capture,f[0],f.Length>12?f[12]:"",f.Length>13?D(f[13]):0);
         if (code.Length == 0)
         {
             return;

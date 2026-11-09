@@ -180,7 +180,7 @@ sealed class OverlayV2 : IDisposable
             if(icon.StartsWith("Disorder:"))return ElementColor(icon[9..].Split('/').Last());
             return icon switch {
                 "Burn"=>ElementColor("Fire"), "Shock"=>ElementColor("Electric"),
-                "Corruption"=>ElementColor("Ether"), "Abloom" or "Luminize"=>Color.Silver,
+                "Polarity"=>Color.FromArgb(206,184,255), "Corruption"=>ElementColor("Ether"), "Abloom" or "Luminize"=>Color.Silver,
                 "Assault"=>ElementColor("Physical"), "Shatter" or "Frostburn"=>ElementColor("Ice"),
                 _=>Color.FromArgb(108,202,255) };
         }
@@ -274,7 +274,7 @@ sealed class OverlayV2 : IDisposable
         var rows = new[] {
             new Visual { Row = new("one", "Remielle", "Entry Skill", 3, null, null, 0,"Switch"), Born = 0, Pulse=.98, Y = 0 },
             new Visual { Row = new("two", "", "Burn", 19, null, null, 0,"Burn"), Born = 0, Pulse=.98, Y = 68 },
-            new Visual { Row = new("three", "Miyabi", "EBA", 6, null, null, 0,"Hold"), Born = 0, Y = 136 }
+            new Visual { Row = new("three", "", "Polarity Disorder", 3, null, null, 0,"Polarity"), Born = 0, Y = 136 }
         };
         using var b = HudPanel.Render(rows, 1, true, 1f, new Size(410, 242), false); b.Save(path);
         var inputs = new[] {
@@ -288,6 +288,7 @@ sealed class OverlayV2 : IDisposable
     }
     public static void NativeSmoke(string path)
     {
+        if(HudIcons.For("Polarity") is not {Width:256,Height:256})throw new Exception("Embedded Polarity badge missing");
         using var p = new HudPanel(() => new(), true);
         if (!p.NativeSmoke()) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         File.WriteAllText(path, "PASS: reset label mouse hit invokes callback; hidden layered HWND, premultiplied-alpha bitmap, UpdateLayeredWindow and GDI cleanup; no game/app window opened.");

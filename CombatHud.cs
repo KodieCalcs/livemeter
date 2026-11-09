@@ -13,7 +13,7 @@ sealed class CombatHud
         public int ConfigSkill;
         public Dictionary<int, int> Hits = new();
     }
-    sealed record HitRow(string Owner, string Target, string Agent, int Skill, double T, string Tags, string Sequence, string Element);
+    sealed record HitRow(string Owner, string Target, string Agent, int Skill, double T, string Tags, string Sequence, string Element, double ForcedDisorder);
     sealed record Anchor(string Target, double T);
     readonly Dictionary<string, SortedDictionary<double, Entry>> entries = new(StringComparer.OrdinalIgnoreCase);
     readonly List<HitRow> hits = new();
@@ -124,11 +124,11 @@ sealed class CombatHud
         // Native anomaly attachments corroborate a DoT's first proc; later damage ticks do not count again.
         anchors[f[2]+":"+f[0]] = new(f[3].ToLowerInvariant(), ms/1000); revision++;
     }
-    public void Hit(string agent, string owner, string target, string property, int skill, string tags, double capture, string sequence, string element = "")
+    public void Hit(string agent, string owner, string target, string property, int skill, string tags, double capture, string sequence, string element = "", double forcedDisorder = 0)
     {
         if (!hitKeys.Add(sequence)) return;
         if (skill <= 0) skill = OverlayCatalog.PropertyId(property);
-        hits.Add(new(owner.ToLowerInvariant(),target.ToLowerInvariant(),agent,skill,capture,tags,sequence,element)); revision++;
+        hits.Add(new(owner.ToLowerInvariant(),target.ToLowerInvariant(),agent,skill,capture,tags,sequence,element,forcedDisorder)); revision++;
     }
     void Rebuild()
     {
@@ -235,10 +235,17 @@ sealed class CombatHud
             if (!tags.Contains("Buff") && !tags.Contains("Abloom")) continue;
             string label=Anomaly(tags);
             if (label.Length==0) continue;
+            if (label=="Disorder" && hit.ForcedDisorder!=0)
+            {
+                // Native value 1 is Polarity (shared by Nangong Yu and Yanagi).
+                // Other forced modes are not ordinary elemental reactions; do not invent a pair.
+                if (hit.ForcedDisorder!=1) continue;
+                label="Polarity Disorder";
+            }
             bool dot=label is "Burn" or "Shock" or "Corruption" or "Windswept";
             var anchor=anchors.Values.Where(a=>a.Target==hit.Target && a.T<=hit.T+.02 && hit.T-a.T<=.25).OrderByDescending(a=>a.T).FirstOrDefault();
             if (dot && anchor==null) continue; // never reinterpret every DoT tick as another proc
-            bool extra=label is "Abloom" or "Luminize" or "Disorder";
+            bool extra=label is "Abloom" or "Luminize" or "Disorder" or "Polarity Disorder";
             string key=anchor!=null && !extra ? hit.Target+":"+anchor.T.ToString("R",CultureInfo.InvariantCulture) : "result:"+hit.Sequence;
             // Vortex and its base anomaly belong to the same native trigger. Vortex wins that slot.
             if (procs.TryGetValue(key,out var old) && old.label=="Vortex") continue;
@@ -247,15 +254,18 @@ sealed class CombatHud
         // Some captures emit separate attachments within the same frame for the transformed base proc.
         var resolved=procs.Values.Where(p=>p.label is not ("Burn" or "Shock" or "Corruption" or "Windswept" or "Shatter" or "Assault") || !procs.Values.Any(v=>v.label=="Vortex" && v.target==p.target && Math.Abs(v.t-p.t)<=.05)).ToList();
         foreach (var group in resolved.Where(p=>p.label!="Disorder" || !p.element.Contains('?')).GroupBy(p=>(label:p.label, element:p.label is "Vortex" or "Disorder" or "Abloom" or "Luminize"?p.element:"")).OrderBy(p=>p.Key.label).ThenBy(p=>p.Key.element))
-            counters.Add(new("anomaly:"+group.Key.label+":"+group.Key.element,"",group.Key.label,group.Count(),null,null,0,group.Key.label is "Vortex" or "Disorder" or "Abloom" or "Luminize" && group.Key.element.Length>0 ? group.Key.label+":"+group.Key.element : group.Key.label));
+            counters.Add(new("anomaly:"+group.Key.label+":"+group.Key.element,"",group.Key.label,group.Count(),null,null,0,group.Key.label is "Vortex" or "Disorder" or "Abloom" or "Luminize" && group.Key.element.Length>0 ? group.Key.label+":"+group.Key.element : group.Key.label=="Polarity Disorder"?"Polarity":group.Key.label));
     }
     static bool KnownElement(string element) => element is "Physical" or "Fire" or "Ice" or "Electric" or "Wind" or "Ether";
+    static bool DisorderElement(string element) => KnownElement(element) && element!="Wind";
     string DisorderPair(HitRow disorder)
     {
-        string outgoing=KnownElement(disorder.Element)?disorder.Element:"?";
+        // Wind participates in Vortex, not ordinary two-element Disorder.
+        string outgoing=DisorderElement(disorder.Element)?disorder.Element:"?";
+        if(outgoing=="?")return "?/?";
         // Only another native anomaly proc on this target in the same reaction window can
         // supply the second element. Ordinary hits, other enemies and forced Disorder do not.
-        var incoming=hits.Where(h=>h.Target==disorder.Target && Math.Abs(h.T-disorder.T)<=.05 && KnownElement(h.Element) && h.Element!=outgoing)
+        var incoming=hits.Where(h=>h.Target==disorder.Target && Math.Abs(h.T-disorder.T)<=.05 && DisorderElement(h.Element) && h.Element!=outgoing)
             .Where(h=> {var tags=h.Tags.Split('|');var kind=Anomaly(tags);return tags.Contains("Buff") && kind is "Burn" or "Shock" or "Corruption" or "Windswept" or "Shatter" or "Assault" or "Frostburn";})
             .Where(h=>anchors.Values.Any(a=>a.Target==h.Target && Math.Abs(a.T-h.T)<=.03))
             .Select(h=>h.Element).Distinct().ToList();

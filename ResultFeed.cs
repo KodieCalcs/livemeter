@@ -32,6 +32,26 @@ sealed class ResultFeed
 
     static string ElementName(int code) => code switch { 200 => "Physical", 201 => "Fire", 202 => "Ice", 203 => "Electric", 204 => "Wind", 205 => "Ether", _ => "" };
 
+    // Native attack-modifier value, not an inference from damage element or agent name.
+    static float ForcedDisorder(string keys, string entries)
+    {
+        try
+        {
+        byte[] bytes = Convert.FromHexString(entries);
+        foreach (var cell in keys.Split('|', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = cell.Split(':');
+            if (parts.Length < 4) continue;
+            if (Encoding.Unicode.GetString(Convert.FromHexString(parts[3])) != "Actor_DisorderByAttackProperty") continue;
+            if (!int.TryParse(parts[0], out int slot) || slot < 0 || bytes.Length < 20 || slot > (bytes.Length - 20) / 24) return -1;
+            float value = BitConverter.ToSingle(bytes, slot * 24 + 16);
+            return float.IsFinite(value) ? value : -1;
+        }
+        return 0;
+        }
+        catch (FormatException) { return -1; } // Optional HUD metadata must not discard a damage row.
+    }
+
     public string Normalize(string line)
     {
         if (line.StartsWith("#"))
@@ -82,7 +102,7 @@ sealed class ResultFeed
                 "0x" + BitConverter.ToUInt64(result, layout.Target).ToString("x"),
                 damage.ToString("R", CultureInfo.InvariantCulture), result[layout.Crit] == 0 ? "0" : "1",
                 daze.ToString("R", CultureInfo.InvariantCulture), buildup.ToString("R", CultureInfo.InvariantCulture),
-                Text("a8s10_hex"), property, skill.ToString(CultureInfo.InvariantCulture), string.Join('|', tags), ElementName(BitConverter.ToInt32(result, layout.Element)));
+                Text("a8s10_hex"), property, skill.ToString(CultureInfo.InvariantCulture), string.Join('|', tags), ElementName(BitConverter.ToInt32(result, layout.Element)), (tags.Contains("Disorder") ? ForcedDisorder(Get("keys60"), Get("entries60_hex")) : 0).ToString("R", CultureInfo.InvariantCulture));
         }
         catch (FormatException) { return null; }
     }
