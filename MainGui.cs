@@ -124,7 +124,7 @@ sealed partial class MainForm
             GuiBrand.Draw(g,R(24,26,34,34));P(70,28,"LiveMeter",22,GuiTheme.Text,true);P(25,90,"COMBAT WORKSPACE",10,GuiTheme.Dim,true);
             GuiLines.Draw(g,new[]{(22d,508d),(202d,508d)},GuiTheme.Border);P(25,532,"DISPLAY",10,GuiTheme.Dim,true);
             GuiTheme.Card(g,R(18,840,188,88),Color.FromArgb(29,36,37),10*s,false);P(32,854,feedPath.Length>0?"●  Logger connected":"Waiting for logs",13,feedPath.Length>0?GuiTheme.Good:GuiTheme.Dim,true);P(32,879,"Watching combat logs",12,GuiTheme.Dim);
-            P(25,h-44,"LiveMeter",11,GuiTheme.Dim);
+            P(25,h-44,$"LiveMeter v{AppUpdate.Current.ToString(3)}",11,GuiTheme.Dim);
             P(258,24,"WORKSPACE  /  "+(View==AppView.Ctl?"CONTROLS":GuiNavigation.Names[(int)View].ToUpperInvariant()),11,GuiTheme.Dim,true);
             GuiTheme.Card(g,R(w-298,66,78,28),Color.FromArgb(34,42,43),14*s,false);if(viewing!=null)T(w-298,66,78,28,"HISTORY",12,GuiTheme.Accent,true,true);else{float ink=GuiRaster.InkSize("LIVE",12,true).Width,gx=w-298+(78-14-ink)/2;GuiTheme.Fill(g,R(gx,77,6,6),3*s,GuiTheme.Good);T(gx+14,66,ink,28,"LIVE",12,GuiTheme.Good,true,true);}
         }else{GuiTheme.PointText(g,"LiveMeter",View==AppView.Damage?21:20,GuiTheme.Text,new((View==AppView.Damage?16:14)*s,(View==AppView.Damage?13:9)*s),DeviceDpi,true);if(View==AppView.Damage){GuiTheme.Card(g,R(w-107,14,88,28),Color.FromArgb(34,42,43),14*s,false);T(w-107,14,88,28,"LIVE",12,GuiTheme.Good,true,true);}else GuiTheme.PointText(g,"● Connected",12,GuiTheme.Good,new((w-155)*s,14*s),DeviceDpi);}
