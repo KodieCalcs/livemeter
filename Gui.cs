@@ -101,7 +101,7 @@ sealed class GuiDamage : GlassControl
         void T(float x,float y,float ww,float hh,string t,float px,Color c,bool bold=false,bool center=false)=>GuiTheme.Label(g,t,px,c,R(x,y,ww,hh),DeviceDpi,bold,center);
         if(Empty){GuiTheme.Card(g,new(0,0,Width,Height),GuiTheme.Surface,14*s);float cx=w/2,top=(Height/s-334)/2;
             if(top<8)top=8;bool small=Height/s<420;if(small)top=24;
-            if(!small){GuiTheme.Card(g,R(cx-52,top,104,104),GuiTheme.Selected,28*s,false);T(cx-52,top,104,104,"L",48,GuiTheme.Accent,true,true);}
+            if(!small)GuiBrand.Draw(g,R(cx-52,top,104,104));
             float title=small?top:top+136;T(20,title,w-40,40,"Waiting for the first hit",small?24:28,GuiTheme.Text,true,true);
             T(20,title+52,w-40,28,"Your team’s damage, buffs and skills will appear here.",small?13:16,GuiTheme.Dim,false,true);
             emptyAction=Rectangle.Round(R(cx-121,title+112,242,38));GuiTheme.Card(g,emptyAction,GuiTheme.Accent,8*s,false);T(cx-121,title+112,242,38,"Choose logs folder",14,GuiTheme.Bg,true,true);
