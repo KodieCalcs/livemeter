@@ -252,7 +252,7 @@ sealed partial class MainForm : Form, IBackdrop
 
     void PaintFooter(Graphics g)
     {
-        {float s=DeviceDpi/96f;using var pen=new Pen(GuiTheme.Border,s);GuiLines.Draw(g,new[]{(0d,0d),((double)footer.Width/s,0d)},GuiTheme.Border);GuiTheme.PointText(g,"●  "+(feedPath.Length>0?"Connected":"Waiting for logs")+"    ·    "+footerText,11,GuiTheme.Dim,new(0,16*s),DeviceDpi);GuiTheme.PointText(g,updateStatus.Length>0?updateStatus:viewing!=null?"Historical attempt":feedPath.Length>0?"Watching live combat":"Choose a log folder",11,GuiTheme.Dim,new(Math.Max(0,footer.Width-340*s),16*s),DeviceDpi);return;}
+        {float s=DeviceDpi/96f;using var pen=new Pen(GuiTheme.Border,s);GuiLines.Draw(g,new[]{(0d,0d),((double)footer.Width/s,0d)},GuiTheme.Border);GuiTheme.PointText(g,"●  "+(feedPath.Length>0?"Connected":"Waiting for logs")+"    ·    "+footerText,11,GuiTheme.Dim,new(0,16*s),DeviceDpi);GuiTheme.PointText(g,updateReady?(updateStatus==BackgroundUpdate.ReadyText?"Update downloaded":"Installer failed"):updateStatus.Length>0?updateStatus:viewing!=null?"Historical attempt":feedPath.Length>0?"Watching live combat":"Choose a log folder",11,GuiTheme.Dim,new(Math.Max(0,footer.Width-340*s),16*s),DeviceDpi);return;}
 
     }
 

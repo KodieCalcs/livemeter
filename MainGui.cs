@@ -13,16 +13,20 @@ sealed partial class MainForm
     readonly GuiSwitch pinSwitch=new("Pin on top"),overlaySwitch=new("Overlay"),overlayV2Switch=new("Overlay V2");
     readonly GuiScrollHost ctlViewport=new(){BorderStyle=BorderStyle.None};
     readonly Pill checkUpdates=new("Check for updates"){Enabled=false};
+    readonly Pill restartUpdate=new("Restart now to apply"){GuiPlain=true,GuiPlainSize=11,GuiPlainColor=GuiTheme.Accent,Visible=false};
+    bool updateReady;
     string updateStatus="";
     internal void BindUpdates(BackgroundUpdate updates)
     {
         checkUpdates.Enabled=true;
         checkUpdates.Click+=async(_,_)=>await updates.CheckNowAsync();
+        restartUpdate.Click+=(_,_)=>updates.InstallAndRestart();
         updates.StatusChanged+=(text,busy)=>{
             if(IsDisposed||Disposing||!IsHandleCreated)return;
             try{BeginInvoke((Action)(()=>{
                 if(IsDisposed||Disposing)return;
                 updateStatus=text;checkUpdates.Enabled=!busy;
+                updateReady=updates.IsReady;restartUpdate.Visible=updateReady;
                 checkUpdates.Text=busy?"Checking / updating…":"Check for updates";
                 checkUpdates.Invalidate();footer.Invalidate();
             }));}catch(InvalidOperationException){}
@@ -36,6 +40,7 @@ sealed partial class MainForm
     bool showDamageDetails,guiReady,guiModalOpen;
     public void SetGuiModalOpen(bool value){guiModalOpen=value;LayoutAll();Invalidate(true);}
     void InitializeGui(){
+        footer.Controls.Add(restartUpdate);GuiTheme.Apply(restartUpdate);restartUpdate.AccessibleName="Install downloaded update and restart LiveMeter";
         Controls.Add(checkUpdates);GuiTheme.Apply(checkUpdates);checkUpdates.AccessibleName="Check for updates";
         foreach(Control c in new Control[]{navigation,guiSummary,guiDamage,overviewButton,detailsButton,battleSearch,battleOpen,ctlPrimary,guiMinimize,guiMaximize,guiClose,pinSwitch,overlaySwitch,overlayV2Switch,ctlViewport})Controls.Add(c);
         ctl.Parent=ctlViewport;GuiTheme.Apply(ctl);foreach(var v in views)GuiTheme.Apply(v);
@@ -98,6 +103,7 @@ sealed partial class MainForm
         battleOpen.GuiBackColor=wide?GuiTheme.Surface:GuiTheme.Bg;battles.GuiAutoHideScrollbars=!wide;bool historical=viewing!=null||loadingView;backToLive.Visible=wide&&historical;
         backToLive.Primary=true;if(backToLive.Visible)B(backToLive,logicalW-420,61,194,38);
         footer.Visible=wide;if(wide)B(footer,left,logicalH-44,contentW,44);
+        restartUpdate.SetBounds(Math.Max(0,footer.Width-P(185)),P(6),P(180),P(32));restartUpdate.Visible=wide&&updateReady;
         if(guiModalOpen)return;
         if(View==AppView.Report){
             B(hero,left,142,contentW,104);

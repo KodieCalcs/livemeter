@@ -13,6 +13,9 @@ class Checks
  {
   ApplicationConfiguration.Initialize();
   void Check(bool value,string name){if(!value)throw new Exception(name);Console.WriteLine("PASS "+name);}
+  Check(!BackgroundUpdate.InstallerInfo("stage",true).ArgumentList.Contains("--no-restart"),"explicit restart runs install helper with restart enabled");
+  Check(BackgroundUpdate.InstallerInfo("stage",false).ArgumentList.Contains("--no-restart"),"ordinary close still installs without reopening");
+  using(var owner=new Form())using(var updater=new BackgroundUpdate(owner,autoCheck:false))Check(!updater.InstallAndRestart()&&!owner.IsDisposed,"restart unavailable before a verified download");
   var shown=typeof(BackgroundUpdate).GetMethod("Shown",BindingFlags.NonPublic|BindingFlags.Instance);
   using(var form=new Form())
   {
@@ -56,7 +59,7 @@ class Checks
    update.CheckNowAsync().GetAwaiter().GetResult();
    Check(states.Any(s=>s.text=="Downloading v99.0.0 — 100%"&&s.busy),"download percentage reported: "+string.Join("; ",states.Select(s=>s.text)));
    Check(states.Any(s=>s.text=="Verifying v99.0.0…"&&s.busy),"verification status reported");
-   Check(states.Last()==("Update ready — installs on close",false),"ready update shown without mid-session install");
+   Check(states.Last()==(BackgroundUpdate.ReadyText,false),"ready update shown without mid-session install");
    update.CheckNowAsync().GetAwaiter().GetResult();Check(h.Calls==3,"ready update is not downloaded again");
   }
  }

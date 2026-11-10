@@ -20,6 +20,36 @@ sealed class BackgroundUpdate : IDisposable
     readonly object gate=new();
     Task checkTask;
     bool started,closed,handedOff,disposed,finished;
+    internal const string ReadyText="Update downloaded — Restart now to apply";
+    internal bool IsReady { get { lock(gate)return readyStage!=null&&!handedOff&&!closed&&!disposed; } }
+    internal bool InstallAndRestart()
+    {
+        lock(gate)
+        {
+            if(!IsReady)return false;
+            try{StartInstaller(true);}
+            catch(Exception ex){LogError(ex);Status("Could not start installer — try Restart again");return false;}
+        }
+        Status("Installing update…",true);
+        owner.Close();
+        return true;
+    }
+    internal static ProcessStartInfo InstallerInfo(string stage,bool restart)
+    {
+        var info=new ProcessStartInfo(Path.Combine(stage,"LiveMeter.exe")){UseShellExecute=false,WorkingDirectory=stage,CreateNoWindow=true};
+        info.ArgumentList.Add("--apply-update");info.ArgumentList.Add(AppContext.BaseDirectory);
+        info.ArgumentList.Add(Environment.ProcessId.ToString());
+        info.ArgumentList.Add(Process.GetCurrentProcess().StartTime.ToUniversalTime().Ticks.ToString());
+        if(!restart)info.ArgumentList.Add("--no-restart");
+        return info;
+    }
+    void StartInstaller(bool restart)
+    {
+        Directory.SetLastWriteTimeUtc(readyStage,DateTime.UtcNow);
+        var helper=Path.Combine(readyStage,"LiveMeter.exe");File.Copy(Environment.ProcessPath,helper,true);
+        using var process=Process.Start(InstallerInfo(readyStage,restart)) ?? throw new IOException("Could not start update installer.");
+        handedOff=true;
+    }
     internal BackgroundUpdate(Form owner,Func<HttpClient> createHttp=null,bool autoCheck=true)
     {
         this.owner=owner;
@@ -38,7 +68,7 @@ sealed class BackgroundUpdate : IDisposable
         {
             if(closed||disposed)return Task.CompletedTask;
             if(checkTask!=null&&!checkTask.IsCompleted)return checkTask;
-            if(readyStage!=null){Status("Update ready — installs on close");return Task.CompletedTask;}
+            if(readyStage!=null){Status(ReadyText);return Task.CompletedTask;}
             started=true;finished=false;
             checkTask=Task.Run(async()=>{
                 try{Status("Checking for updates…",true);await CheckAsync().ConfigureAwait(false);}
@@ -98,7 +128,7 @@ sealed class BackgroundUpdate : IDisposable
                 if(closed || disposed)return;
                 readyStage=stage;readyLease=lease;stage=null;lease=null;
             }
-            Status("Update ready — installs on close");
+            Status(ReadyText);
         }
         catch(OperationCanceledException){if(!cancel.IsCancellationRequested)Status("Update check timed out — try again");}
         catch(Exception ex){LogError(ex);Status("Update check failed — try again");}
@@ -107,18 +137,10 @@ sealed class BackgroundUpdate : IDisposable
     void Closed(object sender,FormClosedEventArgs e)
     {
         lock(gate){closed=true;cancel.Cancel();}
-        if(readyStage==null)return;
+        if(readyStage==null||handedOff)return;
         try
         {
-            Directory.SetLastWriteTimeUtc(readyStage,DateTime.UtcNow);
-            var helper=Path.Combine(readyStage,"LiveMeter.exe");File.Copy(Environment.ProcessPath,helper);
-            var info=new ProcessStartInfo(helper){UseShellExecute=false,WorkingDirectory=readyStage,CreateNoWindow=true};
-            info.ArgumentList.Add("--apply-update");info.ArgumentList.Add(AppContext.BaseDirectory);
-            info.ArgumentList.Add(Environment.ProcessId.ToString());
-            info.ArgumentList.Add(Process.GetCurrentProcess().StartTime.ToUniversalTime().Ticks.ToString());
-            info.ArgumentList.Add("--no-restart");
-            _=Process.Start(info) ?? throw new IOException("Could not start update installer.");
-            handedOff=true;
+            StartInstaller(false);
         }
         catch(Exception ex){LogError(ex);}
     }
