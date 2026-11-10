@@ -81,6 +81,15 @@ sealed partial class MainForm : Form, IBackdrop
         allBuffs.Click += (_, _) => Refresh2();
         filter.Box.TextChanged += (_, _) => Refresh2();
         battles.RowClicked += i => { if (battles.TagAt(i) is BattleInfo b) { selectedBattle=b;OpenBattle(b); } };
+        battles.RowDragData = tag => {
+            if(tag is not BattleInfo b || !Directory.Exists(b.Folder))return null;
+            selectedBattle=b;
+            var data=new DataObject();
+            // A real directory FileDrop lets browsers enumerate the battle's files like Explorer.
+            // Copy-only: dropping onto another app must never move or remove the source logs.
+            data.SetFileDropList(new System.Collections.Specialized.StringCollection { Path.GetFullPath(b.Folder) });
+            return data;
+        };
 
         logsRoot = Find();
         Resize += (_, _) => { Rebuild(); LayoutAll(); };

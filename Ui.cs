@@ -404,6 +404,9 @@ sealed class Table : GlassControl
 
     public bool Clickable;
     public event Action<int> RowClicked;
+    public Func<object, DataObject> RowDragData;
+    object dragRowTag;
+    Point dragRowStart;
     public object TagAt(int i) => i >= 0 && i < rows.Count ? rows[i].Tag : null;
     int RowAtPoint(Point p) { int h = p.Y < HeadH ? -1 : (int)((p.Y - HeadH + scroll) / (Modern?GuiRowHeight*S:RowH)); return h >= rows.Count ? -1 : h; }
     protected override void OnMouseClick(MouseEventArgs e)
@@ -464,17 +467,18 @@ sealed class Table : GlassControl
 
     (float Top,float Track,float Thumb) GuiVerticalTrack(){float track=Math.Max(1,Height-HeadH-20*S),thumb=Math.Min(track,Math.Max(24*S,track*(Height-HeadH)/Math.Max(1,rows.Count*GuiRowHeight*S)));return(HeadH+10*S,track,thumb);}
     protected override void OnMouseDown(MouseEventArgs e){
-        base.OnMouseDown(e);if(!Modern||e.Button!=MouseButtons.Left)return;guiSuppressClick=false;
+        base.OnMouseDown(e);dragRowTag=null;if(!Modern||e.Button!=MouseButtons.Left)return;guiSuppressClick=false;
         if(e.X>=Width-16*S&&e.Y>=HeadH&&MaxScroll()>0){
             var t=GuiVerticalTrack();float top=t.Top+(t.Track-t.Thumb)*scroll/MaxScroll();
             guiDragAnchor=e.Y>=top&&e.Y<=top+t.Thumb?e.Y-top:t.Thumb/2;
             guiVerticalDragging=true;guiSuppressClick=true;Capture=true;GuiVerticalTo(e.Y);return;
         }
-        if(GuiHorizontalScroll&&e.Y>Height-12*S){float total=(GuiColumns?.Sum()??0)*S;if(total<=Width)return;float thumb=Width*Width/total,top=guiScrollX/total*Width;guiDragAnchor=e.X>=top&&e.X<=top+thumb?e.X-top:thumb/2;guiDragging=true;guiSuppressClick=true;Capture=true;GuiScrollTo(e.X);}
+        if(GuiHorizontalScroll&&e.Y>Height-12*S){float total=(GuiColumns?.Sum()??0)*S;if(total<=Width)return;float thumb=Width*Width/total,top=guiScrollX/total*Width;guiDragAnchor=e.X>=top&&e.X<=top+thumb?e.X-top:thumb/2;guiDragging=true;guiSuppressClick=true;Capture=true;GuiScrollTo(e.X);return;}
+        if(RowDragData!=null){dragRowTag=TagAt(RowAtPoint(e.Location));dragRowStart=e.Location;}
     }
     void GuiVerticalTo(int y){var t=GuiVerticalTrack();scroll=Math.Clamp((y-t.Top-guiDragAnchor)/Math.Max(1,t.Track-t.Thumb)*MaxScroll(),0,MaxScroll());Invalidate();}
-    protected override void OnMouseUp(MouseEventArgs e){guiDragging=guiVerticalDragging=false;Capture=false;base.OnMouseUp(e);}
-    protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture)guiDragging=guiVerticalDragging=false;base.OnMouseCaptureChanged(e);}
+    protected override void OnMouseUp(MouseEventArgs e){dragRowTag=null;guiDragging=guiVerticalDragging=false;Capture=false;base.OnMouseUp(e);}
+    protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture){dragRowTag=null;guiDragging=guiVerticalDragging=false;}base.OnMouseCaptureChanged(e);}
     protected override void OnMouseEnter(EventArgs e){guiMouseInside=true;if(Modern&&GuiAutoHideScrollbars)Invalidate();base.OnMouseEnter(e);}
     protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);if(Modern&&GuiAutoHideScrollbars)Invalidate();}
     protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);if(Modern&&GuiAutoHideScrollbars)Invalidate();}
@@ -483,6 +487,16 @@ sealed class Table : GlassControl
     {
         if(guiVerticalDragging){GuiVerticalTo(e.Y);return;}
         if(guiDragging){GuiScrollTo(e.X);return;}
+        if(dragRowTag!=null && e.Button==MouseButtons.Left){
+            var size=SystemInformation.DragSize;
+            if(!new Rectangle(dragRowStart.X-size.Width/2,dragRowStart.Y-size.Height/2,size.Width,size.Height).Contains(e.Location)){
+                // Keep the pressed row's tag even if live list refreshes reorder the rows.
+                var tag=dragRowTag;dragRowTag=null;guiSuppressClick=true;
+                var data=RowDragData?.Invoke(tag);
+                if(data!=null){guiTip.Hide(this);DoDragDrop(data,DragDropEffects.Copy);}
+                return;
+            }
+        }
         int h = RowAtPoint(e.Location);
         if (h != hover) { hover = h;if(Modern)guiTip.SetToolTip(this,h>=0&&h<rows.Count?rows[h].GuiTooltip:null);Invalidate(); }
         Cursor = Clickable && h >= 0 ? Cursors.Hand : Cursors.Default;
