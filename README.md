@@ -123,3 +123,23 @@ Impact is bundled with the client and visually matches its combat callouts; the 
 The font is embedded in the app; no Windows font installation is required.
 
 Counter labels match their existing element/accent colors; input labels remain white and Hold stays yellow.
+## Automatic updates
+
+Published single-file builds check GitLab Releases when opened normally. If a newer stable release has a `LiveMeter-update.json` asset, LiveMeter downloads it, verifies its size and SHA-256, backs up the current program files, installs the update and reopens automatically. **Skip and open LiveMeter** cancels checking/downloading. Offline or unavailable release checks open the installed app. Developer/headless runs do not check for updates. Run `LiveMeter.exe --skip-update` to bypass a troublesome update.
+
+Updates replace only `LiveMeter.exe`, `LICENSE` and files inside `licenses/`. Your log folder selection, CTL settings, encrypted HoYoLAB credentials and combat logs are preserved. Previous program files remain in `update-backups/` beside the executable. Installation needs write access to that folder; an unsuccessful installation attempts to restore the previous files. Update errors are recorded in `%LOCALAPPDATA%\LiveMeter\update-error.txt`.
+
+### Preparing a release
+
+Choose a version higher than all previous releases, then run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1 -Version 1.1.0
+```
+
+This builds a self-contained release and creates `release/1.1.0/LiveMeter-win-x64.zip` and `LiveMeter-update.json`. It does **not** upload, tag or publish anything. Upload both files to this project's GitLab storage, create release `v1.1.0`, and attach release asset links with these exact direct asset paths:
+
+- `/LiveMeter-win-x64.zip`
+- `/LiveMeter-update.json`, with link name **LiveMeter-update.json**
+
+The manifest points at that release's permanent ZIP link. GitLab supports permanent release asset links through its [release links API](https://docs.gitlab.com/api/releases/links/). Releases/assets must be publicly downloadable; no GitLab access token is embedded or requested. Source pushes alone do not trigger updates. Existing older builds without the updater need one manual upgrade first. Keep `Version` in `LiveMeter.csproj` current for ordinary builds; the packaging command embeds its specified version automatically. Distribute the complete ZIP, including license notices. The checksum detects incomplete/altered downloads; release ownership and HTTPS are the trust boundary, not independent code signing.

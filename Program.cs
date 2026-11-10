@@ -27,6 +27,14 @@ static class Program
             File.WriteAllText(args[2], sb2.ToString()); return 0;
         }
         ApplicationConfiguration.Initialize();
+        if (args.Length == 4 && args[0] == "--apply-update") return UpdateWindow.Apply(args);
+        _ = Task.Run(async()=>{await Task.Delay(3000);AppUpdate.CleanupStages();});
+        if (args.Length == 0 && !File.Exists(Path.Combine(AppContext.BaseDirectory, "LiveMeter.dll")))
+        {
+            using var startup = new UpdateWindow();
+            startup.ShowDialog();
+            if (startup.Installing) return 0;
+        }
         Application.Run(new MainForm(args));
         return 0;
     }
