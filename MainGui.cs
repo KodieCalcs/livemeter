@@ -118,7 +118,7 @@ sealed partial class MainForm
         void P(float x,float y,string text,float px,Color color,bool bold=false)=>GuiTheme.PointText(g,text,px,color,new(x*s,y*s),DeviceDpi,bold);
         g.SmoothingMode=SmoothingMode.AntiAlias;using var edge=new Pen(GuiTheme.Border,s);
         if(wide){GuiTheme.Fill(g,R(0,0,224,h),0,GuiTheme.Sidebar);GuiLines.Draw(g,new[]{(224d,0d),(224d,(double)h)},GuiTheme.Border);
-            GuiTheme.Card(g,R(24,26,34,34),GuiTheme.Accent,10*s,false);T(24,26,34,34,"L",23,GuiTheme.Bg,true,true);P(70,28,"LiveMeter",22,GuiTheme.Text,true);P(25,90,"COMBAT WORKSPACE",10,GuiTheme.Dim,true);
+            GuiBrand.Draw(g,R(24,26,34,34));P(70,28,"LiveMeter",22,GuiTheme.Text,true);P(25,90,"COMBAT WORKSPACE",10,GuiTheme.Dim,true);
             GuiLines.Draw(g,new[]{(22d,508d),(202d,508d)},GuiTheme.Border);P(25,532,"DISPLAY",10,GuiTheme.Dim,true);
             GuiTheme.Card(g,R(18,840,188,88),Color.FromArgb(29,36,37),10*s,false);P(32,854,feedPath.Length>0?"●  Logger connected":"Waiting for logs",13,feedPath.Length>0?GuiTheme.Good:GuiTheme.Dim,true);P(32,879,"Watching combat logs",12,GuiTheme.Dim);
             P(25,h-44,"LiveMeter",11,GuiTheme.Dim);

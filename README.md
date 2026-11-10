@@ -42,10 +42,12 @@ The published `LiveMeter.exe` is self-contained (about 49 MB), so the machine th
 ```bat
 git clone https://gitlab.com/na-group9403544/livelog.git
 cd livelog
-dotnet publish -c Release -o publish
+build.cmd
 ```
 
-The result is `publish\LiveMeter.exe`: a single file you can copy anywhere. `dotnet build -c Release` also works if you only want to check that it compiles.
+You can also double-click `build.cmd`. It builds from its own folder, checks for `dotnet`, and keeps the window open so you can read the result. Use `build.cmd --no-pause` in automation.
+
+The result is `publish\LiveMeter.exe`, with the required third-party notices in `publish\licenses`. Distribute the executable together with that folder. `dotnet build -c Release` also works if you only want to check that it compiles.
 
 ## Use
 
