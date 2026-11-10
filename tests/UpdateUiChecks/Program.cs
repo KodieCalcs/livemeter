@@ -1,0 +1,69 @@
+using LiveMeter;
+using System.Collections.Concurrent;
+using System.IO.Compression;
+using System.Net;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+class Checks
+{
+ [STAThread] static void Main()
+ {
+  ApplicationConfiguration.Initialize();
+  void Check(bool value,string name){if(!value)throw new Exception(name);Console.WriteLine("PASS "+name);}
+  var shown=typeof(BackgroundUpdate).GetMethod("Shown",BindingFlags.NonPublic|BindingFlags.Instance);
+  using(var form=new Form())
+  {
+   var h=new Handler((_,_)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
+   using var update=new BackgroundUpdate(form,()=>new HttpClient(h,false));
+   var states=new ConcurrentQueue<(string text,bool busy)>();update.StatusChanged+=(t,b)=>states.Enqueue((t,b));
+   shown.Invoke(update,new object[]{form,EventArgs.Empty});update.CheckNowAsync().GetAwaiter().GetResult();
+   shown.Invoke(update,new object[]{form,EventArgs.Empty});
+   Check(h.Calls==1,"one automatic check even after repeated Shown");
+   update.CheckNowAsync().GetAwaiter().GetResult();
+   Check(h.Calls==2,"manual check can run again after automatic check");
+   Check(states.Last()==("No updates available",false),"no-update status enables button");
+  }
+  using(var form=new Form())
+  {
+   var release=new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+   var h=new Handler((_,ct)=>release.Task.WaitAsync(ct));using var update=new BackgroundUpdate(form,()=>new HttpClient(h,false),false);
+   var first=update.CheckNowAsync();var second=update.CheckNowAsync();
+   Check(ReferenceEquals(first,second),"repeated clicks share one pending check");
+   release.SetResult(Json(new{tag_name="v"+AppUpdate.Current.ToString(3)}));first.GetAwaiter().GetResult();
+   Check(h.Calls==1,"concurrent manual checks make one request");
+  }
+  using(var form=new Form())
+  {
+   int attempt=0;var h=new Handler((_,_)=>Task.FromResult(++attempt==1?new HttpResponseMessage(HttpStatusCode.ServiceUnavailable):Json(new{tag_name="v"+AppUpdate.Current.ToString(3)})));
+   using var update=new BackgroundUpdate(form,()=>new HttpClient(h,false),false);
+   string status="";bool busy=true;update.StatusChanged+=(t,b)=>{status=t;busy=b;};
+   update.CheckNowAsync().GetAwaiter().GetResult();Check(status.Contains("failed")&&!busy,"failure restores button and reports error");
+   update.CheckNowAsync().GetAwaiter().GetResult();Check(status=="LiveMeter is up to date"&&!busy,"manual retry succeeds after failure");
+  }
+  using(var form=new Form())
+  {
+   byte[] zip;using(var memory=new MemoryStream()){using(var archive=new ZipArchive(memory,ZipArchiveMode.Create,true)){using var entry=archive.CreateEntry("LiveMeter.exe").Open();entry.Write(new byte[]{1,2,3});}zip=memory.ToArray();}
+   string manifestUrl="https://gitlab.com/na-group9403544/livelog/-/releases/v99.0.0/downloads/LiveMeter-update.json";
+   string zipUrl=manifestUrl.Replace("LiveMeter-update.json","LiveMeter-win-x64.zip");
+   var h=new Handler((request,_)=>Task.FromResult(request.RequestUri.AbsoluteUri==AppUpdate.Latest.ToString()
+    ?Json(new{tag_name="v99.0.0",assets=new{links=new[]{new{name="LiveMeter-update.json",direct_asset_url=manifestUrl}}}})
+    :request.RequestUri.AbsoluteUri==manifestUrl?Json(new{version="99.0.0",url=zipUrl,sha256=Convert.ToHexString(SHA256.HashData(zip)),size=zip.Length})
+    :new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(zip)}));
+   using var update=new BackgroundUpdate(form,()=>new HttpClient(h,false),false);var states=new ConcurrentQueue<(string text,bool busy)>();update.StatusChanged+=(t,b)=>states.Enqueue((t,b));
+   update.CheckNowAsync().GetAwaiter().GetResult();
+   Check(states.Any(s=>s.text=="Downloading v99.0.0 — 100%"&&s.busy),"download percentage reported: "+string.Join("; ",states.Select(s=>s.text)));
+   Check(states.Any(s=>s.text=="Verifying v99.0.0…"&&s.busy),"verification status reported");
+   Check(states.Last()==("Update ready — installs on close",false),"ready update shown without mid-session install");
+   update.CheckNowAsync().GetAwaiter().GetResult();Check(h.Calls==3,"ready update is not downloaded again");
+  }
+ }
+ static HttpResponseMessage Json(object value)=>new(HttpStatusCode.OK){Content=new StringContent(JsonSerializer.Serialize(value),Encoding.UTF8,"application/json")};
+ sealed class Handler(Func<HttpRequestMessage,CancellationToken,Task<HttpResponseMessage>> send):HttpMessageHandler
+ {
+  internal int Calls;
+  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token){Interlocked.Increment(ref Calls);return send(request,token);}
+ }
+}

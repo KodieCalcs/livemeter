@@ -70,14 +70,17 @@ sealed partial class MainForm : Form, IBackdrop
         foreach (Control c in new Control[] { hero, tabs, reset, folder, pin, overlayBtn, overlayV2Btn, backToLive, filter, allBuffs, damage, buffs, skills, battles, report, ctl, footer }) { c.BackColor = Theme.Bg; Controls.Add(c); }
         InitializeGui();
         footer.Content = PaintFooter;
-        tabs.SelectedChanged += (_, _) => { navigation.Selected=tabs.Selected; OpenLatestReport(); LayoutAll(); Refresh2(); };
+        tabs.SelectedChanged += (_, _) => {
+            if(previousView==AppView.Report && View!=AppView.Report)ClearHistoricalView();
+            previousView=View;navigation.Selected=tabs.Selected;OpenLatestReport();LayoutAll();Refresh2();
+        };
         reset.Click += (_, _) => { engine.Reset();Refresh2(); };
         folder.Click += (_, _) => PickFolder();
         pin.Click += (_, _) => {TopMost = !TopMost;pin.Checked=View!=AppView.Report&&TopMost;pin.Invalidate();}; // no lit state: it could fall out of step with the window
         overlayBtn.Click += (_, _) => ToggleOverlay();
         overlayV2Btn.Click += (_, _) => ToggleOverlayV2();
         FormClosed += (_, _) => { timer.Dispose(); overlay?.Close(); overlayV2?.Dispose(); };
-        backToLive.Click += (_, _) => { historyRequest++; loadingView=false; viewing = null; viewingName = viewingPath = ""; report.SetData(null); currentReport = null; if (View == AppView.Report) tabs.Selected = 0; LayoutAll(); Refresh2(); };
+        backToLive.Click += (_, _) => { ClearHistoricalView(); if (View == AppView.Report) tabs.Selected = 0; LayoutAll(); Refresh2(); };
         allBuffs.Click += (_, _) => Refresh2();
         filter.Box.TextChanged += (_, _) => Refresh2();
         battles.RowClicked += i => { if (battles.TagAt(i) is BattleInfo b) { selectedBattle=b;OpenBattle(b); } };
@@ -249,7 +252,7 @@ sealed partial class MainForm : Form, IBackdrop
 
     void PaintFooter(Graphics g)
     {
-        {float s=DeviceDpi/96f;using var pen=new Pen(GuiTheme.Border,s);GuiLines.Draw(g,new[]{(0d,0d),((double)footer.Width/s,0d)},GuiTheme.Border);GuiTheme.PointText(g,"●  "+(feedPath.Length>0?"Connected":"Waiting for logs")+"    ·    "+footerText,11,GuiTheme.Dim,new(0,16*s),DeviceDpi);GuiTheme.PointText(g,viewing!=null?"Historical attempt":feedPath.Length>0?"Watching live combat":"Choose a log folder",11,GuiTheme.Dim,new(Math.Max(0,footer.Width-294*s),16*s),DeviceDpi);return;}
+        {float s=DeviceDpi/96f;using var pen=new Pen(GuiTheme.Border,s);GuiLines.Draw(g,new[]{(0d,0d),((double)footer.Width/s,0d)},GuiTheme.Border);GuiTheme.PointText(g,"●  "+(feedPath.Length>0?"Connected":"Waiting for logs")+"    ·    "+footerText,11,GuiTheme.Dim,new(0,16*s),DeviceDpi);GuiTheme.PointText(g,updateStatus.Length>0?updateStatus:viewing!=null?"Historical attempt":feedPath.Length>0?"Watching live combat":"Choose a log folder",11,GuiTheme.Dim,new(Math.Max(0,footer.Width-340*s),16*s),DeviceDpi);return;}
 
     }
 
@@ -453,6 +456,12 @@ sealed partial class MainForm : Form, IBackdrop
     static string When(DateTime t) => (t.Date == DateTime.Today ? "Today " : t.ToString("MMM d") + " ") + t.ToString("h:mm tt");
 
     int historyRequest;
+    AppView previousView=AppView.Damage;
+    void ClearHistoricalView()
+    {
+        historyRequest++;loadingView=false;viewing=null;viewingName=viewingPath="";
+        report.SetData(null);currentReport=null;
+    }
     void OpenBattle(BattleInfo info)
     {
         int request=++historyRequest;

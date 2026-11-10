@@ -12,6 +12,22 @@ sealed partial class MainForm
     readonly Field battleSearch=new("Search by team or enemy");
     readonly GuiSwitch pinSwitch=new("Pin on top"),overlaySwitch=new("Overlay"),overlayV2Switch=new("Overlay V2");
     readonly GuiScrollHost ctlViewport=new(){BorderStyle=BorderStyle.None};
+    readonly Pill checkUpdates=new("Check for updates"){Enabled=false};
+    string updateStatus="";
+    internal void BindUpdates(BackgroundUpdate updates)
+    {
+        checkUpdates.Enabled=true;
+        checkUpdates.Click+=async(_,_)=>await updates.CheckNowAsync();
+        updates.StatusChanged+=(text,busy)=>{
+            if(IsDisposed||Disposing||!IsHandleCreated)return;
+            try{BeginInvoke((Action)(()=>{
+                if(IsDisposed||Disposing)return;
+                updateStatus=text;checkUpdates.Enabled=!busy;
+                checkUpdates.Text=busy?"Checking / updating…":"Check for updates";
+                checkUpdates.Invalidate();footer.Invalidate();
+            }));}catch(InvalidOperationException){}
+        };
+    }
     BattleInfo selectedBattle;
     // Keep one desktop layout while resizing.
     bool WideGui => true;
@@ -20,6 +36,7 @@ sealed partial class MainForm
     bool showDamageDetails,guiReady,guiModalOpen;
     public void SetGuiModalOpen(bool value){guiModalOpen=value;LayoutAll();Invalidate(true);}
     void InitializeGui(){
+        Controls.Add(checkUpdates);GuiTheme.Apply(checkUpdates);checkUpdates.AccessibleName="Check for updates";
         foreach(Control c in new Control[]{navigation,guiSummary,guiDamage,overviewButton,detailsButton,battleSearch,battleOpen,ctlPrimary,guiMinimize,guiMaximize,guiClose,pinSwitch,overlaySwitch,overlayV2Switch,ctlViewport})Controls.Add(c);
         ctl.Parent=ctlViewport;GuiTheme.Apply(ctl);foreach(var v in views)GuiTheme.Apply(v);
         foreach(var c in new Control[]{filter,allBuffs,overviewButton,detailsButton,battleSearch,battleOpen,ctlPrimary})GuiTheme.Apply(c);overviewButton.GuiPlain=true;overviewButton.GuiPlainSize=16;overviewButton.GuiPlainBold=true;overviewButton.GuiPlainColor=GuiTheme.Accent;overviewButton.GuiPointY=11;
@@ -70,6 +87,7 @@ sealed partial class MainForm
         int width=ClientSize.Width-P(left)-P(wide?36:12),right=ClientSize.Width-P(wide?36:12);
         void B(Control c,float x,float y,float ww,float hh){c.SetBounds(P(x),P(y),P(ww),P(hh));c.Visible=true;}
         float logicalW=ClientSize.Width/s,logicalH=ClientSize.Height/s,contentW=width/s;
+        if(wide)B(checkUpdates,25,logicalH-52,174,32);
         if(wide){B(guiMinimize,logicalW-178,20,30,28);B(guiMaximize,logicalW-142,20,30,28);B(guiClose,logicalW-106,20,30,28);}else{guiMinimize.Visible=guiMaximize.Visible=guiClose.Visible=false;}
         navigation.Vertical=wide;B(navigation,wide?0:12,wide?118:(View==AppView.Damage?54:45),wide?224:logicalW-12,wide?294:(View==AppView.Damage?33:30));
         folder.Text="Logs folder";folder.Visible=wide;if(wide)B(folder,logicalW-206,61,168,38);
@@ -123,8 +141,8 @@ sealed partial class MainForm
         if(wide){GuiTheme.Fill(g,R(0,0,224,h),0,GuiTheme.Sidebar);GuiLines.Draw(g,new[]{(224d,0d),(224d,(double)h)},GuiTheme.Border);
             GuiBrand.Draw(g,R(24,26,34,34));P(70,28,"LiveMeter",22,GuiTheme.Text,true);P(25,90,"COMBAT WORKSPACE",10,GuiTheme.Dim,true);
             GuiLines.Draw(g,new[]{(22d,508d),(202d,508d)},GuiTheme.Border);P(25,532,"DISPLAY",10,GuiTheme.Dim,true);
-            GuiTheme.Card(g,R(18,840,188,88),Color.FromArgb(29,36,37),10*s,false);P(32,854,feedPath.Length>0?"●  Logger connected":"Waiting for logs",13,feedPath.Length>0?GuiTheme.Good:GuiTheme.Dim,true);P(32,879,"Watching combat logs",12,GuiTheme.Dim);
-            P(25,h-44,$"LiveMeter v{AppUpdate.Current.ToString(3)}",11,GuiTheme.Dim);
+            GuiTheme.Card(g,R(18,h-180,188,88),Color.FromArgb(29,36,37),10*s,false);P(32,h-166,feedPath.Length>0?"●  Logger connected":"Waiting for logs",13,feedPath.Length>0?GuiTheme.Good:GuiTheme.Dim,true);P(32,h-141,"Watching combat logs",12,GuiTheme.Dim);
+            P(25,h-76,$"LiveMeter v{AppUpdate.Current.ToString(3)}",11,GuiTheme.Dim);
             P(258,24,"WORKSPACE  /  "+(View==AppView.Ctl?"CONTROLS":GuiNavigation.Names[(int)View].ToUpperInvariant()),11,GuiTheme.Dim,true);
             GuiTheme.Card(g,R(w-298,66,78,28),Color.FromArgb(34,42,43),14*s,false);if(viewing!=null)T(w-298,66,78,28,"HISTORY",12,GuiTheme.Accent,true,true);else{float ink=GuiRaster.InkSize("LIVE",12,true).Width,gx=w-298+(78-14-ink)/2;GuiTheme.Fill(g,R(gx,77,6,6),3*s,GuiTheme.Good);T(gx+14,66,ink,28,"LIVE",12,GuiTheme.Good,true,true);}
         }else{GuiTheme.PointText(g,"LiveMeter",View==AppView.Damage?21:20,GuiTheme.Text,new((View==AppView.Damage?16:14)*s,(View==AppView.Damage?13:9)*s),DeviceDpi,true);if(View==AppView.Damage){GuiTheme.Card(g,R(w-107,14,88,28),Color.FromArgb(34,42,43),14*s,false);T(w-107,14,88,28,"LIVE",12,GuiTheme.Good,true,true);}else GuiTheme.PointText(g,"● Connected",12,GuiTheme.Good,new((w-155)*s,14*s),DeviceDpi);}

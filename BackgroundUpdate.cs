@@ -11,24 +11,42 @@ sealed class BackgroundUpdate : IDisposable
 {
     readonly Form owner;
     readonly Func<HttpClient> createHttp;
+    readonly bool autoCheck;
+    internal event Action<string,bool> StatusChanged;
+    void Status(string text,bool busy=false)=>StatusChanged?.Invoke(text,busy);
     readonly CancellationTokenSource cancel=new();
     string readyStage;
     FileStream readyLease;
     readonly object gate=new();
     Task checkTask;
     bool started,closed,handedOff,disposed,finished;
-    internal BackgroundUpdate(Form owner,Func<HttpClient> createHttp=null)
+    internal BackgroundUpdate(Form owner,Func<HttpClient> createHttp=null,bool autoCheck=true)
     {
         this.owner=owner;
+        this.autoCheck=autoCheck;
         this.createHttp=createHttp ?? (()=>new HttpClient{Timeout=TimeSpan.FromMinutes(10)});
         owner.Shown+=Shown;
         owner.FormClosed+=Closed;
     }
-    async void Shown(object sender,EventArgs e)
+    void Shown(object sender,EventArgs e)
     {
-        if(started)return;started=true;
-        try{checkTask=Task.Run(CheckAsync);await checkTask.ConfigureAwait(false);}catch(Exception ex){LogError(ex);}
-        finally{lock(gate){finished=true;if(disposed)cancel.Dispose();}}
+        if(autoCheck && !started)_=CheckNowAsync();
+    }
+    internal Task CheckNowAsync()
+    {
+        lock(gate)
+        {
+            if(closed||disposed)return Task.CompletedTask;
+            if(checkTask!=null&&!checkTask.IsCompleted)return checkTask;
+            if(readyStage!=null){Status("Update ready — installs on close");return Task.CompletedTask;}
+            started=true;finished=false;
+            checkTask=Task.Run(async()=>{
+                try{Status("Checking for updates…",true);await CheckAsync().ConfigureAwait(false);}
+                catch(Exception ex){LogError(ex);Status("Update check failed — try again");}
+                finally{lock(gate){finished=true;if(disposed)cancel.Dispose();}}
+            });
+            return checkTask;
+        }
     }
     async Task CheckAsync()
     {
@@ -40,7 +58,7 @@ sealed class BackgroundUpdate : IDisposable
             using var check=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
             check.CancelAfter(TimeSpan.FromSeconds(10));
             using var response=await http.GetAsync(AppUpdate.Latest,HttpCompletionOption.ResponseHeadersRead,check.Token);
-            if(response.StatusCode==HttpStatusCode.NotFound)return;
+            if(response.StatusCode==HttpStatusCode.NotFound){Status("No updates available");return;}
             response.EnsureSuccessStatusCode();
             using var memory=new MemoryStream();
             await using(var body=await response.Content.ReadAsStreamAsync(check.Token))
@@ -54,11 +72,12 @@ sealed class BackgroundUpdate : IDisposable
             }
             using var release=JsonDocument.Parse(Encoding.UTF8.GetString(memory.ToArray()));
             var root=release.RootElement;var tag=root.GetProperty("tag_name").GetString();
-            if(AppUpdate.ParseVersion(tag)<=AppUpdate.Current)return;
-            if(root.TryGetProperty("upcoming_release",out var upcoming)&&upcoming.GetBoolean())return;
+            if(AppUpdate.ParseVersion(tag)<=AppUpdate.Current){Status("LiveMeter is up to date");return;}
+            if(root.TryGetProperty("upcoming_release",out var upcoming)&&upcoming.GetBoolean()){Status("No updates available");return;}
             var link=root.GetProperty("assets").GetProperty("links").EnumerateArray()
                 .FirstOrDefault(x=>x.GetProperty("name").GetString()=="LiveMeter-update.json");
-            if(link.ValueKind==JsonValueKind.Undefined)return;
+            if(link.ValueKind==JsonValueKind.Undefined)throw new InvalidDataException("Release has no update manifest.");
+            Status($"Downloading {tag}…",true);
             var uri=AppUpdate.AssetUri(link.GetProperty("direct_asset_url").GetString());
             stage=Path.Combine(AppUpdate.StageRoot,Guid.NewGuid().ToString("N"));Directory.CreateDirectory(stage);
             lease=UpdateWindow.OpenStageLease(stage);
@@ -66,7 +85,12 @@ sealed class BackgroundUpdate : IDisposable
             await AppUpdate.Download(http,uri,manifestPath,16384,check.Token);
             var manifest=AppUpdate.ReadManifest(await File.ReadAllTextAsync(manifestPath,check.Token));
             if(AppUpdate.ParseVersion(manifest.Version)!=AppUpdate.ParseVersion(tag))throw new InvalidDataException("Release version does not match manifest.");
-            await AppUpdate.Download(http,AppUpdate.AssetUri(manifest.Url),Path.Combine(stage,"update.zip"),manifest.Size,cancel.Token);
+            int previousPercent=-1;
+            await AppUpdate.Download(http,AppUpdate.AssetUri(manifest.Url),Path.Combine(stage,"update.zip"),manifest.Size,cancel.Token,total=>{
+                int percent=(int)Math.Clamp(total*100/Math.Max(1,manifest.Size),0,100);
+                if(percent!=previousPercent){previousPercent=percent;Status($"Downloading {tag} — {percent}%",true);}
+            });
+            Status($"Verifying {tag}…",true);
             await Task.Run(()=>AppUpdate.ValidatePackage(Path.Combine(stage,"update.zip"),manifest),cancel.Token);
             cancel.Token.ThrowIfCancellationRequested();
             lock(gate)
@@ -74,9 +98,10 @@ sealed class BackgroundUpdate : IDisposable
                 if(closed || disposed)return;
                 readyStage=stage;readyLease=lease;stage=null;lease=null;
             }
+            Status("Update ready — installs on close");
         }
-        catch(OperationCanceledException){}
-        catch(Exception ex){LogError(ex);}
+        catch(OperationCanceledException){if(!cancel.IsCancellationRequested)Status("Update check timed out — try again");}
+        catch(Exception ex){LogError(ex);Status("Update check failed — try again");}
         finally{lease?.Dispose();if(stage!=null)UpdateWindow.DeleteStage(stage);}
     }
     void Closed(object sender,FormClosedEventArgs e)

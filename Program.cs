@@ -30,8 +30,9 @@ static class Program
         if ((args.Length == 4 || args.Length == 5) && args[0] == "--apply-update") return UpdateWindow.Apply(args);
         _ = Task.Run(async()=>{await Task.Delay(3000);AppUpdate.CleanupStages();});
         using var main = new MainForm(args);
-        using var updates = args.Length == 0 && !File.Exists(Path.Combine(AppContext.BaseDirectory, "LiveMeter.dll"))
-            ? new BackgroundUpdate(main) : null;
+        using var updates = args.Length == 0
+            ? new BackgroundUpdate(main,autoCheck:!File.Exists(Path.Combine(AppContext.BaseDirectory, "LiveMeter.dll"))) : null;
+        if(updates!=null)main.BindUpdates(updates);
         Application.Run(main);
         return 0;
     }
