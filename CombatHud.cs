@@ -302,6 +302,9 @@ sealed class CombatHud
     {
         if (tags.Contains("Disorder")) return "Disorder";
         if (tags.Contains("Abloom")) return "Abloom";
+        // Alice's passive repeats physical anomaly damage without inflicting another Assault.
+        // Battle 49's native results distinguish these ticks with both extra-attack tags.
+        if (tags.Contains("Strike") && tags.Contains("Alice_TriggerBuffAttack") && tags.Contains("ExtraElementAbnormalAttack")) return "";
         foreach (var (tag,name) in new[]{("Catalysis","Vortex"),("Luminize","Luminize"),("Burn","Burn"),("Ignite","Burn"),("Electric","Shock"),("Overload","Shock"),("Erosion","Corruption"),("Chaos","Corruption"),("Wind","Windswept"),("Strike","Assault"),("Frozen","Shatter"),("Frostbite","Shatter"),("Frost","Frostburn"),("Disorder","Disorder")})
             if(tags.Contains(tag))return name;
         return "";

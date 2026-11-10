@@ -4,6 +4,24 @@ static void Equal(double actual, double expected, string label)
 {
     if (Math.Abs(actual - expected) > 1e-8) throw new Exception($"{label}: {actual} != {expected}");
 }
+if(args.Length==2 && args[0]=="--alice-replay")
+{
+    var aliceReplay=new Engine();
+    foreach(var line in SharedLines(Path.Combine(args[1],"state.tsv")))aliceReplay.State(line);
+    foreach(var line in SharedLines(Directory.GetFiles(args[1],"damage-result-*.tsv").Single()))aliceReplay.Feed(line);
+    int count=aliceReplay.Hud().effects.Where(r=>r.Label=="Assault").Sum(r=>r.Stacks??0);
+    if(count!=1)throw new Exception($"Alice Battle49 expected1 real Assault, got{count}");
+    Console.WriteLine($"PASS Alice Battle49: Assault={count}; total damage={aliceReplay.Team.Damage:R}");return;
+}
+// Native tags captured in Alice Battle49: one Assault and ten passive ticks.
+var aliceTicks=new Engine();
+aliceTicks.Feed("1\t12906\ta\tboss\t520507\t0\t0\t0\tPlayer_ElementAbnormalBuff\t\t0\tBuff|Strike\tPhysical\t0");
+for(int n=0;n<10;n++)aliceTicks.Feed($"{n+2}\t{13875+n*953}\ta\tboss\t13013\t0\t0\t0\tPlayer_ElementAbnormalBuff\t\t0\tBuff|Strike|Alice_TriggerBuffAttack|ExtraElementAbnormalAttack\tPhysical\t0");
+if(aliceTicks.Hud().effects.Single(r=>r.Label=="Assault").Stacks!=1)throw new Exception("Alice passive ticks counted as Assault");
+Equal(aliceTicks.Team.Damage,650637,"Alice passive damage preserved");
+aliceTicks.Feed("20\t25000\ta\tboss\t500000\t0\t0\t0\tPlayer_ElementAbnormalBuff\t\t0\tBuff|Strike\tPhysical\t0");
+if(aliceTicks.Hud().effects.Single(r=>r.Label=="Assault").Stacks!=2)throw new Exception("Subsequent real Assault lost");
+Console.WriteLine("PASS Alice passive ticks excluded, damage preserved, subsequent Assault counted");
 if(args.Length==2 && args[0]=="--hud-bench")
 {
     var bench=new Engine();bench.LoadClock(args[1]);
