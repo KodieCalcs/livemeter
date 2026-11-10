@@ -36,19 +36,20 @@ try
   AppUpdate.Install(root,target,m);
   Check(File.ReadAllBytes(Path.Combine(target,"LiveMeter.exe")).SequenceEqual(File.ReadAllBytes(args[0])),"install executable");
   Check(File.ReadAllText(Path.Combine(target,"livemeter-folder.txt"))=="keep-settings","preserve settings");
-  Check(File.ReadAllText(Directory.GetFiles(Path.Combine(target,"update-backups"),"LiveMeter.exe",SearchOption.AllDirectories).Single())=="original","backup original executable");
+  Check(!Directory.Exists(Path.Combine(target,"update-backups")),"no retained backup directory");
+  Check(!Directory.Exists(Path.Combine(target,"licenses")) && !File.Exists(Path.Combine(target,"LICENSE")),"legacy archive does not write license files");
   // Hold the running-app equivalent locked; licenses must roll back when final EXE replacement fails.
   var stage2=Path.Combine(root,"stage2");Directory.CreateDirectory(stage2);File.Copy(zipPath,Path.Combine(stage2,"update.zip"));
   File.WriteAllText(Path.Combine(target,"LICENSE"),"original-license");
   using(var locked=new FileStream(Path.Combine(target,"LiveMeter.exe"),FileMode.Open,FileAccess.Read,FileShare.Read))
    Reject(()=>AppUpdate.Install(stage2,target,m),"locked executable aborts install");
-  Check(File.ReadAllText(Path.Combine(target,"LICENSE"))=="original-license","rollback earlier replaced license");
-  Check(File.ReadAllText(Path.Combine(target,"livemeter-folder.txt"))=="keep-settings","rollback preserves settings");
+  Check(File.ReadAllText(Path.Combine(target,"LICENSE"))=="original-license","existing license left untouched");
+  Check(File.ReadAllText(Path.Combine(target,"livemeter-folder.txt"))=="keep-settings","failed update preserves settings");
  }
  if(args.Length>1)
  {
   var real=args[1];var manifest=AppUpdate.ReadManifest(File.ReadAllText(Path.Combine(real,"LiveMeter-update.json")));
-  Check(AppUpdate.ValidatePackage(Path.Combine(real,"LiveMeter-win-x64.zip"),manifest).Length>=5,"real PowerShell release package validates");
+  Check(AppUpdate.ValidatePackage(Path.Combine(real,"LiveMeter-win-x64.zip"),manifest).Length==1,"real EXE-only PowerShell package validates");
  }
  var handler=new FakeHandler();using var http=new HttpClient(handler);
  var download=Path.Combine(root,"download");await AppUpdate.Download(http,new Uri("https://gitlab.com/test"),download,4,CancellationToken.None);

@@ -6,7 +6,7 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>LiveMeter</AssemblyName>
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <RootNamespace>LiveMeter</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
@@ -20,10 +20,10 @@
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="gui-native\FreeType-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" TargetPath="licenses\FreeType-LICENSE.txt" />
-    <Content Include="gui-native\Pillow-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" TargetPath="licenses\Pillow-LICENSE.txt" />
-    <Content Include="gui-native\README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" TargetPath="licenses\Gui-rasterizer.md" />
+    <EmbeddedResource Include="LICENSE" LogicalName="license.app" />
+    <EmbeddedResource Include="gui-native\FreeType-LICENSE.txt" LogicalName="license.freetype" />
+    <EmbeddedResource Include="gui-native\Pillow-LICENSE.txt" LogicalName="license.pillow" />
+    <EmbeddedResource Include="gui-native\README.md" LogicalName="license.raster" />
     <Compile Remove="tests/**/*.cs" />
     <EmbeddedResource Include="gui-native\livemeter_gui_raster.dll" LogicalName="gui.raster.dll" />
     <EmbeddedResource Include="gui-brand.png" LogicalName="gui.brand.png" />

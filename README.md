@@ -47,7 +47,7 @@ build.cmd
 
 You can also double-click `build.cmd`. It builds from its own folder, checks for `dotnet`, and keeps the window open so you can read the result. Use `build.cmd --no-pause` in automation.
 
-The result is `publish\LiveMeter.exe`, with the required third-party notices in `publish\licenses`. Distribute the executable together with that folder. `dotnet build -c Release` also works if you only want to check that it compiles.
+The result is `publish\LiveMeter.exe`, with license notices embedded and accessible from About / Licenses. `dotnet build -c Release` also works if you only want to check that it compiles.
 
 ## Use
 
@@ -125,21 +125,22 @@ The font is embedded in the app; no Windows font installation is required.
 Counter labels match their existing element/accent colors; input labels remain white and Hold stays yellow.
 ## Automatic updates
 
-Published single-file builds check GitLab Releases when opened normally. If a newer stable release has a `LiveMeter-update.json` asset, LiveMeter downloads it, verifies its size and SHA-256, backs up the current program files, installs the update and reopens automatically. **Skip and open LiveMeter** cancels checking/downloading. Offline or unavailable release checks open the installed app. Developer/headless runs do not check for updates. Run `LiveMeter.exe --skip-update` to bypass a troublesome update.
+Published single-file builds open normally and make one silent background update check per launch. There is no startup updater window and no periodic polling. Downloads run while you use LiveMeter. A verified update installs after you close the app; the next launch uses the new version. Closing during an incomplete download cancels that attempt. Offline updates leave the app usable. Developer/headless runs skip checks; `LiveMeter.exe --skip-update` also bypasses them.
 
-Updates replace only `LiveMeter.exe`, `LICENSE` and files inside `licenses/`. Your log folder selection, CTL settings, encrypted HoYoLAB credentials and combat logs are preserved. Previous program files remain in `update-backups/` beside the executable. Installation needs write access to that folder; an unsuccessful installation attempts to restore the previous files. Update errors are recorded in `%LOCALAPPDATA%\LiveMeter\update-error.txt`.
+Only the executable is replaced, using a validated same-folder temporary file and an atomic rename. No retained backup is created. Failed validation or replacement leaves the existing executable intact. Settings, credentials and combat logs are preserved. Existing backup/license files from older versions are left untouched. Temporary downloads/helpers are cleaned up. Errors are recorded in `%LOCALAPPDATA%\LiveMeter\update-error.txt`.
+
+Click the sidebar portrait or LiveMeter name, or press **F1**, for **About / Licenses**. Full app and component notices are embedded and readable/copyable inside the EXE. New packages need no external license files.
 
 ### Preparing a release
 
-Choose a version higher than all previous releases, then run:
+Choose a version higher than previous releases:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1 -Version 1.1.0
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1 -Version 1.1.2
 ```
 
-This builds a self-contained release and creates `release/1.1.0/LiveMeter-win-x64.zip` and `LiveMeter-update.json`. It does **not** upload, tag or publish anything. Upload both files to this project's GitLab storage, create release `v1.1.0`, and attach release asset links with these exact direct asset paths:
+This prepares `release/1.1.2/LiveMeter-win-x64.zip` and `LiveMeter-update.json`, without publishing. The normal ZIP contains only LiveMeter.exe. Upload both files, create GitLab release v1.1.2 and attach permanent asset links with direct paths `/LiveMeter-win-x64.zip` and `/LiveMeter-update.json`. The manifest asset link must be named **LiveMeter-update.json**.
 
-- `/LiveMeter-win-x64.zip`
-- `/LiveMeter-update.json`, with link name **LiveMeter-update.json**
+**Migration:** shipped v1.1.0/v1.1.1 updaters require the old five-file ZIP. Use `-LegacyUpdaterBridge` when preparing the migration release to include the legacy notices in the update archive (the published payload folder remains EXE-only). These older helpers will write those files once. After upgrading, EXE-only archives work. Users skipping that bridge need a manual upgrade if only newer EXE-only releases remain; do not publish an incompatible package over the only update path for old users.
 
-The manifest points at that release's permanent ZIP link. GitLab supports permanent release asset links through its [release links API](https://docs.gitlab.com/api/releases/links/). Releases/assets must be publicly downloadable; no GitLab access token is embedded or requested. Source pushes alone do not trigger updates. Existing older builds without the updater need one manual upgrade first. Keep `Version` in `LiveMeter.csproj` current for ordinary builds; the packaging command embeds its specified version automatically. Distribute the complete ZIP, including license notices. The checksum detects incomplete/altered downloads; release ownership and HTTPS are the trust boundary, not independent code signing.
+Assets must be publicly downloadable. No GitLab token is embedded in LiveMeter. Source pushes alone do not trigger updates. Keep csproj Version current; packaging embeds its explicit Version automatically. Checksums detect incomplete/altered downloads; GitLab ownership and HTTPS are the trust boundary, not independent code signing. See [GitLab release links](https://docs.gitlab.com/api/releases/links/).

@@ -17,7 +17,7 @@ if not "%build_result%"=="0" goto finish
 
 echo.
 echo Build complete: "%~dp0publish\LiveMeter.exe"
-echo Keep the licenses folder with the executable when distributing it.
+echo License notices are embedded in the executable: click LiveMeter or press F1.
 
 :finish
 if not "%build_result%"=="0" echo Build failed. See the message above.
