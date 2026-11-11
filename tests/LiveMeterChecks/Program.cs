@@ -1,5 +1,104 @@
 using LiveMeter;
 
+if(args.Length==3 && args[0]=="--corpus-audit")
+{
+    // Inspect all moves, including those hidden by team-specific overlay preferences.
+    OverlayCatalog.TeamMoves.Clear();
+    foreach(var profile in OverlayCatalog.Agents.Values)OverlayCatalog.DefaultMoves[profile.Id]=profile.Major.Select(m=>m.Key).ToHashSet();
+    using var inventory=System.Text.Json.JsonDocument.Parse(File.ReadAllText(args[1]));
+    var output=new List<object>();int done=0;
+    foreach(var item in inventory.RootElement.EnumerateArray())
+    {
+        string file=item.GetProperty("path").GetString(),client=item.GetProperty("client").GetString();
+        if(item.GetProperty("schema").GetString()!="5" || client is not ("CNBetaWin3.4.2" or "CNBetaWin3.4.3"))continue;
+        string folder=Path.GetDirectoryName(file);
+        try{
+            var audit=new Engine();
+            foreach(var (name,accept) in new (string,Action<string>)[]{("hits.tsv",audit.HitConfig),("events.tsv",audit.AnimationEvent),("state.tsv",audit.State),("input-live.tsv",audit.State)})
+                if(File.Exists(Path.Combine(folder,name)))foreach(var line in File.ReadLines(Path.Combine(folder,name)))accept(line);
+            foreach(var line in File.ReadLines(file))audit.Feed(line);
+            var counters=audit.Hud().effects.Where(r=>!r.Key.StartsWith("anomaly:")).ToList();
+            using var evidence=System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(audit.HudEvidence()));
+            var old=new Dictionary<string,int>();var splits=new List<object>();
+            foreach(var e in evidence.RootElement.EnumerateArray()){
+                var moves=e.GetProperty("skills").EnumerateObject().Select(p=>int.Parse(p.Name)).Where(OverlayCatalog.MajorById.ContainsKey).Select(id=>OverlayCatalog.MajorById[id].Key).Distinct().ToArray();
+                foreach(var key in moves)old[key]=old.GetValueOrDefault(key)+1;
+                string name=e.GetProperty("name").GetString();
+                if(name.EndsWith("_ApplyMod")||name.EndsWith("_BulletTypeDispatcher"))splits.Add(new{name,capture=e.GetProperty("capture").GetDouble(),moves});
+            }
+            var differences=counters.Where(r=>old.GetValueOrDefault(r.Key)!=(r.Stacks??0)).Select(r=>new{r.Key,r.Agent,r.Label,before=old.GetValueOrDefault(r.Key),after=r.Stacks}).ToList();
+            output.Add(new{folder,client,rows=audit.FeedRows,totalDamage=audit.Team.Damage,counters,differences,internalCallbacks=splits});
+        }catch(Exception ex){output.Add(new{folder,client,error=ex.ToString()});}
+        if(++done%10==0)Console.WriteLine($"Audited {done} compatible captures");
+    }
+    File.WriteAllText(args[2],System.Text.Json.JsonSerializer.Serialize(output,new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));Console.WriteLine($"Completed {done} compatible captures");return;
+}
+
+if(args.Length==3 && args[0]=="--move-audit")
+{
+    var audit=new Engine();
+    foreach(var (file,accept) in new (string,Action<string>)[]{("hits.tsv",audit.HitConfig),("events.tsv",audit.AnimationEvent),("state.tsv",audit.State),("input-live.tsv",audit.State)})
+        if(File.Exists(Path.Combine(args[1],file)))foreach(var line in File.ReadLines(Path.Combine(args[1],file)))accept(line);
+    foreach(var line in File.ReadLines(Directory.GetFiles(args[1],"damage-result-*.tsv").Single()))audit.Feed(line);
+    File.WriteAllText(args[2],System.Text.Json.JsonSerializer.Serialize(new{counters=audit.Hud().effects,evidence=audit.HudEvidence()},new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));return;
+}
+if(args.Length==3 && args[0]=="--move-audit-tree")
+{
+    var results=new List<object>();
+    foreach(var file in Directory.GetFiles(args[1],"damage-result-*.tsv",SearchOption.AllDirectories).Where(p=>!p.Contains(".diagnostics")))
+    {
+        string folder=Path.GetDirectoryName(file);var audit=new Engine();
+        foreach(var (name,accept) in new (string,Action<string>)[]{("hits.tsv",audit.HitConfig),("events.tsv",audit.AnimationEvent),("state.tsv",audit.State),("input-live.tsv",audit.State)})
+            if(File.Exists(Path.Combine(folder,name)))foreach(var line in File.ReadLines(Path.Combine(folder,name)))accept(line);
+        foreach(var line in File.ReadLines(file))audit.Feed(line);
+        results.Add(new{folder,counters=audit.Hud().effects,evidence=audit.HudEvidence()});
+    }
+    File.WriteAllText(args[2],System.Text.Json.JsonSerializer.Serialize(results));return;
+}
+
+var pyroisSequence=new CombatHud();pyroisSequence.Event("elapsed_ms\towner\ttrigger\tname");
+for(int n=0;n<2;n++){
+    int ms=1000+n*7000;
+    pyroisSequence.Event($"{ms}\tp\t1\tPyrois_Normal");pyroisSequence.Hit("Pyrois","p","boss","",1551006,"",ms/1000.0+.1,"start"+n);
+    pyroisSequence.Event($"{ms+900}\tp\t0\tPyrois_EnhanceNormal03_BulletTypeDispatcher");pyroisSequence.Hit("Pyrois","p","boss","",1551006,"",ms/1000.0+1,"bullet"+n);
+    pyroisSequence.Event($"{ms+1500}\tp\t1\tPyrois_Normal");
+    pyroisSequence.Hit("Pyrois","p","boss","",1551006,"",ms/1000.0+1.6,"tail"+n);
+    pyroisSequence.Hit("Pyrois","p","boss","",1551007,"",ms/1000.0+1.9,"finish"+n);
+}
+if(pyroisSequence.Effects(t=>t,20,_=>"").Single(r=>r.Label=="Celestial Light").Stacks!=2)throw new Exception("Celestial Light stages split one sequence");
+Console.WriteLine("PASS Pyrois full EBA sequences group start, dispatcher, trailing hits and finisher once each");
+var normaPhases=new CombatHud();normaPhases.Event("elapsed_ms\towner\ttrigger\tname");
+var normaDefaults=OverlayCatalog.DefaultMoves[1571];OverlayCatalog.DefaultMoves[1571]=new(){"1571:Ultimate: Doctrine of Superior Firepower"};
+try{
+    for(int n=0;n<2;n++){
+        int ms=1000+n*10000;normaPhases.Event($"{ms}\tn\t1\tNorma_ExQTE");
+        normaPhases.Event($"{ms}\tn\t1\tNorma_ExQTE_Bullet_01");
+        for(int phase=0;phase<4;phase++){
+            normaPhases.Event($"{ms+200+phase*100}\tn\t0\tNorma_ExQTE_Bullet_{phase+4:00}");
+            normaPhases.Hit("Norma","n","boss","",1571019,"",(ms+210+phase*100)/1000.0,$"norma{n}-{phase}");
+        }
+    }
+    if(normaPhases.Effects(t=>t,30,_=>"").Single(r=>r.Label=="Doctrine of Superior Firepower").Stacks!=2)throw new Exception("Ultimate bullet phases counted as separate casts");
+}finally{OverlayCatalog.DefaultMoves[1571]=normaDefaults;}
+Console.WriteLine("PASS Norma Ultimate bullet phases count once per root activation, separate Ultimates remain separate");
+int majorCoverage=0;
+foreach(var profile in OverlayCatalog.Agents.Values)
+foreach(var move in profile.Major.Where(m=>m.Ids.Any(OverlayCatalog.Skills.ContainsKey)))
+{
+    var defaults=OverlayCatalog.DefaultMoves[profile.Id];OverlayCatalog.DefaultMoves[profile.Id]=new(){move.Key};
+    try{
+        int id=move.Ids.First(OverlayCatalog.Skills.ContainsKey);string alias=OverlayCatalog.AnimatorAliases.First(p=>p.Value==profile.Id).Key;
+        var check=new CombatHud();check.Event("elapsed_ms\towner\ttrigger\tname");
+        check.Event($"1000\ta\t1\t{alias}_Normal");check.Hit(profile.Name,"a","boss","",id,"",1.1,"first");
+        check.Event($"1200\ta\t0\t{alias}_ApplyMod");check.Hit(profile.Name,"a","other","",id,"",1.3,"internal");
+        if(check.Effects(t=>t,5,_=>"").Single(r=>r.Key==move.Key).Stacks!=1)throw new Exception("Internal callback inflated "+move.Key);
+        check.Event($"2000\ta\t1\t{alias}_Normal");check.Hit(profile.Name,"a","boss","",id,"",2.1,"second");
+        if(check.Effects(t=>t,5,_=>"").Single(r=>r.Key==move.Key).Stacks!=2)throw new Exception("Independent use collapsed "+move.Key);
+        majorCoverage++;
+    }finally{OverlayCatalog.DefaultMoves[profile.Id]=defaults;}
+}
+Console.WriteLine($"PASS all {majorCoverage} catalogued major moves: internal callbacks do not add uses; distinct inputs remain separate");
+
 static void Equal(double actual, double expected, string label)
 {
     if (Math.Abs(actual - expected) > 1e-8) throw new Exception($"{label}: {actual} != {expected}");

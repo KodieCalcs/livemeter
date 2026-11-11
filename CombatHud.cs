@@ -43,6 +43,9 @@ sealed class CombatHud
         if (!entries.TryGetValue(owner,out var timeline)) entries[owner] = timeline = new();
         if(Cell("name").Length>0 && timeline.Values.Any(e=>e.LiveAction && e.Name==Cell("name") && Math.Abs(e.T-t)<.05))return;
         if (!timeline.TryGetValue(t,out var entry)) { timeline[t] = entry = new Entry { Owner=owner, T=t }; revision++; }
+        // A first Ultimate bullet can share the root event's exact timestamp.
+        // Keep the activation marker rather than overwriting it with its phase name.
+        if(entry.Name.EndsWith("_ExQTE",StringComparison.Ordinal) && Cell("name").StartsWith(entry.Name+"_",StringComparison.Ordinal))return;
         if (Cell("name").Length > 0 && entry.Name != Cell("name")) { entry.Name = Cell("name"); entry.Early=EarlyInput(entry.Name); revision++; }
     }
     public void Config(string line)
@@ -195,6 +198,8 @@ sealed class CombatHud
         var activeTeam=hits.Select(h=>h.Skill/1000).Concat(hits.Select(h=>OverlayCatalog.Agents.Values.FirstOrDefault(a=>a.Name.Equals(h.Agent,StringComparison.OrdinalIgnoreCase))?.Id ?? 0));
         var allowedMoves=OverlayCatalog.MovesForTeam(activeTeam);
         var count = new Dictionary<string,(string agent,OverlayCatalog.Move move,int n)>();
+        var countedMoves=new HashSet<(string key,string owner,double start)>();
+        var pyroisSequences=new Dictionary<string,Entry>();
         foreach (var profile in hits.Select(h=>h.Skill/1000).Distinct().Where(id=>OverlayCatalog.Agents.ContainsKey(id)).Select(id=>OverlayCatalog.Agents[id]))
             foreach (var move in profile.Major.Where(m=>allowedMoves.Contains(m.Key))) count[move.Key]=(profile.Name,move,0);
         var left=new Dictionary<(string owner,double t),(Entry entry,OverlayCatalog.Skill fallback,Dictionary<int,int> skills)>();
@@ -217,6 +222,27 @@ sealed class CombatHud
             }
             foreach (var move in entry.Hits.Keys.Where(id=>entry.Name!="@ConfigInputStart").Where(OverlayCatalog.MajorById.ContainsKey).Select(id=>OverlayCatalog.MajorById[id]).DistinctBy(m=>m.Key).Where(m=>allowedMoves.Contains(m.Key)))
             {
+                // Internal gameplay notifications split hit attribution, not player activations.
+                bool internalCallback=entry.Name.EndsWith("_BulletTypeDispatcher",StringComparison.Ordinal) || entry.Name.EndsWith("_ApplyMod",StringComparison.Ordinal);
+                var activation=internalCallback
+                    ? timeline.Values.LastOrDefault(e=>e.T<=entry.T && e.Early!=null) ?? entry : entry;
+                int ultimatePhase=entry.Name.IndexOf("_ExQTE_",StringComparison.Ordinal);
+                if(ultimatePhase>=0 && move.Icon=="Ultimate")
+                {
+                    string root=entry.Name[..(ultimatePhase+6)]; // alias_ExQTE
+                    activation=timeline.Values.LastOrDefault(e=>e.Name==root && e.T<=entry.T) ?? activation;
+                }
+                if(move.Icon=="Ultimate")
+                    activation=timeline.Values.LastOrDefault(e=>e.Name=="@UltimateStart" && e.T<=entry.T && entry.T-e.T<10) ?? activation;
+                if(move.Key=="1551:Basic Attack: Celestial Light")
+                {
+                    // Pyrois's final Normal state continues the same EBA (1551007).
+                    // The bullet dispatcher and trailing 1551006 hits are not new sequences.
+                    if(entry.Hits.ContainsKey(1551007) && pyroisSequences.TryGetValue(entry.Owner,out var start)){activation=start;pyroisSequences.Remove(entry.Owner);}
+                    else if(entry.Name=="Pyrois_EnhanceNormal03_BulletTypeDispatcher" && pyroisSequences.TryGetValue(entry.Owner,out start))activation=start;
+                    else if(entry.Name=="Pyrois_Normal")pyroisSequences[entry.Owner]=activation;
+                }
+                if(!countedMoves.Add((move.Key,entry.Owner,activation.T)))continue;
                 string agent = OverlayCatalog.Skills.GetValueOrDefault(move.Ids.FirstOrDefault())?.Agent ?? "";
                 var old=count.GetValueOrDefault(move.Key,(agent,move,0));count[move.Key]=(old.agent,move,old.Item3+1);
             }
