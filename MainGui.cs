@@ -5,6 +5,7 @@ sealed partial class MainForm
     enum AppView { Damage, Buffs, Skills, Battles, Report, Ctl }
     AppView View => (AppView)tabs.Selected;
     readonly GuiNavigation navigation=new();readonly GuiSummary guiSummary=new();readonly GuiDamage guiDamage=new();
+    readonly GuiSidebarAnimation sidebarAnimation=new();
     readonly Pill overviewButton=new("Overview  /  Details"),detailsButton=new("Details"),battleOpen=new("Open report");
     readonly GuiWindowButton guiMinimize=new("—"),guiMaximize=new("□"),guiClose=new("×");
     bool changingGuiChrome;
@@ -40,6 +41,7 @@ sealed partial class MainForm
     bool showDamageDetails,guiReady,guiModalOpen;
     public void SetGuiModalOpen(bool value){guiModalOpen=value;LayoutAll();Invalidate(true);}
     void InitializeGui(){
+        Controls.Add(sidebarAnimation);
         footer.Controls.Add(restartUpdate);GuiTheme.Apply(restartUpdate);restartUpdate.AccessibleName="Install downloaded update and restart LiveMeter";
         Controls.Add(checkUpdates);GuiTheme.Apply(checkUpdates);checkUpdates.AccessibleName="Check for updates";
         foreach(Control c in new Control[]{navigation,guiSummary,guiDamage,overviewButton,detailsButton,battleSearch,battleOpen,ctlPrimary,guiMinimize,guiMaximize,guiClose,pinSwitch,overlaySwitch,overlayV2Switch,ctlViewport})Controls.Add(c);
@@ -95,6 +97,8 @@ sealed partial class MainForm
         if(wide)B(checkUpdates,25,logicalH-52,174,32);
         if(wide){B(guiMinimize,logicalW-178,20,30,28);B(guiMaximize,logicalW-142,20,30,28);B(guiClose,logicalW-106,20,30,28);}else{guiMinimize.Visible=guiMaximize.Visible=guiClose.Visible=false;}
         navigation.Vertical=wide;B(navigation,wide?0:12,wide?118:(View==AppView.Damage?54:45),wide?224:logicalW-12,wide?294:(View==AppView.Damage?33:30));
+        sidebarAnimation.Visible=wide;
+        if(wide)B(sidebarAnimation,72,420,80,80);
         folder.Text="Logs folder";folder.Visible=wide;if(wide)B(folder,logicalW-206,61,168,38);
         foreach(var c in new[]{pin,overlayBtn,overlayV2Btn})c.Visible=false;
         reset.Visible=wide;reset.Text=wide?"Reset live data":"Reset data";reset.GuiBackColor=wide?GuiTheme.Sidebar:GuiTheme.Bg;if(wide)B(reset,25,735,174,38);
@@ -145,7 +149,7 @@ sealed partial class MainForm
         void P(float x,float y,string text,float px,Color color,bool bold=false)=>GuiTheme.PointText(g,text,px,color,new(x*s,y*s),DeviceDpi,bold);
         g.SmoothingMode=SmoothingMode.AntiAlias;using var edge=new Pen(GuiTheme.Border,s);
         if(wide){GuiTheme.Fill(g,R(0,0,224,h),0,GuiTheme.Sidebar);GuiLines.Draw(g,new[]{(224d,0d),(224d,(double)h)},GuiTheme.Border);
-            GuiBrand.Draw(g,R(24,26,34,34));P(70,28,"LiveMeter",22,GuiTheme.Text,true);P(25,90,"COMBAT WORKSPACE",10,GuiTheme.Dim,true);
+            GuiBrand.Draw(g,R(24,26,34,34));P(70,28,"KaysanMeter",20,GuiTheme.Text,true);P(25,90,"COMBAT WORKSPACE",10,GuiTheme.Dim,true);
             GuiLines.Draw(g,new[]{(22d,508d),(202d,508d)},GuiTheme.Border);P(25,532,"DISPLAY",10,GuiTheme.Dim,true);
             GuiTheme.Card(g,R(18,h-180,188,88),Color.FromArgb(29,36,37),10*s,false);P(32,h-166,feedPath.Length>0?"●  Logger connected":"Waiting for logs",13,feedPath.Length>0?GuiTheme.Good:GuiTheme.Dim,true);P(32,h-141,"Watching combat logs",12,GuiTheme.Dim);
             P(25,h-76,$"LiveMeter v{AppUpdate.Current.ToString(3)}",11,GuiTheme.Dim);

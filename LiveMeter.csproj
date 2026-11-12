@@ -6,7 +6,7 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>LiveMeter</AssemblyName>
-    <Version>1.1.9</Version>
+    <Version>1.1.10</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <RootNamespace>LiveMeter</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
@@ -27,6 +27,7 @@
     <Compile Remove="tests/**/*.cs" />
     <EmbeddedResource Include="gui-native\livemeter_gui_raster.dll" LogicalName="gui.raster.dll" />
     <EmbeddedResource Include="gui-brand.png" LogicalName="gui.brand.png" />
+    <EmbeddedResource Include="sidebar-kayoko.gif" LogicalName="sidebar.kayoko.gif" />
     <EmbeddedResource Include="codenames.json" LogicalName="codenames.json" />
     <EmbeddedResource Include="names.json" LogicalName="names.json" />
     <EmbeddedResource Include="ctl.json" LogicalName="ctl.json" />
