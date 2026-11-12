@@ -22,7 +22,7 @@ sealed partial class MainForm : Form, IBackdrop
     string earlyCapturePath = "";
     readonly Hero hero = new();
     readonly Segment tabs = new("Damage", "Buff uptime", "Skills", "Battles", "Report", "CTL");
-    readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top"), overlayBtn = new("Overlay"), overlayV2Btn = new("Overlay V2"), backToLive = new("Back to live");
+    readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top"), overlayBtn = new("Buff Overlay"), overlayV2Btn = new("Overlay V2"), backToLive = new("Back to live");
     readonly Field filter = new("Filter by buff or character");
     readonly Pill allBuffs = new("All holders and system buffs") { Toggle = true };
     readonly Table damage, buffs, skills, battles;

@@ -11,7 +11,7 @@ sealed partial class MainForm
     bool changingGuiChrome;
     readonly Pill ctlPrimary=new("Apply · level 60"){Primary=true};
     readonly Field battleSearch=new("Search by team or enemy");
-    readonly GuiSwitch pinSwitch=new("Pin on top"),overlaySwitch=new("Overlay"),overlayV2Switch=new("Overlay V2");
+    readonly GuiSwitch pinSwitch=new("Pin on top"),overlaySwitch=new("Buff Overlay"),overlayV2Switch=new("Overlay V2");
     readonly GuiScrollHost ctlViewport=new(){BorderStyle=BorderStyle.None};
     readonly Pill checkUpdates=new("Check for updates"){Enabled=false};
     readonly Pill restartUpdate=new("Restart now to apply"){GuiPlain=true,GuiPlainSize=11,GuiPlainColor=GuiTheme.Accent,Visible=false};
