@@ -66,6 +66,7 @@ sealed class Engine
     readonly CombatHud hud = new();
     bool hudCaptureActive = true;
     public void SetHudCaptureActive(bool active) { lock(Gate) hudCaptureActive=active; }
+    public bool LiveBuffsActive { get { lock (Gate) return hudCaptureActive && !Frozen && FirstHit >= 0; } }
     public void AnimationEvent(string line) { lock (Gate) hud.Event(line); }
     public void HitConfig(string line) { lock (Gate) { resultFeed.Config(line); hud.Config(line); } }
     public object HudEvidence() { lock (Gate) return hud.Evidence(); }
@@ -108,6 +109,7 @@ sealed class Engine
     public long FeedRows, StateRows;
     readonly Dictionary<(string holder, string name), Buff> buffs = new();
     readonly Dictionary<string, (Buff buff, double start)> open = new();
+    readonly Dictionary<string, (double capture, double remaining, bool running)> buffTimers = new();
     readonly Dictionary<string, string> abilityOf = new(); // modifier instance -> the set ability it belongs to (state.tsv modN rows)
     static readonly Regex noise = new(@"^(__|Check|AFK|WalkToRun|Reflect|Default)", RegexOptions.Compiled);
     public double Window = 10;
@@ -119,7 +121,7 @@ sealed class Engine
             FirstHit = -1; LastT = 0; WallAtLastT = 0; ActiveSecs = 0; LastDmgT = -1; FeedRows = StateRows = 0; TakenTotal = 0;
             Agents.Clear(); Team.Damage = Team.Daze = Team.Buildup = 0; Team.Hits = Team.Crits = 0;
             Team.Recent.Clear(); Team.Skills.Clear();timelineRows=-1;timelineClock=-1;timelineAt=-1000;timelineCache=Array.Empty<(double,double)>();
-            EntityName.Clear(); pending.Clear(); Taken.Clear(); Enemies.Clear(); buffs.Clear(); open.Clear(); abilityOf.Clear();
+            EntityName.Clear(); pending.Clear(); Taken.Clear(); Enemies.Clear(); buffs.Clear(); open.Clear(); buffTimers.Clear(); abilityOf.Clear();
             firstDamageCapture = lastDamageCapture = -1;
             lastObservedCapture = 0;
             clock.Clear();
@@ -211,6 +213,16 @@ sealed class Engine
         if (kind.SequenceEqual("modA") || kind.SequenceEqual("modD") || kind.SequenceEqual("modN") || kind.SequenceEqual("modT") || kind.SequenceEqual("swin") || kind.SequenceEqual("swin_live") || kind.SequenceEqual("parry_live") || kind.SequenceEqual("identity_live") || kind.SequenceEqual("config_live") || kind.SequenceEqual("ultimate_live") || kind.SequenceEqual("action_live") || kind.SequenceEqual("ztag"))
             lock (Gate) hud.State(line.Split('\t'));
         bool attach = kind.SequenceEqual("modA"), detach = kind.SequenceEqual("modD");
+        if (kind.SequenceEqual("modT"))
+        {
+            // Logger's native modifier timer: c=duration, i0=running, f0=remaining seconds.
+            var timer = line.Split('\t');
+            if (timer.Length > 11 && double.TryParse(timer[5], NumberStyles.Float, CultureInfo.InvariantCulture, out var duration) && double.IsFinite(duration) && duration > 0 &&
+                double.TryParse(timer[9], NumberStyles.Float, CultureInfo.InvariantCulture, out var remaining) && double.IsFinite(remaining))
+                lock (Gate) if (open.ContainsKey(timer[2].ToLowerInvariant()))
+                    buffTimers[timer[2].ToLowerInvariant()] = (D(timer[0]) / 1000, Math.Max(0, remaining), timer[7] != "0");
+            return;
+        }
         if (kind.SequenceEqual("modN"))
         {
             // the ability a modifier belongs to: a disc set's buffs all share generic modifier names, so this is what tells them apart
@@ -229,11 +241,12 @@ sealed class Engine
             if (attach)
             {
                 if (open.ContainsKey(self)) return;
+                buffTimers.Remove(self);
                 if (abilityOf.TryGetValue(f[2].ToLowerInvariant(), out var ability)) name = name == "__DEFAULT_MODIFIER" ? ability : ability + " " + name;
                 if (!buffs.TryGetValue((holder, name), out var b)) buffs[(holder, name)] = b = new Buff { Holder = holder, Name = name };
                 b.Applications++; open[self] = (b, t); b.Peak = Math.Max(b.Peak, open.Values.Count(o => o.buff == b));
             }
-            else if (open.Remove(self, out var o)) o.buff.Done.Add((o.start, t));
+            else if (open.Remove(self, out var o)) { o.buff.Done.Add((o.start, t)); buffTimers.Remove(self); }
         }
     }
 
@@ -283,11 +296,14 @@ sealed class Engine
         }
     }
 
-    public (double now, double fight, List<DamageRow> rows) Damage()
+    public (double now, double fight, List<DamageRow> rows) Damage(bool recordedClockOnly = false)
     {
         lock (Gate)
         {
-            double now = Now(), fight = FirstHit < 0 ? 0 : Math.Max(0.001, FightTime(now));
+            // Post-battle animation/state callbacks can continue after simulation updates stop.
+            // DPS uses recorded world time, never extrapolates those callbacks into extra fight time.
+            double now = recordedClockOnly && clock.Available && !Frozen ? Math.Max(clock.Latest, lastDamageCapture >= 0 ? clock.Map(lastDamageCapture) : clock.Latest) : Now();
+            double fight = FirstHit < 0 ? 0 : Math.Max(0.001, FightTime(now));
             var list = new List<DamageRow>();
             foreach (var a in Agents.Values.Concat(new[] { Team }).Where(a => a.Damage > 0 || a == Team && Team.Hits > 0))
             {
@@ -328,7 +344,10 @@ sealed class Engine
         }
     }
 
-    public sealed record SetPart(string Agent, string Set, string Part, double Pct, bool Active, int Stacks, int Peak);
+    public sealed record SetPart(string Agent, string Set, string Part, double Pct, bool Active, int Stacks, int Peak)
+    {
+        public double? Remaining { get; init; }
+    }
 
     // What each set's buffs do, from each set's own description and the stats seen in combat logs. A buff is found by the set it belongs to
     // and its modifier name with the set's number and punctuation removed (the live feed only carries those names).
@@ -345,21 +364,26 @@ sealed class Engine
         [(316, "addeddamageratiomodifier")] = "Squad DMG +15% (12 s)",
         [(319, "abilityaddeddamageratiomodifier")] = "Squad DMG +15% (10 s)",
         [(319, "perfectaidlistener")] = "Assist trigger",
+        [(324, "buffmodifiereffect")] = "ATK +28% while enemy is Shocked",
+        [(324, "buffmodifierprovider")] = "Shock condition trigger",
         [(326, "debuffmodifier")] = "DMG +35% on target (12 s)",
         [(326, "listenermodifier")] = "Assault trigger",
-        [(327, "listenermodifier")] = "Crit Rate +12% (15 s)",
+        [(327, "listenermodifier")] = "Freeze condition trigger",
+        [(327, "addedbaseattackratiomodifier")] = "Crit Rate +12% (15 s)",
         [(327, "addedcriticaldamagemodifier")] = "Crit DMG +30% (Anomaly Mastery 115+)",
         [(328, "stackcounttimermodifier")] = "Astral stacks (15 s)",
         [(328, "addeddamageratiomodifier")] = "DMG +8% per Astral stack",
         [(328, "listenermodifier")] = "Astral trigger",
-        [(330, "listenermodifier")] = "AP +45, Ether DMG +25% (8 s)",
+        [(330, "listenermodifier")] = "EX Special trigger",
+        [(330, "protectmodifier")] = "Duplicate prevention trigger",
         [(330, "elementmysterymodifier")] = "AP +45 (8 s)",
         [(330, "etherdamagemodifier")] = "Ether DMG +25% (8 s)",
         [(331, "buffmodifier")] = "Crit Rate +4% per stack (15 s)",
         [(331, "skipdefbuffmodifier")] = "Sheer DMG +10% (3 stacks)",
         [(332, "uniquebuffmodifier")] = "Squad Crit DMG +15% (15 s)",
         [(332, "uniquebuffmodifierextra")] = "Crit DMG +15% more (CR 50%+)",
-        [(333, "buffmodifier")] = "Basic Attack DMG +20% (25 s)",
+        [(333, "")] = "Basic Attack DMG +20%",
+        [(333, "buffmodifier")] = "Basic Attack DMG +20% more (25 s)",
         [(334, "uniquebuffmodifier")] = "Squad DMG +18% (25 s)",
         [(335, "applycriticaldeltamodifier01")] = "Crit Rate +10%, ATK +10% (30 s)",
         [(335, "criticaldeltamodifier01")] = "Crit Rate +10% (in Ether Veil)",
@@ -374,8 +398,30 @@ sealed class Engine
         [(339, "suitelementmysterybuff")] = "AP +25 per EX (40 s)",
         [(341, "suitlimitedbuff")] = "Anomaly DMG +15% (15 s)",
         [(341, "suitpermanentbuff")] = "AP +50",
-        [(342, "critbuff")] = "Crit Rate +8/16% (DEF 1000/1800)",
+        [(342, "critbuff")] = "Crit Rate +16% (DEF 1800+)",
+        [(342, "critbufflow")] = "Crit Rate +8% (DEF 1000-1799)",
         [(342, "")] = "DMG +15%",
+        [(311, "")] = "Chain/Ultimate DMG +20%",
+        [(315, "damagetakeratiomodifiercontroller")] = "Damage reduction cooldown trigger",
+        [(315, "damagetakeratiomodifiereffect")] = "DMG taken -40% (2.5 s)",
+        [(318, "addeddamageratiomodifier")] = "Fire DMG +15%",
+        [(318, "addeddamageratiomodifierelec")] = "Electric DMG +15%",
+        [(318, "addeddamageratiomodifierexsp01")] = "EX Special/Assist DMG +20% off-field",
+        [(318, "addeddamageratiomodifierexsp02")] = "EX Special/Assist DMG +20% (5 s)",
+        [(318, "addeddamageratiomodifierexsp02cd")] = "Switch-in cooldown trigger",
+        [(322, "criticaldeltamodifier")] = "Crit Rate +28% after hitting Burning enemy (8 s)",
+        [(323, "propmodifier")] = "Crit DMG +20%",
+        [(323, "addeddamageratiomodifiersuitability")] = "Crit DMG +5.5% per stack (8 s)",
+        [(323, "listenermodifier")] = "Corruption trigger",
+        [(325, "")] = "Basic/Dash Attack DMG +20%",
+        [(325, "addeddamageratiomodifier")] = "Basic/Dash Attack DMG +20% more (12 s)",
+        [(325, "listenermodifier")] = "Freeze condition trigger",
+        [(329, "atkcriticaldamagemodifier")] = "ATK +4%, Crit Rate +4% per stack (15 s)",
+        [(329, "chainattacklistenermodifier")] = "Chain Attack trigger",
+        [(329, "rushatklistenermodifier")] = "Dash Attack trigger",
+        [(340, "atkupmodifier")] = "ATK +10% after EX Special/Ultimate (30 s)",
+        [(340, "criticaldamagemdf")] = "Crit DMG +30% (Ether agent)",
+        [(343, "")] = "Crit Rate +12%; Fire Sheer DMG ignores 16% DEF",
         [(344, "uniquesharpbuffmodifier")] = "Squad Sharp DMG +8% (25 s)",
         [(344, "critthresholdmodifier")] = "Crit DMG +30%, Daze +5% (CR 50%+)",
     };
@@ -391,11 +437,13 @@ sealed class Engine
 
     static string PartLabel(int set, string buff)
     {
+        if (buff == "Suit_Ability_50431901") return "Shield strength +15%";
         var key = PartKey(buff);
+        if (key.Length == 0 && set is 310 or 313 or 314 or 315 or 316 or 318 or 319 or 322 or 323 or 324 or 326 or 327 or 328 or 329 or 330 or 331 or 332 or 334 or 335 or 336 or 337 or 338 or 339 or 340 or 341 or 344) return "Set condition trigger";
         if (partNames.TryGetValue((set, key), out var exact)) return exact;
-        foreach (var kv in partNames) if (kv.Key.set == set && kv.Key.key.Length > 0 && key.StartsWith(kv.Key.key)) return kv.Value;
+        foreach (var kv in partNames.OrderByDescending(kv => kv.Key.key.Length)) if (kv.Key.set == set && kv.Key.key.Length > 0 && key.StartsWith(kv.Key.key)) return kv.Value;
         if (key.Length == 0) return "Set effect";
-        return Regex.Replace(Regex.Replace(buff.StartsWith("Suit_Ability_", StringComparison.Ordinal) ? buff[(buff.IndexOf(' ') + 1)..] : buff, @"504\d{5}|_", " "), @"(?<=[a-z])(?=[A-Z])", " ").Trim();
+        return "Unidentified set bonus";
     }
 
     /// <summary>Every modifier a disc set attaches to each character, one row each: whether it is up now, its uptime, and its stacks (now / most at once).</summary>
@@ -420,6 +468,16 @@ sealed class Engine
         return d;
     }
 
+    double? BuffRemaining(Buff buff)
+    {
+        var timers = open.Where(o => o.Value.buff == buff).Select(o =>
+            buffTimers.TryGetValue(o.Key, out var timer)
+                ? (double?)Math.Max(0, timer.remaining - (timer.running ? Math.Max(0, Now() - clock.Map(timer.capture)) : 0)) : null)
+            .Where(t => t.HasValue).ToList();
+        // Stacks can expire independently: show the next observed stack expiry.
+        return timers.Count > 0 ? timers.Min() : null;
+    }
+
     public List<SetPart> SetUptimes()
     {
         var rows = Buffs(true, ""); // includes buffs a set puts on the enemy
@@ -433,7 +491,7 @@ sealed class Engine
                 int now = open.Values.Count(o => o.buff == b), set = int.Parse(m.Groups[1].Value);
                 var label = PartLabel(set, r.Buff);
                 if (label.StartsWith("Trigger cooldown", StringComparison.Ordinal) || label.EndsWith(" trigger", StringComparison.Ordinal)) continue; // cooldowns and triggers are not buffs: an uptime means nothing for them
-                items.Add((new SetPart(Agents.ContainsKey(r.Holder) ? r.Holder : "Enemy", ReportData.SetName(set), label, r.UptimePct, now > 0, now, Math.Max(b.Peak, now)), b, PartKey(r.Buff), set));
+                items.Add((new SetPart(Agents.ContainsKey(r.Holder) ? r.Holder : "Enemy", ReportData.SetName(set), label, r.UptimePct, now > 0, now, Math.Max(b.Peak, now)) { Remaining = BuffRemaining(b) }, b, PartKey(r.Buff), set));
             }
             // alternatives for one effect: the primary's row shows the time any of them is up, and an alternative that has nothing else to show is dropped
             double now0 = Now(), upTo = LastDmgT >= 0 ? Math.Min(now0, LastDmgT + IdleGap) : now0, from = FirstHit < 0 ? 0 : FirstHit, span = upTo - from;
@@ -459,7 +517,7 @@ sealed class Engine
         res = res.Where(r => r.Part != "Set effect" || !res.Any(o => o.Agent == r.Agent && o.Set == r.Set && o.Part != "Set effect")).ToList();
         // a buff the whole squad receives is held by every character: show it once, under "Squad", instead of under each of them
         res = res.GroupBy(r => (r.Set, r.Part)).SelectMany(g => g.Select(x => x.Agent).Distinct().Count() < 2 ? g.AsEnumerable()
-            : new[] { new SetPart("Squad", g.Key.Set, g.Key.Part, g.Max(x => x.Pct), g.Any(x => x.Active), g.Max(x => x.Stacks), g.Max(x => x.Peak)) }).ToList();
+            : new[] { new SetPart("Squad", g.Key.Set, g.Key.Part, g.Max(x => x.Pct), g.Any(x => x.Active), g.Max(x => x.Stacks), g.Max(x => x.Peak)) { Remaining = g.Where(x => x.Active).Select(x => x.Remaining).Where(t => t.HasValue).DefaultIfEmpty(null).Min() } }).ToList();
         return res.OrderBy(r => r.Agent).ThenBy(r => r.Set).ThenBy(r => r.Part).ToList();
     }
 

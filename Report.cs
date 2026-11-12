@@ -88,6 +88,8 @@ sealed class ReportData
         static string Norm(string s) => new string(s.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
         string n = Norm(name);
         foreach (var kv in agents) if (Norm(kv.Value.name) == n) return kv.Key;
+        // Native animator names (e.g. Pheony for Phoenix) share the catalog's verified avatar identity.
+        foreach (var alias in OverlayCatalog.AnimatorAliases) if (Norm(alias.Key) == n && agents.ContainsKey(alias.Value)) return alias.Value;
         // the game's own names sometimes differ in spacing or length (YiXuan / Yi Xuan, Hugo / Hugo Vlad)
         foreach (var kv in agents) { var m = Norm(kv.Value.name); if (n.Length >= 4 && m.Length >= 4 && (m.StartsWith(n) || n.StartsWith(m))) return kv.Key; }
         return 0;

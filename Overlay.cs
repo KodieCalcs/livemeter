@@ -1,168 +1,112 @@
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+
 namespace LiveMeter;
 
-using System.Drawing.Drawing2D;
-using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
-
-/// <summary>
-/// A small always-on-top window for playing with: team DPS, each character's DPS, total damage, and how long each
-/// character's disc set bonus was up. Drag it anywhere; right-click or the x closes it.
-/// </summary>
+/// <summary>Bottom-center damage and disc-buff HUD sharing V2's rendering and capture behavior.</summary>
 sealed class Overlay : Form
 {
     readonly Func<Engine> source;
-    readonly System.Windows.Forms.Timer timer = new() { Interval = 100 };
-    List<Engine.DamageRow> rows = new();
-    List<Engine.SetPart> sets = new();
-    double teamDps, teamDamage, fight;
-    Point dragFrom; bool dragging, closeHot;
-    Rectangle closeRect;
-
+    readonly System.Windows.Forms.Timer timer=new(){Interval=100};
+    readonly Rectangle initialArea;
+    List<Engine.SetPart> sets=new();
+    double teamDps,teamDamage;
+    bool dragging,moved,hover;
+    Point dragFrom;
+    int scroll;
+    string lastFrameKey;
+    const int BaseWidth=600,RowHeight=44;
+    Screen Display=>moved?Screen.FromControl(this):Screen.FromRectangle(initialArea);
+    float HudScale=>Display.Bounds.Width/2048f;
+    Rectangle Area=>Display.WorkingArea;
+    int VisibleBuffRows=>Math.Max(1,Math.Min((sets.Count+1)/2,(int)(Area.Height/HudScale*.65-60)/RowHeight));
+    internal static Point BottomCenter(Rectangle area,Size size,int margin)=>new(area.Left+(area.Width-size.Width)/2,Math.Max(area.Top,area.Bottom-size.Height-margin));
     public event Action Closed2;
-
-    public Overlay(Func<Engine> source)
+    public Overlay(Func<Engine> source,Rectangle? area=null)
     {
-        this.source = source;
-        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
-        AutoScaleMode = AutoScaleMode.None; DoubleBuffered = true; BackColor = Color.FromArgb(24, 24, 26); Opacity = 0.93;
-        Text = "Live damage meter overlay";
-        timer.Tick += (_, _) => Tick(); timer.Start();
-        Tick();
-        FormClosed += (_, _) => { timer.Stop(); Closed2?.Invoke(); };
+        this.source=source;initialArea=area??Screen.PrimaryScreen.WorkingArea;
+        FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;
+        Text="LiveMeter — damage and buff overlay";
+        timer.Tick+=(_,_)=>Tick();
+        FormClosed+=(_,_)=>{timer.Stop();Closed2?.Invoke();};
+        Tick(false);
     }
-
-    protected override bool ShowWithoutActivation => true; // clicking the game must keep working; the overlay never steals focus
+    protected override bool ShowWithoutActivation=>true;
+    protected override CreateParams CreateParams {get{var p=base.CreateParams;p.ExStyle|=0x80000|0x08000000;p.ExStyle&=~0x80;return p;}}
     protected override void OnShown(EventArgs e)
     {
-        SetWindowLongPtr(Handle, -20, (IntPtr)(GetWindowLongPtr(Handle, -20).ToInt64() & ~0x08000000L));
-        base.OnShown(e);
+        SetWindowLongPtr(Handle,-20,(IntPtr)(GetWindowLongPtr(Handle,-20).ToInt64()&~0x08000000L));
+        base.OnShown(e);Tick();timer.Start();
     }
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
-    protected override void WndProc(ref Message m)
+    protected override void WndProc(ref Message m){if(m.Msg==0x21){m.Result=(IntPtr)3;return;}base.WndProc(ref m);}
+    void Tick(bool present=true)
     {
-        if (m.Msg == 0x21) { m.Result = (IntPtr)3; return; } // WM_MOUSEACTIVATE / MA_NOACTIVATE
-        base.WndProc(ref m);
-    }
-    protected override CreateParams CreateParams
-    {
-        get { var p = base.CreateParams; p.ExStyle |= 0x08000000; p.ExStyle &= ~0x80; return p; } // Protect initial Show; clear NOACTIVATE in OnShown for WGC.
-    }
-
-    float S => DeviceDpi / 96f;
-    Font F(float pt, FontStyle st = FontStyle.Regular, bool display = false) => Theme.Font(pt, st, DeviceDpi, display);
-    const int Width0 = 340;
-
-    void Tick()
-    {
-        var eng = source();
-        var (_, f, all) = eng.Damage();
-        var team = all.FirstOrDefault(r => r.Name == "Team");
-        var chars = all.Where(r => r.Name != "Team" && !r.Name.StartsWith("Counter") && !r.Name.StartsWith("#") && !r.Name.StartsWith("Anomalies") && !r.Name.EndsWith("(Bangboo)")).OrderByDescending(r => r.Damage).ToList();
-        var s = eng.SetUptimes();
-        double td = team?.Dps ?? 0, tdmg = team?.Damage ?? 0;
-        bool changed = chars.Count != rows.Count || s.Count != sets.Count || Math.Abs(td - teamDps) > 0.5 || Math.Abs(tdmg - teamDamage) > 0.5 || chars.Zip(rows).Any(p => Math.Abs(p.First.Dps - p.Second.Dps) > 0.5 || p.First.Name != p.Second.Name)
-            || s.Zip(sets).Any(p => Math.Abs(p.First.Pct - p.Second.Pct) > 0.05 || p.First.Active != p.Second.Active || p.First.Stacks != p.Second.Stacks);
-        rows = chars; sets = s; teamDps = td; teamDamage = tdmg; fight = f;
-        int h = HeightFor();
-        if (h != Height) { Height = h; ApplyShape(); changed = true; }
-        if (changed) Invalidate();
-    }
-
-    int HeightFor()
-    {
-        float s = S;
-        float h = 14 + 52 + 6 + 20 + Math.Max(1, rows.Count) * 24 + 8;
-        if (sets.Count > 0) h += 8 + 18 + sets.Count * 20 + sets.Select(p => (p.Agent, p.Set)).Distinct().Count() * 24;
-        return (int)((h + 12) * s);
-    }
-
-    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Width = (int)(Width0 * S); Height = HeightFor(); ApplyShape(); }
-    protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); Width = (int)(Width0 * S); Height = HeightFor(); ApplyShape(); Invalidate(); }
-    protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); ApplyShape(); }
-
-    void ApplyShape()
-    {
-        using var p = Theme.Round(new RectangleF(0, 0, Width, Height), 14 * S);
-        var old = Region; Region = new Region(p); old?.Dispose();
-    }
-
-    static string N(double v) => v >= 1e6 ? (v / 1e6).ToString("0.00") + "M" : v >= 1e4 ? (v / 1e3).ToString("0.0") + "k" : v.ToString("N0");
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var g = e.Graphics; float s = S; int W = Width;
-        g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(BackColor);
-        using (var lg = new LinearGradientBrush(new Rectangle(0, 0, W, (int)(80 * s)), Theme.White(18), Theme.White(0), 90f)) g.FillRectangle(lg, 0, 0, W, (int)(80 * s));
-        int pad = (int)(16 * s), y = (int)(14 * s);
-
-        // team DPS: the one big number
-        Theme.Draw(g, "TEAM DPS", F(8f, FontStyle.Bold), Theme.Faint, new Rectangle(pad, y, W / 2, (int)(14 * s)));
-        Theme.Draw(g, fight > 0 ? N(teamDps) : "-", F(30f, FontStyle.Bold, true), Theme.Text, new Rectangle(pad - 1, y + (int)(12 * s), W - pad * 2, (int)(42 * s)));
-        closeRect = new Rectangle(W - pad - (int)(14 * s), y - (int)(4 * s), (int)(18 * s), (int)(18 * s));
-        if (closeHot) Theme.Draw(g, "×", F(13f), Theme.Dim, closeRect, true);
-        // total damage, right-aligned beside the big number
-        Theme.Draw(g, "TOTAL DAMAGE", F(8f, FontStyle.Bold), Theme.Faint, new Rectangle(W / 2, y + (int)(22 * s), W / 2 - pad, (int)(14 * s)), true);
-        Theme.Draw(g, N(teamDamage), F(14f, FontStyle.Bold), Theme.Text, new Rectangle(W / 2, y + (int)(36 * s), W / 2 - pad, (int)(22 * s)), true);
-        y += (int)(66 * s);
-
-        using (var pen = new Pen(Theme.White(22), 1f)) g.DrawLine(pen, pad, y, W - pad, y);
-        y += (int)(8 * s);
-
-        // each character
-        double top = rows.Select(r => r.Dps).DefaultIfEmpty(1).Max();
-        if (rows.Count == 0) Theme.Draw(g, "Waiting for the first hit", F(9.5f), Theme.Faint, new Rectangle(pad, y, W - pad * 2, (int)(24 * s)));
-        foreach (var r in rows)
+        var engine=source();
+        if (!engine.LiveBuffsActive)
         {
-            var c = Theme.For(r.Name); var line = new Rectangle(pad, y, W - pad * 2, (int)(22 * s));
-            float bw = top > 0 ? (float)(r.Dps / top) * line.Width : 0;
-            Theme.Fill(g, new RectangleF(line.X, line.Y, Math.Max(2, bw), line.Height), 6 * s, Theme.A(c, 46));
-            Theme.Fill(g, new RectangleF(line.X, line.Y + 4 * s, 3 * s, line.Height - 8 * s), 1.5f * s, c);
-            Theme.Draw(g, r.Name, F(9.5f, FontStyle.Bold), Theme.Text, new Rectangle(line.X + (int)(10 * s), line.Y, line.Width - (int)(90 * s), line.Height));
-            Theme.Draw(g, N(r.Dps), F(9.5f, FontStyle.Bold), Theme.Text, new Rectangle(line.Right - (int)(80 * s), line.Y, (int)(74 * s), line.Height), true);
-            y += (int)(24 * s);
-        }
-
-        // disc set bonuses: per character and set, every part with whether it is up now, its uptime and its stacks
-        if (sets.Count > 0)
-        {
-            y += (int)(8 * s);
-            Theme.Draw(g, "DISC SET BONUSES", F(8f, FontStyle.Bold), Theme.Faint, new Rectangle(pad, y, W - pad * 2, (int)(14 * s)));
-            y += (int)(18 * s);
-            foreach (var grp in sets.GroupBy(p => (p.Agent, p.Set)))
+            // Clear the layered surface, while keeping the timer/window ready for the next fight.
+            if (present && !IsDisposed && lastFrameKey != "inactive")
             {
-                var c = grp.Key.Agent == "Squad" ? Theme.Dim : Theme.For(grp.Key.Agent);
-                Theme.Fill(g, new RectangleF(pad, y + 6 * s, 8 * s, 8 * s), 4 * s, c);
-                Theme.Draw(g, grp.Key.Agent, F(9f, FontStyle.Bold), Theme.Text, new Rectangle(pad + (int)(14 * s), y, (int)(92 * s), (int)(20 * s)));
-                Theme.Draw(g, grp.Key.Set, F(9f), Theme.Dim, new Rectangle(pad + (int)(106 * s), y, W - pad * 2 - (int)(106 * s), (int)(20 * s)));
-                y += (int)(20 * s);
-                foreach (var p in grp)
-                {
-                    float dx = pad + 14 * s, dy = y + 7 * s;
-                    if (p.Active) { Theme.Fill(g, new RectangleF(dx, dy, 8 * s, 8 * s), 4 * s, Theme.Good); }
-                    else { using var pen = new Pen(Theme.Faint, 1.2f); g.DrawEllipse(pen, dx + 0.5f, dy + 0.5f, 7 * s, 7 * s); }
-                    Theme.Draw(g, p.Part, F(9f), p.Active ? Theme.Text : Theme.Dim, new Rectangle(pad + (int)(30 * s), y, W - pad * 2 - (int)(30 * s) - (int)(96 * s), (int)(20 * s)));
-                    if (p.Peak > 1) Theme.Draw(g, $"x{p.Stacks}/{p.Peak}", F(9f, FontStyle.Bold), p.Stacks > 0 ? Theme.Warn : Theme.Faint, new Rectangle(W - pad - (int)(96 * s), y, (int)(44 * s), (int)(20 * s)), true);
-                    Theme.Draw(g, p.Pct.ToString("0") + "%", F(9.5f, FontStyle.Bold), p.Active ? Theme.Good : Theme.Dim, new Rectangle(W - pad - (int)(48 * s), y, (int)(48 * s), (int)(20 * s)), true);
-                    y += (int)(20 * s);
-                }
-                y += (int)(4 * s);
+                using var blank=new Bitmap(Math.Max(1,Width),Math.Max(1,Height),PixelFormat.Format32bppPArgb);
+                if(OverlayV2.PresentFrame(this,blank))lastFrameKey="inactive";else timer.Stop();
             }
+            return;
         }
-        using var rim = new Pen(Theme.White(30), 1f); using var path = Theme.Round(new RectangleF(0.5f, 0.5f, W - 1, Height - 1), 14 * S); g.DrawPath(rim, path);
+        var (_,_,all)=engine.Damage(recordedClockOnly:true);var team=all.FirstOrDefault(r=>r.Name=="Team");
+        sets=engine.SetUptimes();teamDps=team?.Dps??0;teamDamage=team?.Damage??0;
+        int height=60+Math.Max(1,VisibleBuffRows)*RowHeight;
+        Size=new((int)(BaseWidth*HudScale),(int)(height*HudScale));
+        if(!moved)Location=BottomCenter(Area,Size,(int)(28*HudScale));
+        else Location=new(Math.Clamp(Left,Area.Left,Math.Max(Area.Left,Area.Right-Width)),Math.Clamp(Top,Area.Top,Math.Max(Area.Top,Area.Bottom-Height)));
+        scroll=Math.Clamp(scroll,0,Math.Max(0,(sets.Count+1)/2-VisibleBuffRows));
+        string key=$"{Size}|{hover}|{scroll}|{N(teamDps)}|{N(teamDamage)}|"+string.Join(';',sets.Select(b=>$"{b.Agent}:{b.Set}:{b.Part}:{b.Active}:{b.Stacks}:{b.Peak}:{b.Remaining?.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)}"));
+        if(present&&!IsDisposed&&key!=lastFrameKey){using var frame=RenderFrame(sets,teamDps,teamDamage,HudScale,Size,hover,scroll,VisibleBuffRows);if(OverlayV2.PresentFrame(this,frame))lastFrameKey=key;else timer.Stop();}
     }
-
-    protected override void OnMouseMove(MouseEventArgs e)
+    internal static Bitmap RenderFrame(IReadOnlyList<Engine.SetPart> sets,double dps,double damage,float scale,Size size,bool controls,int scroll=0,int visibleRows=99)
     {
-        bool hot = closeRect.Contains(e.Location);
-        if (hot != closeHot) { closeHot = hot; Invalidate(closeRect); }
-        if (dragging) Location = new Point(Location.X + e.X - dragFrom.X, Location.Y + e.Y - dragFrom.Y);
+        var bitmap=new Bitmap(size.Width,size.Height,PixelFormat.Format32bppPArgb);
+        using var g=Graphics.FromImage(bitmap);g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(scale,scale);
+        var cyan=Color.FromArgb(108,202,255);var dim=Color.FromArgb(160,166,180);
+        void Label(string text,float pt,Color color,RectangleF box,bool right=false,bool display=true)=>OverlayV2.DrawHudLabel(g,text,pt,color,box,right,display);
+        void Card(RectangleF box){using var path=Theme.Round(box,10);using var bg=new LinearGradientBrush(box,Color.FromArgb(165,20,19,21),Color.FromArgb(145,20,19,21),LinearGradientMode.Horizontal);g.FillPath(bg,path);}
+        if(controls){Card(new(0,0,BaseWidth,23));Label("BUFFS · drag · wheel to scroll",8,Color.Silver,new(12,0,420,23),display:false);Label("×",14,Color.White,new(BaseWidth-30,0,24,23),display:false);}
+        const float headerWidth=360,headerX=(BaseWidth-headerWidth)/2f;
+        Card(new(headerX,24,headerWidth,28));Label("TEAM DPS",9,dim,new(headerX+10,24,65,28));Label(N(dps),16,cyan,new(headerX+78,24,95,28));Label("TOTAL",9,dim,new(headerX+190,24,45,28));Label(N(damage),16,cyan,new(headerX+240,24,110,28),true);
+        if(sets.Count==0){Card(new(0,60,BaseWidth,40));Label("Waiting for disc set buffs",11,dim,new(12,60,BaseWidth-24,40));}
+        for(int i=scroll*2;i<Math.Min(sets.Count,(scroll+visibleRows)*2);i++){
+            var buff=sets[i];float x=(i%2)*304,y=60+(i/2-scroll)*RowHeight;Card(new(x,y,296,40));
+            Portrait(g,buff.Agent,new(x+6,y+6,28,28));
+            Label(buff.Agent+" � "+buff.Set,8,dim,new(x+42,y+1,192,16),display:false);
+            // Timers get their own stable position instead of lengthening the effect description.
+            Label(BuffEffect(buff.Part),10,buff.Active?cyan:dim,new(x+42,y+16,buff.Peak>1?196:246,23));
+            if(buff.Active && buff.Remaining is double remaining)
+                Label(remaining.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+"s",10,cyan,new(x+239,y,49,21),true);
+            else {using var dot=new SolidBrush(buff.Active?Color.FromArgb(103,232,190):Color.FromArgb(100,105,115));g.FillEllipse(dot,x+279,y+6,5,5);}
+            if(buff.Peak>1)Label($"�{buff.Stacks}/{buff.Peak}",12,buff.Active?cyan:dim,new(x+242,y+17,46,21),true);
+        }
+        return bitmap;
     }
-    protected override void OnMouseDown(MouseEventArgs e)
+    internal static string BuffEffect(string description)
     {
-        if (e.Button == MouseButtons.Right || (e.Button == MouseButtons.Left && closeRect.Contains(e.Location))) { Close(); return; }
-        if (e.Button == MouseButtons.Left) { dragging = true; dragFrom = e.Location; }
+        var label=System.Text.RegularExpressions.Regex.Replace(description,@"(?:, )?\b\d+(?:\.\d+)? s(?=\))","");
+        return System.Text.RegularExpressions.Regex.Replace(label,@"\s*\(\s*\)","");
     }
-    protected override void OnMouseUp(MouseEventArgs e) => dragging = false;
-    protected override void OnMouseLeave(EventArgs e) { if (closeHot) { closeHot = false; Invalidate(); } }
+    static void Portrait(Graphics g,string agent,RectangleF box)
+    {
+        using var shape=new GraphicsPath();shape.AddEllipse(box);var state=g.Save();g.SetClip(shape);
+        var image=Portraits.For(agent);if(image!=null)g.DrawImage(image,box);else{using var fill=new SolidBrush(Color.FromArgb(55,51,60));g.FillEllipse(fill,box);}
+        g.Restore(state);using var rim=new Pen(Color.FromArgb(75,68,80),2);g.DrawEllipse(rim,box);
+    }
+    static string N(double value)=>value>=1e6?(value/1e6).ToString("0.00")+"M":value>=1e4?(value/1e3).ToString("0.0")+"K":value.ToString("N0");
+    protected override void OnMouseEnter(EventArgs e){hover=true;Tick();base.OnMouseEnter(e);}
+    protected override void OnMouseLeave(EventArgs e){if(!dragging)hover=false;Tick();base.OnMouseLeave(e);}
+    protected override void OnMouseDown(MouseEventArgs e){if(e.Button==MouseButtons.Right||(e.Button==MouseButtons.Left&&e.Y<23*HudScale&&e.X>(BaseWidth-32)*HudScale)){Close();return;}if(e.Button==MouseButtons.Left){dragging=true;dragFrom=e.Location;Capture=true;}}
+    protected override void OnMouseMove(MouseEventArgs e){if(dragging&&e.Location!=dragFrom){moved=true;Location=new(Left+e.X-dragFrom.X,Top+e.Y-dragFrom.Y);}base.OnMouseMove(e);}
+    protected override void OnMouseUp(MouseEventArgs e){dragging=false;Capture=false;base.OnMouseUp(e);}
+    protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture)dragging=false;base.OnMouseCaptureChanged(e);}
+    protected override void OnMouseWheel(MouseEventArgs e){scroll=Math.Clamp(scroll-Math.Sign(e.Delta),0,Math.Max(0,(sets.Count+1)/2-VisibleBuffRows));Tick();base.OnMouseWheel(e);}
+    protected override void Dispose(bool disposing){if(disposing)timer.Dispose();base.Dispose(disposing);}
+    [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")]static extern IntPtr GetWindowLongPtr(IntPtr hwnd,int index);
+    [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")]static extern IntPtr SetWindowLongPtr(IntPtr hwnd,int index,IntPtr value);
 }

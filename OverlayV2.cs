@@ -8,6 +8,8 @@ namespace LiveMeter;
 /// <summary>Two independent, per-pixel translucent HUD panels. No game injection or input hooks.</summary>
 sealed class OverlayV2 : IDisposable
 {
+    internal static void DrawHudLabel(Graphics g,string text,float size,Color color,RectangleF box,bool right=false,bool gameFont=true)=>HudPanel.DrawLabel(g,text,size,color,box,right,gameFont);
+    internal static bool PresentFrame(Form window,Bitmap bitmap)=>HudPanel.PresentWindow(window,bitmap);
     readonly HudPanel actions, effects;
     bool closing;
     public event Action Closed;
@@ -255,7 +257,7 @@ sealed class OverlayV2 : IDisposable
             using var attrs=new ImageAttributes();attrs.SetColorMatrix(new ColorMatrix { Matrix33=color.A/255f });
             g.DrawImage(image,Rectangle.Round(box),0,0,image.Width,image.Height,GraphicsUnit.Pixel,attrs);
         }
-        static void DrawLabel(Graphics g, string s, float pt, Color c, RectangleF r, bool right = false,bool gameFont=true)
+        internal static void DrawLabel(Graphics g, string s, float pt, Color c, RectangleF r, bool right = false,bool gameFont=true)
         {
             if(string.IsNullOrEmpty(s))return;
             using var brush = new SolidBrush(c);
@@ -299,14 +301,15 @@ sealed class OverlayV2 : IDisposable
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
         [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
         [DllImport("user32.dll", SetLastError = true)] static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr screen, ref P dst, ref SZ size, IntPtr source, ref P origin, int key, ref Blend blend, int flags);
-        bool Present(Bitmap b)
+        bool Present(Bitmap b)=>PresentWindow(this,b);
+        internal static bool PresentWindow(Form window,Bitmap b)
         {
             var screen = GetDC(IntPtr.Zero); var mem = CreateCompatibleDC(screen); var bitmap = b.GetHbitmap(Color.FromArgb(0)); var old = SelectObject(mem, bitmap);
             try
             {
-                var dst = new P(Left, Top); var origin = new P(0, 0); var sz = new SZ(b.Width, b.Height);
+                var dst = new P(window.Left, window.Top); var origin = new P(0, 0); var sz = new SZ(b.Width, b.Height);
                 var blend = new Blend { Alpha = 255, Format = 1 };
-                return UpdateLayeredWindow(Handle, screen, ref dst, ref sz, mem, ref origin, 0, ref blend, 2);
+                return UpdateLayeredWindow(window.Handle, screen, ref dst, ref sz, mem, ref origin, 0, ref blend, 2);
             }
             finally { SelectObject(mem, old); DeleteObject(bitmap); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen); }
         }

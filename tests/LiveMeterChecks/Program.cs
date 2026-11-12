@@ -1,5 +1,102 @@
 using LiveMeter;
 
+var thunderBuff=new Engine();
+thunderBuff.Feed("1\t1000\tk\tboss\t100\t0\t0\t0\tKafka_Normal\tKafka_AttackProperty\t0\t\tElectric\t0");
+thunderBuff.State("1000\tmodN\tprovider\t\tSuit_Ability_50432400\t\t\t\t\t\t\tBuffModifier_Provider");
+thunderBuff.State("1000\tmodN\teffect\t\tSuit_Ability_50432400\t\t\t\t\t\t\tBuffModifier_Effect");
+thunderBuff.State("1000\tmodA\tprovider\tk\t\t\t\t1\t-1\t\t\tBuffModifier_Provider");
+thunderBuff.State("1000\tmodA\teffect\tk\t\t\t\t1\t-1\t\t\tBuffModifier_Effect");
+var thunderRows=thunderBuff.SetUptimes();
+if(thunderRows.Count!=1 || thunderRows[0].Part!="ATK +28% while enemy is Shocked" || !thunderRows[0].Active)throw new Exception("Thunder Metal must show one actual ATK buff, not its controller");
+thunderBuff.State("2000\tmodD\teffect\tk\t\t\t\t1\t-1\t\t\tBuffModifier_Effect");
+if(thunderBuff.SetUptimes().Single().Active)throw new Exception("Thunder Metal provider must not keep the actual buff active");
+Console.WriteLine("PASS Thunder Metal actual buff label, hidden controller, effect-driven active state");
+
+// Native modifier names intentionally differ from their stats (e.g. Branch & Blade's ATK-named Crit buff).
+foreach(var test in new (int set,string modifier,string label)[]{
+    (318,"AddedDamageRatioModifier","Fire DMG +15%"),
+    (318,"AddedDamageRatioModifier_Elec","Electric DMG +15%"),
+    (318,"AddedDamageRatioModifier_Exsp_01","EX Special/Assist DMG +20% off-field"),
+    (318,"AddedDamageRatioModifier_Exsp_02","EX Special/Assist DMG +20% (5 s)"),
+    (327,"AddedBaseAttackRatioModifier","Crit Rate +12% (15 s)"),
+    (330,"ElementMysteryModifier","AP +45 (8 s)"),
+    (330,"EtherDamageModifier","Ether DMG +25% (8 s)"),
+    (342,"CritBuff_Low","Crit Rate +8% (DEF 1000-1799)"),
+    (343,"__DEFAULT_MODIFIER","Crit Rate +12%; Fire Sheer DMG ignores 16% DEF")})
+{
+    var e=new Engine();e.State($"1000\tmodN\tm\t\tSuit_Ability_504{test.set}00\t\t\t\t\t\t\t{test.modifier}");
+    e.State($"1000\tmodA\tm\ta\t\t\t\t1\t-1\t\t\t{test.modifier}");
+    if(e.SetUptimes().Single().Part!=test.label)throw new Exception($"Wrong actual set bonus: {test.set}/{test.modifier}");
+}
+foreach(var test in new (int set,string modifier)[]{(318,"AddedDamageRatioModifier_Exsp_02_CD"),(327,"ListenerModifier_50432700"),(330,"ListenerModifier_50433000"),(330,"ProtectModifier"),(343,"FutureUnknownModifier")})
+{
+    var e=new Engine();e.State($"1000\tmodN\tm\t\tSuit_Ability_504{test.set}00\t\t\t\t\t\t\t{test.modifier}");
+    e.State($"1000\tmodA\tm\ta\t\t\t\t1\t-1\t\t\t{test.modifier}");
+    var rows=e.SetUptimes();
+    if(test.modifier=="FutureUnknownModifier") {if(rows.Single().Part!="Unidentified set bonus")throw new Exception("Unknown bonus must not expose internal class names");}
+    else if(rows.Count!=0)throw new Exception($"Controller displayed as buff: {test.set}/{test.modifier}");
+}
+Console.WriteLine("PASS set bonus labels, current parameter values, specific modifier matching, real Crit buff and hidden controllers");
+
+var resultScreenDps=new Engine();
+resultScreenDps.Clock("0\t1\tupdate\t0");
+resultScreenDps.Feed("1\t1000\tk\tboss\t100\t0\t0\t0\tKafka_Normal\tKafka_AttackProperty\t0\t\tElectric\t0");
+resultScreenDps.Clock("11000\t1\tupdate\t11");
+var finalDps=resultScreenDps.Damage(recordedClockOnly:true).rows.Single(r=>r.Name=="Team").Dps;
+resultScreenDps.State("111000\tztag\tx\t\t\t\t\t\t\t\tEndScreenAnimation");
+if(resultScreenDps.Damage(recordedClockOnly:true).rows.Single(r=>r.Name=="Team").Dps!=finalDps)throw new Exception("Result screen callbacks must not dilute DPS after recorded game clock stops");
+resultScreenDps.Clock("12000\t1\tupdate\t12");
+if(resultScreenDps.Damage(recordedClockOnly:true).rows.Single(r=>r.Name=="Team").Dps>=finalDps)throw new Exception("DPS must still advance with actual game clock");
+Console.WriteLine("PASS DPS freezes with stopped game clock despite ongoing result-screen callbacks");
+
+var buffBoundary=new Engine();
+if(buffBoundary.LiveBuffsActive)throw new Exception("Buff overlay must wait for combat");
+buffBoundary.Feed("1\t1000\tk\tboss\t100\t0\t0\t0\tKafka_Normal\tKafka_AttackProperty\t0\t\tElectric\t0");
+if(!buffBoundary.LiveBuffsActive)throw new Exception("Buff overlay must show current fight");
+buffBoundary.SetHudCaptureActive(false);
+if(buffBoundary.LiveBuffsActive || buffBoundary.Team.Damage!=100)throw new Exception("Battle boundary must clear buff overlay while preserving report stats");
+buffBoundary.Reset(newCapture:true);buffBoundary.SetHudCaptureActive(true);
+if(buffBoundary.LiveBuffsActive)throw new Exception("Next header-only capture must not show old buffs");
+buffBoundary.Feed("1\t2000\tk\tboss\t50\t0\t0\t0\tKafka_Normal\tKafka_AttackProperty\t0\t\tElectric\t0");
+if(!buffBoundary.LiveBuffsActive)throw new Exception("Next fight must restore buff overlay");
+buffBoundary.Frozen=true;
+if(buffBoundary.LiveBuffsActive)throw new Exception("Historical fight must not appear as live buffs");
+Console.WriteLine("PASS buff overlay battle boundary, waiting, next fight and historical suppression");
+
+var nativeBuffTimer=new Engine();
+nativeBuffTimer.Clock("0\t1\ttick\t0\t\t\t\t\t0");
+nativeBuffTimer.State("0\tmodN\tv\t\tSuit_Ability_50433900\t\t\t\t\t\t\tSuit_50433900_DamageUpBuff");
+nativeBuffTimer.State("0\tmodA\tv\ta\t\t\t\t1\t1\t\t\tSuit_50433900_DamageUpBuff");
+if(nativeBuffTimer.SetUptimes().Single().Remaining!=null)throw new Exception("No native timer means no guessed countdown");
+nativeBuffTimer.Clock("1000\t1\ttick\t1\t\t\t\t\t0");
+nativeBuffTimer.State("1000\tmodT\tv\ta\t100\t40\t40\t1\t1\t39\t39\tSuit_50433900_DamageUpBuff");
+nativeBuffTimer.Clock("11000\t1\ttick\t11\t\t\t\t\t0");
+if(nativeBuffTimer.SetUptimes().Single().Remaining!=29)throw new Exception("Native buff timer must count down with game time");
+nativeBuffTimer.Clock("12000\t1\ttick\t12\t\t\t\t\t1");
+nativeBuffTimer.Clock("22000\t1\ttick\t12\t\t\t\t\t1");
+if(nativeBuffTimer.SetUptimes().Single().Remaining!=28)throw new Exception("Native buff timer must freeze during game pause");
+nativeBuffTimer.State("22000\tmodT\tv\ta\t100\t40\t40\t0\t1\t40\t28\tSuit_50433900_DamageUpBuff");
+nativeBuffTimer.Clock("23000\t1\ttick\t12\t\t\t\t\t0");
+nativeBuffTimer.Clock("33000\t1\ttick\t22\t\t\t\t\t0");
+if(nativeBuffTimer.SetUptimes().Single().Remaining!=40)throw new Exception("Native timer refresh and stopped state must be respected");
+nativeBuffTimer.State("33000\tmodD\tv\ta\t\t\t\t1\t1\t\t\tSuit_50433900_DamageUpBuff");
+if(nativeBuffTimer.SetUptimes().Single().Remaining!=null)throw new Exception("Detached buff timer must be cleared");
+Console.WriteLine("PASS native buff countdown, unavailable reading, game pause, refresh, stopped timer and detach");
+
+if(args.Length==3 && args[0]=="--set-label-audit")
+{
+    using var inventory=System.Text.Json.JsonDocument.Parse(File.ReadAllText(args[1]));var output=new List<object>();
+    foreach(var item in inventory.RootElement.EnumerateArray())
+    {
+        string file=item.GetProperty("path").GetString();
+        if(!File.ReadLines(file).First().Contains("client=CNBetaWin3.4.3 "))throw new Exception("Wrong client in set audit");
+        var setAuditEngine=new Engine();foreach(var line in File.ReadLines(Path.Combine(Path.GetDirectoryName(file),"state.tsv")))setAuditEngine.State(line);
+        output.Add(new{folder=Path.GetDirectoryName(file),rows=setAuditEngine.SetUptimes()});
+    }
+    File.WriteAllText(args[2],System.Text.Json.JsonSerializer.Serialize(output,new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));
+    Console.WriteLine($"PASS set labels replayed from {output.Count} verified 3.4.3 captures");return;
+}
+
 if(args.Length==3 && args[0]=="--corpus-audit")
 {
     // Inspect all moves, including those hidden by team-specific overlay preferences.

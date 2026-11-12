@@ -30,7 +30,7 @@ sealed partial class MainForm : Form, IBackdrop
     readonly CtlTab ctl = new();
     readonly GlassControl footer = new GlassControl { Height = 28 };
     readonly UiPulse timer; // frequent ingestion; main tables remain throttled separately
-    readonly string settingsFile = Path.Combine(AppContext.BaseDirectory, "livemeter-folder.txt");
+    readonly string settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LiveMeter", "livemeter-folder.txt");
     string logsRoot = "", feedPath = "", footerText = "", latestCapturePath = "";
     string lastGuiFooter = "";
     Tail feed, state, clock, animationEvents, hitConfig, liveInput;
@@ -180,10 +180,9 @@ sealed partial class MainForm : Form, IBackdrop
     void ToggleOverlay()
     {
         if (overlay != null) { overlay.Close(); return; }
-        overlay = new Overlay(() => viewing ?? engine);
-        overlay.Closed2 += () => overlay = null;
         var wa = Screen.FromControl(this).WorkingArea;
-        overlay.Location = new Point(wa.Right - (int)(300 * DeviceDpi / 96f), wa.Top + (int)(40 * DeviceDpi / 96f));
+        overlay = new Overlay(() => engine,wa);
+        overlay.Closed2 += () => overlay = null;
         overlay.Show();
     }
 
@@ -258,11 +257,27 @@ sealed partial class MainForm : Form, IBackdrop
 
     string Find()
     {
-        try { if (File.Exists(settingsFile)) { var p = File.ReadAllText(settingsFile).Trim(); if (Directory.Exists(p)) return p; } } catch { }
+        foreach (var file in new[] { settingsFile, Path.Combine(AppContext.BaseDirectory, "livemeter-folder.txt") })
+        {
+            try
+            {
+                if (!File.Exists(file)) continue;
+                var p = File.ReadAllText(file).Trim();
+                if (!Directory.Exists(p)) continue;
+                SaveFolder(p); // migrate the previous per-EXE setting when needed
+                return p;
+            }
+            catch { }
+        }
         var dir = AppContext.BaseDirectory;
         for (int i = 0; i < 4 && dir != null; i++, dir = Path.GetDirectoryName(dir))
-            if (Directory.Exists(Path.Combine(dir, "Combat Logs"))) return Path.Combine(dir, "Combat Logs");
+            if (Directory.Exists(Path.Combine(dir, "Combat Logs"))) { var p = Path.Combine(dir, "Combat Logs"); SaveFolder(p); return p; }
         return "";
+    }
+
+    void SaveFolder(string path)
+    {
+        try { Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!); File.WriteAllText(settingsFile, path); } catch { }
     }
 
     void PickFolder()
@@ -270,7 +285,7 @@ sealed partial class MainForm : Form, IBackdrop
         using var d = new FolderBrowserDialog { Description = "Select the \"Combat Logs\" folder (next to kaysan.exe)" };
         if (d.ShowDialog(this) != DialogResult.OK) return;
         var p = Path.GetFileName(d.SelectedPath) == "Combat Logs" ? d.SelectedPath : Directory.Exists(Path.Combine(d.SelectedPath, "Combat Logs")) ? Path.Combine(d.SelectedPath, "Combat Logs") : d.SelectedPath;
-        logsRoot = p; feedPath = ""; feeds.Clear(); summaries.Clear(); queued.Clear(); battleItems = new(); try { File.WriteAllText(settingsFile, p); } catch { }
+        logsRoot = p; feedPath = ""; feeds.Clear(); summaries.Clear(); queued.Clear(); battleItems = new(); SaveFolder(p);
     }
 
     /// <summary>Every live feed under Combat Logs, including the hidden .diagnostics folder where a battle sits until the server settles it.</summary>
@@ -485,7 +500,7 @@ sealed partial class MainForm : Form, IBackdrop
     void Refresh2()
     {
         var eng = viewing ?? engine;
-        var (now, fight, rows) = eng.Damage();
+        var (now, fight, rows) = eng.Damage(recordedClockOnly:true);
         var team = rows.FirstOrDefault(r => r.Name == "Team");
         hero.Label = viewing != null ? "TEAM DPS  ·  " + viewingName.ToUpper() : loadingView ? "LOADING " + viewingName.ToUpper() : "TEAM DPS";
         hero.Big = fight > 0 ? N(team?.Dps ?? 0) : "—";
