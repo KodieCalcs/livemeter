@@ -21,7 +21,7 @@ sealed partial class MainForm : Form, IBackdrop
     Tail earlyEvents, earlyClock, earlyConfig, earlyState, earlyLiveInput;
     string earlyCapturePath = "";
     readonly Hero hero = new();
-    readonly Segment tabs = new("Damage", "Buff uptime", "Skills", "Battles", "Report", "CTL");
+    readonly Segment tabs = new("Damage", "Buff uptime", "Clone Live Inv", "Battles", "Report", "CTL");
     readonly Pill reset = new("Reset"), folder = new("Logs folder…"), pin = new("Pin on top"), overlayBtn = new("Buff Overlay"), overlayV2Btn = new("Overlay V2"), backToLive = new("Back to live");
     readonly Field filter = new("Filter by buff or character");
     readonly Pill allBuffs = new("All holders and system buffs") { Toggle = true };
@@ -72,7 +72,7 @@ sealed partial class MainForm : Form, IBackdrop
         footer.Content = PaintFooter;
         tabs.SelectedChanged += (_, _) => {
             if(previousView==AppView.Report && View!=AppView.Report)ClearHistoricalView();
-            previousView=View;navigation.Selected=tabs.Selected;OpenLatestReport();LayoutAll();Refresh2();
+            previousView=View;navigation.Selected=Array.IndexOf(NavigationViews,View);OpenLatestReport();LayoutAll();Refresh2();
         };
         reset.Click += (_, _) => { engine.Reset();Refresh2(); };
         folder.Click += (_, _) => PickFolder();
@@ -251,7 +251,7 @@ sealed partial class MainForm : Form, IBackdrop
 
     void PaintFooter(Graphics g)
     {
-        {float s=DeviceDpi/96f;using var pen=new Pen(GuiTheme.Border,s);GuiLines.Draw(g,new[]{(0d,0d),((double)footer.Width/s,0d)},GuiTheme.Border);GuiTheme.PointText(g,"●  "+(feedPath.Length>0?"Connected":"Waiting for logs")+"    ·    "+footerText,11,GuiTheme.Dim,new(0,16*s),DeviceDpi);GuiTheme.PointText(g,updateReady?(updateStatus==BackgroundUpdate.ReadyText?"Update downloaded":"Installer failed"):updateStatus.Length>0?updateStatus:viewing!=null?"Historical attempt":feedPath.Length>0?"Watching live combat":"Choose a log folder",11,GuiTheme.Dim,new(Math.Max(0,footer.Width-340*s),16*s),DeviceDpi);return;}
+        {float s=DeviceDpi/96f;using var pen=new Pen(GuiTheme.Border,s);GuiLines.Draw(g,new[]{(0d,0d),((double)footer.Width/s,0d)},GuiTheme.Border);GuiTheme.PointText(g,"●  "+(feedPath.Length>0?"Connected":"Waiting for logs")+"    ·    "+footerText,11,GuiTheme.Dim,new(0,16*s),DeviceDpi);GuiTheme.PointText(g,updateReady?(updateStatus==BackgroundUpdate.ReadyText?"Update downloaded":"Installer failed"):updateStatus.Length>0?updateStatus:viewing!=null?"Historical attempt":feedPath.Length>0?"":"Choose a log folder",11,GuiTheme.Dim,new(Math.Max(0,footer.Width-340*s),16*s),DeviceDpi);return;}
 
     }
 
@@ -545,16 +545,7 @@ sealed partial class MainForm : Form, IBackdrop
                 Bar = b.UptimePct / 100, Color = Theme.Accent,
             }).ToList());
         }
-        else if (View == AppView.Skills)
-        {
-            var list = eng.Skills();
-            double max = list.Select(s => s.Damage).DefaultIfEmpty(1).Max();
-            skills.SetRows(list.Select(s => new Row
-            {
-                Cells = new[] { GuiSkillLabel(s.Skill), s.Agent, GuiNumber(s.Damage), ((team?.Damage??0)>0?s.Damage/team.Damage*100:0).ToString("0.0") + "%", s.Hits.ToString("N0") },
-                GuiTooltip=s.Skill, Bar = max > 0 ? s.Damage / max : 0, Color = Theme.For(s.Agent),
-            }).ToList());
-        }
+        else if (View == AppView.Clone) { }
         else if (View == AppView.Report) { }
         else
             battles.SetRows(battleItems.Where(b=>battleSearch.Box.Text.Trim().Length==0||(b.Team+" "+b.Enemy+" "+b.Name).Contains(battleSearch.Box.Text.Trim(),StringComparison.OrdinalIgnoreCase)).Select(b => new Row

@@ -6,7 +6,7 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>LiveMeter</AssemblyName>
-    <Version>1.1.12</Version>
+    <Version>1.1.13</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <RootNamespace>LiveMeter</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
@@ -31,6 +31,7 @@
     <EmbeddedResource Include="codenames.json" LogicalName="codenames.json" />
     <EmbeddedResource Include="names.json" LogicalName="names.json" />
     <EmbeddedResource Include="ctl.json" LogicalName="ctl.json" />
+    <EmbeddedResource Include="clone-starter.bin" LogicalName="clone.starter.bin" />
     <EmbeddedResource Include="seteffects.json" LogicalName="seteffects.json" />
     <EmbeddedResource Include="overlay-catalog.json" LogicalName="overlay-catalog.json" />
     <EmbeddedResource Include="hud-fonts\Impact.ttf" LogicalName="hud.font.Impact.ttf" />

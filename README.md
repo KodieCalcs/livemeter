@@ -10,10 +10,10 @@ It is a Windows desktop app. It only **reads** the logger's `Combat Logs` folder
 |---|---|
 | **Damage** | Team and per-character damage, share, DPS (over the fight and over the last 10 s), crit rate, hits, daze and anomaly buildup, live. |
 | **Buff uptime** | How much of the fight each buff was up, with the holder, how often it was applied and a filter. |
-| **Skills** | Damage and hits per skill. |
 | **Damage taken** | What the enemy dealt to your team. |
 | **Battles** | Every earlier battle: start time, team, enemy, length, damage, score and team DPS. Click one to open it. |
 | **Report** | The full report for a settled battle: team cards (W-Engine, drive discs, stats), damage split charts, damage in and out of stun, anomaly damage, buff uptimes with a timeline that marks when the enemy was stunned, and damage and daze by skill. Hover anything for the details. |
+| **Clone Live Inv** | Paste ZOD JSON or drop a JSON file to generate a server inventory save, with all server characters unlocked. |
 | **CTL** | Sends admin commands to the running game server through `rmctl.exe` from kaysanrooms: set an agent's mindscape (level is always 60), give W-Engines, make drive discs (one disc, or all six of a set from an agent's preset, with the substat totals shown first), and open Hadal entrances. Pick from lists with pictures or type any id. A light shows whether the server is running. Press **Server folder…** once and pick your kaysanrooms folder; it finds `rmctl.exe` and remembers it. |
 | **CTL → Disc → Copy Set** | Makes drive discs by copying existing ones: give it a screenshot of six disc cards (open it, paste it or drag it in) and Windows' built-in text recognition reads the set, level, main stat and substats of each card, or press **From HoYoLAB** to read an agent's equipped discs from your own account. Check or fix any disc in the editor, then make all six. For HoYoLAB you paste your `ltuid_v2` and `ltoken_v2` cookie values once (the app shows the steps); they are stored encrypted for your Windows user in `livemeter-hoyolab.dat` next to the exe, which is git-ignored, and are only sent to hoyolab.com. Needs an English text recognition language in Windows (on by default). |
 
@@ -144,3 +144,11 @@ This prepares `release/1.1.2/LiveMeter-win-x64.zip` and `LiveMeter-update.json`,
 **Migration:** shipped v1.1.0/v1.1.1 updaters require the old five-file ZIP. Use `-LegacyUpdaterBridge` when preparing the migration release to include the legacy notices in the update archive (the published payload folder remains EXE-only). These older helpers will write those files once. After upgrading, EXE-only archives work. Users skipping that bridge need a manual upgrade if only newer EXE-only releases remain; do not publish an incompatible package over the only update path for old users.
 
 Assets must be publicly downloadable. No GitLab token is embedded in LiveMeter. Source pushes alone do not trigger updates. Keep csproj Version current; packaging embeds its explicit Version automatically. Checksums detect incomplete/altered downloads; GitLab ownership and HTTPS are the trust boundary, not independent code signing. See [GitLab release links](https://docs.gitlab.com/api/releases/links/).
+
+## Clone a live inventory
+
+Open **Clone Live Inv** above CTL. Download [ZZZ Packet Capture](https://github.com/pingwinekZ/zzz_packet_capture_0delay), extract it, and run `zzzgui.exe` as administrator. Enable Agents, Discs and W-engines, start capture, then launch the live game and log in. Once the inventory appears, click **Copy ZOD JSON**, then **Paste ZOD JSON** in this app. You can also choose or drag in a `.json` export.
+
+Choose where to save `USD_666.bin`. Close **both the game and server**, back up your existing save, then place the generated file at `runtime/Persistent/LocalStorage/USD_666.bin` in the supported 3.4.3 server folder.
+
+The converter preserves exported character progression, disc stats and equipment assignments. All 65 server characters are included; characters absent from the export receive level 60, M6 and maximum skills. It uses the server's starter account for data that ZOD does not export, rather than cloning live story/account progress. Current limits: S-rank discs, at most 3,000 discs and 2,000 W-Engines; lock/trash flags and nonzero Potential overrides are not imported. Unsupported or ambiguous data is rejected rather than silently discarded. Conversion is local; the app does not upload the inventory or install the save automatically.

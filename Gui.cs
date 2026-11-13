@@ -32,7 +32,7 @@ static class GuiTheme
 
 sealed class GuiNavigation : Control
 {
-    public static readonly string[] Names={"Damage","Buff uptime","Skills","Battles","Report","CTL"};
+    public static readonly string[] Names={"Damage","Buff uptime","Battles","Report","Clone Live Inv","CTL"};
     int selected;
     public bool Vertical=true;
     public event Action<int> Changed;

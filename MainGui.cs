@@ -2,7 +2,9 @@ using System.Drawing.Drawing2D;
 namespace LiveMeter;
 sealed partial class MainForm
 {
-    enum AppView { Damage, Buffs, Skills, Battles, Report, Ctl }
+    enum AppView { Damage, Buffs, Clone, Battles, Report, Ctl }
+    static readonly AppView[] NavigationViews={AppView.Damage,AppView.Buffs,AppView.Battles,AppView.Report,AppView.Clone,AppView.Ctl};
+    readonly CloneInventoryPanel cloneInventory=new();
     AppView View => (AppView)tabs.Selected;
     readonly GuiNavigation navigation=new();readonly GuiSummary guiSummary=new();readonly GuiDamage guiDamage=new();
     readonly GuiSidebarAnimation sidebarAnimation=new();
@@ -41,14 +43,14 @@ sealed partial class MainForm
     bool showDamageDetails,guiReady,guiModalOpen;
     public void SetGuiModalOpen(bool value){guiModalOpen=value;LayoutAll();Invalidate(true);}
     void InitializeGui(){
-        Controls.Add(sidebarAnimation);
+        Controls.Add(sidebarAnimation);Controls.Add(cloneInventory);
         footer.Controls.Add(restartUpdate);GuiTheme.Apply(restartUpdate);restartUpdate.AccessibleName="Install downloaded update and restart LiveMeter";
         Controls.Add(checkUpdates);GuiTheme.Apply(checkUpdates);checkUpdates.AccessibleName="Check for updates";
         foreach(Control c in new Control[]{navigation,guiSummary,guiDamage,overviewButton,detailsButton,battleSearch,battleOpen,ctlPrimary,guiMinimize,guiMaximize,guiClose,pinSwitch,overlaySwitch,overlayV2Switch,ctlViewport})Controls.Add(c);
         ctl.Parent=ctlViewport;GuiTheme.Apply(ctl);foreach(var v in views)GuiTheme.Apply(v);
         foreach(var c in new Control[]{filter,allBuffs,overviewButton,detailsButton,battleSearch,battleOpen,ctlPrimary})GuiTheme.Apply(c);overviewButton.GuiPlain=true;overviewButton.GuiPlainSize=16;overviewButton.GuiPlainBold=true;overviewButton.GuiPlainColor=GuiTheme.Accent;overviewButton.GuiPointY=11;
         guiMinimize.Click+=(_,_)=>WindowState=FormWindowState.Minimized;guiMaximize.Click+=(_,_)=>{MaximizedBounds=Screen.FromControl(this).WorkingArea;WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;};guiClose.Click+=(_,_)=>Close();
-        navigation.Changed+=i=>tabs.Selected=i;
+        navigation.Changed+=i=>tabs.Selected=(int)NavigationViews[i];
         overviewButton.Click+=(_,_)=>{showDamageDetails=!showDamageDetails;LayoutAll();};detailsButton.Click+=(_,_)=>{showDamageDetails=true;LayoutAll();};
         guiDamage.Details+=()=>{showDamageDetails=true;LayoutAll();};guiDamage.ChooseFolder+=PickFolder;
         pinSwitch.Toggled+=()=>{TopMost=!TopMost;LayoutAll();};overlaySwitch.Toggled+=()=>{ToggleOverlay();LayoutAll();};overlayV2Switch.Toggled+=()=>{ToggleOverlayV2();LayoutAll();};
@@ -108,7 +110,9 @@ sealed partial class MainForm
         backToLive.Primary=true;if(backToLive.Visible)B(backToLive,logicalW-420,61,194,38);
         footer.Visible=wide;if(wide)B(footer,left,logicalH-44,contentW,44);
         restartUpdate.SetBounds(Math.Max(0,footer.Width-P(185)),P(6),P(180),P(32));restartUpdate.Visible=wide&&updateReady;
+        cloneInventory.Visible=false;
         if(guiModalOpen)return;
+        if(View==AppView.Clone){B(cloneInventory,left,142,contentW,Math.Max(100,logicalH-196));return;}
         if(View==AppView.Report){
             B(hero,left,142,contentW,104);
             B(report,left,260,contentW,Math.Max(40,logicalH-320));
@@ -124,7 +128,6 @@ sealed partial class MainForm
             else if(showDamageDetails){B(damage,left,wide?336:198,contentW,wide?290:logicalH-260);B(overviewButton,left+20,wide?696:logicalH-62,200,38);}
             else{guiDamage.Compact=!wide;B(guiDamage,left,wide?282:208,contentW,wide?633:137);if(!wide){B(detailsButton,14,345,100,38);B(reset,127,345,120,38);}}
         }else if(View==AppView.Buffs){B(filter,left,wide?309:198,wide?450:contentW-210,42);B(allBuffs,wide?logicalW-340:logicalW-212,wide?310:198,wide?304:200,38);allBuffs.Text="All holders + system buffs";B(buffs,left,wide?384:250,contentW,wide?300:logicalH-300);}
-        else if(View==AppView.Skills)B(skills,left,wide?302:208,contentW,wide?428:logicalH-260);
         else {
             battles.GuiRowHeight=64;battles.GuiColumns=new[]{160,145,275,240,80,110,90,135};
             battles.GuiCellColumns=null;battles.GuiHeaders=null;battles.GuiHorizontalScroll=false;
@@ -153,11 +156,12 @@ sealed partial class MainForm
             GuiLines.Draw(g,new[]{(22d,508d),(202d,508d)},GuiTheme.Border);P(25,532,"DISPLAY",10,GuiTheme.Dim,true);
             GuiTheme.Card(g,R(18,h-180,188,88),Color.FromArgb(29,36,37),10*s,false);P(32,h-166,feedPath.Length>0?"●  Logger connected":"Waiting for logs",13,feedPath.Length>0?GuiTheme.Good:GuiTheme.Dim,true);P(32,h-141,"Watching combat logs",12,GuiTheme.Dim);
             P(25,h-76,$"LiveMeter v{AppUpdate.Current.ToString(3)}",11,GuiTheme.Dim);
-            P(258,24,"WORKSPACE  /  "+(View==AppView.Ctl?"CONTROLS":GuiNavigation.Names[(int)View].ToUpperInvariant()),11,GuiTheme.Dim,true);
-            GuiTheme.Card(g,R(w-298,66,78,28),Color.FromArgb(34,42,43),14*s,false);if(viewing!=null)T(w-298,66,78,28,"HISTORY",12,GuiTheme.Accent,true,true);else{float ink=GuiRaster.InkSize("LIVE",12,true).Width,gx=w-298+(78-14-ink)/2;GuiTheme.Fill(g,R(gx,77,6,6),3*s,GuiTheme.Good);T(gx+14,66,ink,28,"LIVE",12,GuiTheme.Good,true,true);}
-        }else{GuiTheme.PointText(g,"LiveMeter",View==AppView.Damage?21:20,GuiTheme.Text,new((View==AppView.Damage?16:14)*s,(View==AppView.Damage?13:9)*s),DeviceDpi,true);if(View==AppView.Damage){GuiTheme.Card(g,R(w-107,14,88,28),Color.FromArgb(34,42,43),14*s,false);T(w-107,14,88,28,"LIVE",12,GuiTheme.Good,true,true);}else GuiTheme.PointText(g,"● Connected",12,GuiTheme.Good,new((w-155)*s,14*s),DeviceDpi);}
-        string title=guiModalOpen?"Connect HoYoLAB":View switch{AppView.Damage=>guiDamage.Empty?"Ready when you are":showDamageDetails?"Damage / detailed metrics":"Damage overview",AppView.Buffs=>"Buff uptime",AppView.Skills=>"Skill breakdown",AppView.Battles=>"Battle library",AppView.Ctl=>ctl.GuiTitle,_=>"Report"};
-        string desc=guiModalOpen?"Import your discs into the workshop.":View switch{AppView.Damage=>guiDamage.Empty?"Connect your log folder and start a battle.":showDamageDetails?"All existing character metrics, in one readable table.":"Follow the team. Understand every contribution.",AppView.Buffs=>"See what stayed active—and what dropped.",AppView.Skills=>"Every source, ranked by its contribution.",AppView.Battles=>"Pick an attempt and revisit the full story.",AppView.Report=>"Original battle details, charts and statistics.",_=>"Manage the selected player from one workspace."};
+            P(258,24,"WORKSPACE  /  "+(View==AppView.Ctl?"CONTROLS":GuiNavigation.Names[Array.IndexOf(NavigationViews,View)].ToUpperInvariant()),11,GuiTheme.Dim,true);
+            if(viewing!=null){GuiTheme.Card(g,R(w-298,66,78,28),Color.FromArgb(34,42,43),14*s,false);T(w-298,66,78,28,"HISTORY",12,GuiTheme.Accent,true,true);}
+        }else{GuiTheme.PointText(g,"LiveMeter",View==AppView.Damage?21:20,GuiTheme.Text,new((View==AppView.Damage?16:14)*s,(View==AppView.Damage?13:9)*s),DeviceDpi,true);}
+
+        string title=guiModalOpen?"Connect HoYoLAB":View switch{AppView.Damage=>guiDamage.Empty?"Ready when you are":showDamageDetails?"Damage / detailed metrics":"Damage overview",AppView.Buffs=>"Buff uptime",AppView.Clone=>"Clone Live Inv",AppView.Battles=>"Battle library",AppView.Ctl=>ctl.GuiTitle,_=>"Report"};
+        string desc=guiModalOpen?"Import your discs into the workshop.":View switch{AppView.Damage=>guiDamage.Empty?"Connect your log folder and start a battle.":showDamageDetails?"All existing character metrics, in one readable table.":"Follow the team. Understand every contribution.",AppView.Buffs=>"See what stayed active—and what dropped.",AppView.Clone=>"Convert a live-account ZOD export into a server inventory save.",AppView.Battles=>"Pick an attempt and revisit the full story.",AppView.Report=>"Original battle details, charts and statistics.",_=>"Manage the selected player from one workspace."};
         if(wide){P(left,53,title,30,GuiTheme.Text,true);P(left,96,desc,14,GuiTheme.Dim);}else if(View!=AppView.Damage)GuiTheme.PointText(g,title,20,GuiTheme.Text,new(left*s,85*s),DeviceDpi,true);
         if(View==AppView.Buffs&&wide){T(left,285,450,18,"FILTER",12,GuiTheme.Dim);P(left+20,734,"Read uptime at a glance",19,GuiTheme.Text,true);P(left+20,772,"Detailed holder and system-buff data stays one filter away.",14,GuiTheme.Dim);}
         if(View==AppView.Damage&&showDamageDetails&&wide){P(left,290,"Character details",20,GuiTheme.Text,true);P(left+20,750,"A compact detail view preserves crit, hit, daze and anomaly values.",14,GuiTheme.Dim);}
