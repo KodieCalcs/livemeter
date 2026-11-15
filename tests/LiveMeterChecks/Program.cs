@@ -1,5 +1,14 @@
 using LiveMeter;
 
+Logger344Checks.Run();
+if (args.Length == 2 && args[0] == "--344-settlement")
+{
+    if (SettlementScore.Read(File.ReadAllBytes(args[1]), "CNBetaWin3.4.4") != 64750)
+        throw new Exception("Actual 3.4.4 completed settlement score differs from 64750");
+    Console.WriteLine("PASS actual 3.4.4 completed settlement score: 64750");
+    return;
+}
+
 var thunderBuff=new Engine();
 thunderBuff.Feed("1\t1000\tk\tboss\t100\t0\t0\t0\tKafka_Normal\tKafka_AttackProperty\t0\t\tElectric\t0");
 thunderBuff.State("1000\tmodN\tprovider\t\tSuit_Ability_50432400\t\t\t\t\t\t\tBuffModifier_Provider");
@@ -107,7 +116,7 @@ if(args.Length==3 && args[0]=="--corpus-audit")
     foreach(var item in inventory.RootElement.EnumerateArray())
     {
         string file=item.GetProperty("path").GetString(),client=item.GetProperty("client").GetString();
-        if(item.GetProperty("schema").GetString()!="5" || client is not ("CNBetaWin3.4.2" or "CNBetaWin3.4.3"))continue;
+        if(item.GetProperty("schema").GetString()!="5" || client is not ("CNBetaWin3.4.2" or "CNBetaWin3.4.3" or "CNBetaWin3.4.4"))continue;
         string folder=Path.GetDirectoryName(file);
         try{
             var audit=new Engine();
@@ -765,7 +774,7 @@ if(OverlayCatalog.Properties.Count!=0)throw new Exception("Unverified legacy pro
 Console.WriteLine("PASS: current HUD cannot infer a skill from retired 3.3.4 property aliases");
 
 // Decode the native keyed attack modifier regardless of client, key slot or character.
-foreach(var client in new[]{"CNBetaWin3.4.2","CNBetaWin3.4.3"})
+foreach(var client in new[]{"CNBetaWin3.4.2","CNBetaWin3.4.3","CNBetaWin3.4.4"})
 foreach(float flag in new[]{0f,1f,3f})
 {
     var decoder=new ResultFeed();decoder.Normalize($"# schema=5 client={client}");
@@ -783,7 +792,7 @@ foreach(float flag in new[]{0f,1f,3f})
     truncated[7]="invalid";
     if(decoder.Normalize(string.Join('\t',truncated))?.Split('\t')[13]!="-1")throw new Exception("Malformed optional modifier discarded damage or invented a mode");
 }
-Console.WriteLine("PASS: schema5 native modifier decoding and Engine routing distinguish normal, Polarity and other forced Disorder modes on342/343");
+Console.WriteLine("PASS: schema5 native modifier decoding and Engine routing distinguish normal, Polarity and other forced Disorder modes on342/343/344");
 
 // Every valid pair aggregates both directions into one stable counter and icon order.
 string[] disorderElements={"Physical","Fire","Ice","Electric","Ether"};

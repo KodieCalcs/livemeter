@@ -14,6 +14,9 @@ sealed class ResultFeed
     sealed record Layout(int Attacker, int Target, int Damage, int Crit, int Daze, int Buildup, string PropertyColumn, int Effect1, int Effect2, int Element);
     static readonly Layout Version342 = new(0xc8, 0x60, 0x1f8, 0x11c, 0x1ac, 0x108, "a8s18_hex", 0x98, 0xa8, 0x1bc);
     static readonly Layout Version343 = new(0xa0, 0x58, 0x1c0, 0x1a0, 0x178, 0x120, "a8s20_hex", 0x48, 0xc8, 0xe4);
+    // 3.4.4's emitted per-hit-log.mjs: damage_final is the applied double;
+    // damage at 0x118 is intermediate. Effect pointers match its attribution.mjs.
+    static readonly Layout Version344 = new(0x50, 0x80, 0x268, 0x1d8, 0x1fc, 0x14c, "a8s20_hex", 0x98, 0xa0, 0xf8);
     Layout layout;
     public void Clear() { effects.Clear(); configColumns = null; columns = null; layout = null; }
     public void Config(string line)
@@ -61,7 +64,8 @@ sealed class ResultFeed
                 var tokens = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 layout = !tokens.Contains("schema=5") ? null
                     : tokens.Contains("client=CNBetaWin3.4.2") ? Version342
-                    : tokens.Contains("client=CNBetaWin3.4.3") ? Version343 : null;
+                    : tokens.Contains("client=CNBetaWin3.4.3") ? Version343
+                    : tokens.Contains("client=CNBetaWin3.4.4") ? Version344 : null;
             }
             return null;
         }
