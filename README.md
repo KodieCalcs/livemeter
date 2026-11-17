@@ -15,6 +15,8 @@ It is a Windows desktop app. It only **reads** the logger's `Combat Logs` folder
 | **Report** | The full report for a settled battle: team cards (W-Engine, drive discs, stats), damage split charts, damage in and out of stun, anomaly damage, buff uptimes with a timeline that marks when the enemy was stunned, and damage and daze by skill. Hover anything for the details. |
 | **Clone Live Inv** | Paste ZOD JSON or drop a JSON file to generate a server inventory save, with all server characters unlocked. |
 | **CTL** | Sends admin commands to the running game server through `rmctl.exe` from kaysanrooms: set an agent's mindscape (level is always 60), give W-Engines, make drive discs (one disc, or all six of a set from an agent's preset, with the substat totals shown first), and open Hadal entrances. Pick from lists with pictures or type any id. A light shows whether the server is running. Press **Server folder…** once and pick your kaysanrooms folder; it finds `rmctl.exe` and remembers it. |
+| **CTL → Potential** | Choose an owned agent and its target Potential unlock level. Only supported agents appear in the list; custom IDs are validated. Level 0 locks and disables Potential; positive levels unlock and enable it. Materials are unchanged. Requires the updated Kaysan server and `rmctl.exe`. |
+| **CTL → Unlock** | Choose an agent or type its ID, then press **Unlock agent**. New agents start at level 1 and Mindscape 0; already-owned agents keep their progress and receive no duplicate rewards. Requires the updated Kaysan server and `rmctl.exe`. |
 | **CTL → Disc → Copy Set** | Makes drive discs by copying existing ones: give it a screenshot of six disc cards (open it, paste it or drag it in) and Windows' built-in text recognition reads the set, level, main stat and substats of each card, or press **From HoYoLAB** to read an agent's equipped discs from your own account. Check or fix any disc in the editor, then make all six. For HoYoLAB you paste your `ltuid_v2` and `ltoken_v2` cookie values once (the app shows the steps); they are stored encrypted for your Windows user in `livemeter-hoyolab.dat` next to the exe, which is git-ignored, and are only sent to hoyolab.com. Needs an English text recognition language in Windows (on by default). |
 
 The **Battles** list shows each team's portraits beside the battle name, and each agent's card in the **Report** shows theirs. The portraits are small copies of the agents' icons (from Gachabase, and Robin's from endgame.moe), kept in `portraits/` and built into the exe; they are game art and belong to their owners. An agent with no portrait there is simply left out. The W-Engine and disc set pictures in **CTL** come from endgame.moe and Gachabase; like the agent portraits they are small copies of game art, belong to their owners, and are built into the exe.
@@ -89,6 +91,8 @@ misrepresented as ordinary Disorder. Vortex replaces its corresponding base proc
 Licensed under the **GNU Affero General Public License, version 3** (see [LICENSE](LICENSE)), the same licence as the logger it works with.
 
 ### Regression checks
+
+Run `dotnet run --project tests/CtlAgentChecks/CtlAgentChecks.csproj` for Potential target limits, agent/UID validation, reset handling and the exact CTL command arguments.
 
 Run `dotnet run --project tests/LiveMeterChecks/LiveMeterChecks.csproj` to verify delayed clock writes, live/replay DPS agreement, pause/resume, rolling DPS, older captures and visibility of the latest completed battle.
 

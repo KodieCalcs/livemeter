@@ -251,12 +251,12 @@ sealed partial class CtlTab : GlassControl
     string rmctl = "", uid = "666", serverFolder = "";
     int P(float v) => (int)(v * S);
 
-    readonly Segment pages = new("Mindscape", "W-Engine", "Disc", "Hadal");
+    readonly Segment pages = new("Mindscape", "W-Engine", "Disc", "Hadal", "Potential", "Unlock");
     readonly ServerChip status = new(); readonly Caption uidCap = new("Player UID") { TextSize = 9f };
     readonly Pill browse = new("Server folder…"), kick = new("Kick player");
     readonly Field uidBox = new("666");
     readonly LogBox log = new();
-    readonly List<Control>[] pageControls = { new(), new(), new(), new() };
+    readonly List<Control>[] pageControls = { new(), new(), new(), new(), new(), new() };
     int page;
 
     static Field IdField(string hint) => new(hint);
@@ -329,6 +329,7 @@ sealed partial class CtlTab : GlassControl
         }
         for (int i = 0; i < 4; i++) { edSub[i] = new Choice { Placeholder = "(none)" }; edRolls[i] = new Segment("0", "1", "2", "3", "4", "5", "6"); Reg(2, edSub[i], edRolls[i]); }
         Reg(3, hadalTable, hadalPick, zoneCap, zoneBox, setHadal, hadalHint);
+        InitializeAgentAdmin();
         foreach (var c in Controls.Cast<Control>().ToList()) c.BackColor = Theme.Bg;
 
         uidBox.Box.Text = uid; uidBox.Box.TextChanged += (_, _) => { uid = uidBox.Box.Text.Trim(); SaveSettings(); };
@@ -403,10 +404,10 @@ sealed partial class CtlTab : GlassControl
         VisibleChanged += (_, _) => { if (Visible) UpdateStatus(); };
     }
 
-    public string GuiTitle => page switch{0=>"Agent mindscapes",1=>"W-Engine library",2=>correcting?"Disc workshop / correct a disc":"Disc workshop",_=>"Hadal entrance"};
+    public string GuiTitle => page switch{0=>"Agent mindscapes",1=>"W-Engine library",2=>correcting?"Disc workshop / correct a disc":"Disc workshop",4=>"Agent Potential",5=>"Unlock agents",_=>"Hadal entrance"};
     public event Action LayoutExtentChanged;
     public int MinimumLayoutWidth => CompactGui?0:1146;
-    public int MinimumLayoutHeight => CompactGui?(page==2?(discMode.Selected==0?620:correcting?950:discMode.Selected==1?930:840):page==3?340:234):788;
+    public int MinimumLayoutHeight => CompactGui?(page==2?(discMode.Selected==0?620:correcting?950:discMode.Selected==1?930:840):page is 3 or 4?340:234):788;
     Rectangle editorFrame;
     protected override void Paint2(Graphics g)
     {
@@ -418,7 +419,7 @@ sealed partial class CtlTab : GlassControl
 
     protected override void OnResize(EventArgs e) { base.OnResize(e); LayoutAll(); }
     protected override void OnScale() => LayoutAll();
-    public void ShowPage(int i) { page = Math.Clamp(i, 0, 3); if (pages.Selected != page) { pages.Selected = page; return; } LayoutAll(); LayoutExtentChanged?.Invoke(); }
+    public void ShowPage(int i) { page = Math.Clamp(i, 0, 5); if (pages.Selected != page) { pages.Selected = page; return; } if(page is 0 or 4 or 5)FillAgents(agentSearch.Box.Text); LayoutAll(); LayoutExtentChanged?.Invoke(); }
 
     // ---------- layout ----------
     void LayoutAll()
@@ -439,6 +440,10 @@ sealed partial class CtlTab : GlassControl
         int left = Math.Min(P(360), (int)(w * 0.34)), rx = left + P(24), rw = Math.Max(P(200), w - rx);
         switch (page)
         {
+            case 4:
+            case 5:
+                LayoutLegacyAgentAdmin(y, w);
+                Show(page); break;
             case 0:
                 agentSearch.SetBounds(0, y, left, P(34)); agentTable.SetBounds(0, y + P(42), left, bodyH - P(42));
                 agentBadge.SetBounds(rx, y, rw, P(96));
@@ -537,7 +542,9 @@ sealed partial class CtlTab : GlassControl
     void FillAgents(string q)
     {
         q = (q ?? "").Trim();
-        agentTable.SetRows(CtlData.Avatars.Where(a => Match(a.Key, q)||Match(a.Value.ToString(),q)).Select(a => new Row { Bar = -1, Cells = new[] { a.Key, a.Value.ToString() }, Tag = a.Key, Lead = Portraits.For(a.Key), Dot = a.Key == agentName, Color = UiAccent }).ToList());
+        var agents = CtlData.Avatars.Where(a => page != 4 || CtlAgentCommands.PotentialMax.ContainsKey(a.Value));
+        agentSearch.Box.PlaceholderText = $"Search {agents.Count()} agents";
+        agentTable.SetRows(agents.Where(a => Match(a.Key, q)||Match(a.Value.ToString(),q)).Select(a => new Row { Bar = -1, Cells = new[] { a.Key, a.Value.ToString() }, Tag = a.Key, Lead = Portraits.For(a.Key), Dot = a.Key == agentName, Color = UiAccent }).ToList());
     }
     void ShowAgent()
     {
