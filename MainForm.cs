@@ -428,9 +428,9 @@ sealed partial class MainForm : Form, IBackdrop
     void OpenLatestReport()
     {
         if (View != AppView.Report || loadingView || currentReport != null || viewingPath.Length > 0) return;
-        var latest = battleItems.FirstOrDefault(b => File.Exists(Path.Combine(b.Folder, "combat-log.json")));
+        var latest = battleItems.FirstOrDefault();
         if (latest != null) OpenBattle(latest);
-        else report.Message = "No generated battle report yet. Complete a fight and wait for its report, or choose a battle from the Battles tab.";
+        else report.Message = "No battle captures yet. Choose a logs folder or record a fight.";
     }
 
     /// <summary>Summarise one battle folder for the list: from its combat-log.json when it has one (so the numbers agree with its report), else from its live feed.</summary>
@@ -527,7 +527,7 @@ sealed partial class MainForm : Form, IBackdrop
         var footerState=$"{feedPath.Length>0}|{viewing!=null}|{footerText}";
         if(lastGuiFooter!=footerState){lastGuiFooter=footerState;footer.Invalidate();}
         var summaryValues=new[]{("TOTAL DAMAGE",GuiNumber(rep?.TotalDamage ?? team?.Damage ?? 0)),("TEAM DPS",(rep?.Dps??team?.Dps??0).ToString("N0")),("BATTLE TIME",GuiClock(rep?.Duration ?? fight,true)),("TOTAL HITS",(rep?.Hits.Count ?? team?.Hits ?? 0).ToString("N0"))};if(!guiSummary.Values.SequenceEqual(summaryValues)){guiSummary.Values=summaryValues;guiSummary.Invalidate();}
-        if(View==AppView.Damage){bool wasEmpty=guiDamage.Empty;guiDamage.Duration=rep?.Duration??fight;guiDamage.Update(rows,eng.DamageTimeline());if(wasEmpty!=guiDamage.Empty)LayoutAll();}
+        if(View==AppView.Damage){bool wasEmpty=guiDamage.Empty;guiDamage.Duration=rep?.Duration??fight;guiDamage.Update(rows,rep?.DamageTimeline()??eng.DamageTimeline(),rep?.StunWindows??eng.StunTimeline());if(wasEmpty!=guiDamage.Empty)LayoutAll();}
 
         double top = rows.Where(r => r.Name != "Team").Select(r => r.Damage).DefaultIfEmpty(1).Max();
         if (View == AppView.Damage)

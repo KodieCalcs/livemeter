@@ -88,11 +88,12 @@ sealed class GuiSummary : GlassControl
 sealed class GuiDamage : GlassControl
 {
     List<Engine.DamageRow> rows=new();(double time,double dps)[] history=Array.Empty<(double,double)>();
+    List<(double s,double e)> stunWindows=new();
     public bool Compact;public bool Empty=>rows.Count==0;public double Duration;
     public event Action ChooseFolder,Details;
     public GuiDamage(){Modern=true;}
     double paintedDuration=double.NaN;
-    public void Update(List<Engine.DamageRow> next,(double time,double dps)[] timeline){var ordered=next.Where(r=>r.Name!="Team").OrderByDescending(r=>r.Damage).ToList();if(paintedDuration==Duration&&rows.SequenceEqual(ordered)&&history.AsSpan().SequenceEqual(timeline))return;bool wasEmpty=Empty;rows=ordered;history=timeline;paintedDuration=Duration;Invalidate();if(wasEmpty!=Empty)FindForm()?.PerformLayout();}
+    public void Update(List<Engine.DamageRow> next,(double time,double dps)[] timeline,List<(double s,double e)> stuns=null){var ordered=next.Where(r=>r.Name!="Team").OrderByDescending(r=>r.Damage).ToList();stuns??=new();if(paintedDuration==Duration&&rows.SequenceEqual(ordered)&&history.AsSpan().SequenceEqual(timeline)&&stunWindows.SequenceEqual(stuns))return;bool wasEmpty=Empty;rows=ordered;history=timeline;stunWindows=stuns.ToList();paintedDuration=Duration;Invalidate();if(wasEmpty!=Empty)FindForm()?.PerformLayout();}
     Rectangle emptyAction,detailsAction;
     protected override void OnMouseClick(MouseEventArgs e){base.OnMouseClick(e);if(e.Button!=MouseButtons.Left)return;if(Empty&&emptyAction.Contains(e.Location))ChooseFolder?.Invoke();else if(!Empty&&detailsAction.Contains(e.Location))Details?.Invoke();}
     static Color Accent(int i)=> (i%3) switch{0=>Color.FromArgb(245,167,215),1=>Color.FromArgb(255,177,139),_=>Color.FromArgb(141,172,248)};
@@ -114,20 +115,56 @@ sealed class GuiDamage : GlassControl
             float bw=w-576;GuiTheme.Fill(g,R(252,y+17,bw,9),4*s,Color.FromArgb(48,49,58));GuiTheme.Fill(g,R(252,y+17,Math.Max(4,bw*(float)(row.Share/100)),9),4*s,color);
             T(w-300,y,160,42,row.Damage>=1e6?$"{row.Damage/1e6:0.00}M":row.Damage.ToString("N0"),17,GuiTheme.Text,true);T(w-116,y,90,42,$"{row.Share:0.00}%",15,color,true);}
         GuiTheme.PointText(g,"DPS over time",19,GuiTheme.Text,new(0,332*s),DeviceDpi,true);GuiTheme.PointText(g,$"Team  ·  {Duration:0} sec",12,GuiTheme.Dim,new((w-160)*s,335*s),DeviceDpi);
+        var mint=Color.FromArgb(113,215,193);
+        GuiLines.Draw(g,new[]{((double)w-240,344d),((double)w-222,344d)},GuiTheme.Accent,2);
+        GuiTheme.PointText(g,"DPS",11,GuiTheme.Dim,new((w-215)*s,335*s),DeviceDpi);
         GuiTheme.Card(g,R(0,373,w,260),GuiTheme.Surface,12*s);
-        const double plotLeft=76,plotTop=399,plotBottom=559;double plotRight=w-18,plotWidth=plotRight-plotLeft;
+        const double plotLeft=76,plotTop=401,plotBottom=574;double plotRight=w-24,plotWidth=plotRight-plotLeft;
+        foreach(var (start,end) in stunWindows) {
+            float x=(float)(plotLeft+Math.Clamp(start/Math.Max(.5,Duration),0,1)*plotWidth);
+            float right=(float)(plotLeft+Math.Clamp(end/Math.Max(.5,Duration),0,1)*plotWidth);
+            if(right<=x)continue;
+            var band=R(x,(float)plotTop,right-x,(float)(plotBottom-plotTop));
+            using(var wash=new LinearGradientBrush(band,Color.FromArgb(24,mint),Color.FromArgb(4,mint),LinearGradientMode.Vertical))g.FillRectangle(wash,band);
+            GuiLines.Draw(g,new[]{((double)x,plotTop),((double)right,plotTop)},Color.FromArgb(115,mint),2);
+            if(right-x>=52) {
+                GuiTheme.Fill(g,R((x+right)/2-23,(float)plotTop+8,46,17),5*s,Color.FromArgb(30,52,51));
+                GuiRaster.Label(g,"STUN",9,mint,R((x+right)/2-23,(float)plotTop+8,46,17),DeviceDpi,true,true);
+            }
+        }
         double peak=history.Length>0?Math.Max(1,history.Max(p=>p.dps)):1;
         double unit=Math.Pow(10,Math.Floor(Math.Log10(peak)));
         double max=new[]{1d,2d,5d,10d}.First(n=>n*unit>=peak)*unit;
-        string DpsTick(double value)=>value>=1e6?(value/1e6).ToString("0.##")+"M":value>=1e3?(value/1e3).ToString("0.##")+"K":value.ToString("0.##");
-        for(int i=0;i<4;i++){
-            double y=plotTop+i*(plotBottom-plotTop)/3;
-            GuiLines.Draw(g,new[]{(plotLeft,y),(plotRight,y)},GuiTheme.Border);
-            GuiRaster.Label(g,DpsTick(max*(3-i)/3),11,GuiTheme.Dim,R(8,(float)y-12,58,24),DeviceDpi,false,false,true);
+        string DpsTick(double value)=>value>=1e9?(value/1e9).ToString("0.##")+"B":value>=1e6?(value/1e6).ToString("0.##")+"M":value>=1e3?(value/1e3).ToString("0.##")+"K":value.ToString("0.##");
+        for(int i=0;i<5;i++){
+            double y=plotTop+i*(plotBottom-plotTop)/4;
+            GuiLines.Draw(g,new[]{(plotLeft,y),(plotRight,y)},i==4?GuiTheme.Border:Color.FromArgb(34,37,47));
+            GuiRaster.Label(g,DpsTick(max*(4-i)/4),10,GuiTheme.Dim,R(8,(float)y-12,58,24),DeviceDpi,false,false,true);
         }
-        GuiLines.Draw(g,new[]{(plotLeft,plotTop),(plotLeft,plotBottom),(plotRight,plotBottom)},GuiTheme.Border);
-        for(int i=0;i<5;i++){double t=Duration*i/4;string label=$"{(int)t/60:00}:{(int)t%60:00}";float x=(float)Math.Clamp(plotLeft+plotWidth*i/4-30,plotLeft,plotRight-60);GuiRaster.Label(g,label,11,GuiTheme.Dim,R(x,567,60,24),DeviceDpi,false,i is not 0 and not 4,i==4);}
-        if(history.Length>1){double start=history[0].time,end=history[^1].time;var pts=history.Select(p=>(plotLeft+(p.time-start)/Math.Max(.001,end-start)*plotWidth,plotBottom-p.dps/max*(plotBottom-plotTop))).ToArray();GuiLines.Draw(g,pts,GuiTheme.Accent,3);}
+        double step=new[]{1d,2d,5d,10d,15d,30d,60d,120d,300d,600d,1200d,3600d}.FirstOrDefault(t=>t>=Duration/5);
+        if(step==0)step=Math.Pow(10,Math.Ceiling(Math.Log10(Math.Max(1,Duration/5))));
+        var ticks=Enumerable.Range(0,(int)(Duration/step)+1).Select(i=>i*step).ToList();
+        if(Duration-ticks[^1]>step*.45)ticks.Add(Duration);
+        else if(ticks.Count>1)ticks[^1]=Duration;
+        foreach(double t in ticks) {
+            double pos=plotLeft+t/Math.Max(.5,Duration)*plotWidth;
+            GuiLines.Draw(g,new[]{(pos,plotBottom),(pos,plotBottom+4)},GuiTheme.Border);
+            float x=(float)Math.Clamp(pos-30,plotLeft,plotRight-60);
+            int seconds=(int)Math.Round(t);
+            GuiRaster.Label(g,$"{seconds/60:00}:{seconds%60:00}",10,GuiTheme.Dim,R(x,585,60,24),DeviceDpi,false,t>0&&t<Duration,t==Duration);
+        }
+        if(history.Length>1){
+            var pts=history.Select(p=>(plotLeft+Math.Clamp(p.time/Math.Max(.5,Duration),0,1)*plotWidth,plotBottom-p.dps/max*(plotBottom-plotTop))).ToArray();
+            var area=pts.Select(p=>new PointF((float)p.Item1*s,(float)p.Item2*s)).ToList();
+            area.Add(new((float)pts[^1].Item1*s,(float)plotBottom*s));area.Add(new((float)pts[0].Item1*s,(float)plotBottom*s));
+            var state=g.Save();try {
+                g.SmoothingMode=SmoothingMode.AntiAlias;
+                using var fill=new LinearGradientBrush(R((float)plotLeft,(float)plotTop,(float)plotWidth,(float)(plotBottom-plotTop)),Color.FromArgb(48,GuiTheme.Accent),Color.FromArgb(2,GuiTheme.Accent),LinearGradientMode.Vertical);
+                g.FillPolygon(fill,area.ToArray());
+            }finally{g.Restore(state);}
+            GuiLines.Draw(g,pts,Color.FromArgb(25,GuiTheme.Accent),6);
+            GuiLines.Draw(g,pts,GuiTheme.Accent,2);
+        }
 
     }
 }

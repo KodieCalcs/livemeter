@@ -8,11 +8,11 @@ It is a Windows desktop app. It only **reads** the logger's `Combat Logs` folder
 
 | Tab | What is in it |
 |---|---|
-| **Damage** | Team and per-character damage, share, DPS (over the fight and over the last 10 s), crit rate, hits, daze and anomaly buildup, live. |
+| **Damage** | Team and per-character damage, share, DPS (over the fight and over the last 10 s), crit rate, hits, daze and anomaly buildup, live. The DPS chart marks recorded stun windows. |
 | **Buff uptime** | How much of the fight each buff was up, with the holder, how often it was applied and a filter. |
 | **Damage taken** | What the enemy dealt to your team. |
 | **Battles** | Every earlier battle: start time, team, enemy, length, damage, score and team DPS. Click one to open it. |
-| **Report** | The full report for a settled battle: team cards (W-Engine, drive discs, stats), damage split charts, damage in and out of stun, anomaly damage, buff uptimes with a timeline that marks when the enemy was stunned, and damage and daze by skill. Hover anything for the details. |
+| **Report** | The full report for a settled battle: team cards (W-Engine, drive discs, stats), damage split charts, damage in and out of stun, anomaly damage, buff uptimes with a timeline that marks when the enemy was stunned, and damage and daze by skill. Unsettled captures also open reports from their raw hit logs, with missing settlement details marked unavailable. Hover anything for the details. |
 | **Clone Live Inv** | Paste ZOD JSON or drop a JSON file to generate a server inventory save, with all server characters unlocked. |
 | **CTL** | Sends admin commands to the running game server through `rmctl.exe` from kaysanrooms: set an agent's mindscape (level is always 60), give W-Engines, make drive discs (one disc, or all six of a set from an agent's preset, with the substat totals shown first), and open Hadal entrances. Pick from lists with pictures or type any id. A light shows whether the server is running. Press **Server folder…** once and pick your kaysanrooms folder; it finds `rmctl.exe` and remembers it. |
 | **CTL → Potential** | Choose an owned agent and its target Potential unlock level. Only supported agents appear in the list; custom IDs are validated. Level 0 locks and disables Potential; positive levels unlock and enable it. Materials are unchanged. Requires the updated Kaysan server and `rmctl.exe`. |
@@ -31,7 +31,7 @@ To **run** it:
 - A matching CNBetaWin3.4.2, CNBetaWin3.4.3 or CNBetaWin3.4.4 client, patch, server and logger that writes the live feed. Check each branch's documented client version before using it:
   - [kaysanrooms, branch `kaysanroomswithparse`](https://gitlab.com/na-group9403544/kaysanrooms/-/tree/kaysanroomswithparse): the server, the client patch and the logger together. This is the easy route: run `Build.cmd`, then `Play.cmd`.
   - The historical standalone logger branch `kaysanpatchlog` is deprecated and supports only 3.4.2. Use the server branch above for its documented matching logger and companion setup.
-- [Node.js](https://nodejs.org/) (LTS). The logger uses it to write each battle's `combat-log.json` once the server settles the battle. The live tabs work without it, but **Battles** and **Report** need that file.
+- [Node.js](https://nodejs.org/) (LTS). The logger uses it to write each battle's `combat-log.json` once the server settles the battle. The live tabs and raw-capture reports work without it; full settled reports use that generated file.
 
 To **build** it:
 
@@ -56,7 +56,7 @@ The result is `publish\LiveMeter.exe`, with license notices embedded and accessi
 1. Build and install the logger from one of the branches above, and play a battle with it.
 2. Run `LiveMeter.exe`. The first time, click **Logs folder…** and choose the `Combat Logs` folder that appears next to `kaysan.exe` in your game folder. The choice is saved in `livemeter-folder.txt` next to the exe.
 3. Start a battle. The footer dot turns green while hits are arriving, and the numbers appear within about a tenth of a second.
-4. When the server settles a battle it appears in **Battles**. Click it to open its report, or select **Report** to open the latest generated report when no battle is selected. Use **Back to live** to return to the fight in progress.
+4. When the server settles a battle it appears in **Battles**. Click it to open its report, or select **Report** to open the latest available capture when no battle is selected. Use **Back to live** to return to the fight in progress.
 
 **Pin on top** keeps the window above other windows, and **Reset** clears the live numbers.
 
@@ -74,6 +74,7 @@ misrepresented as ordinary Disorder. Vortex replaces its corresponding base proc
 
 - **Live view:** LiveMeter follows `damage-live-*.tsv`, or the supplied 3.4.2/3.4.3/3.4.4 loggers' schema-5 `damage-result-*.tsv`, together with `state.tsv` for buff events. When both hit formats exist in one folder, it uses only the compact live feed. The result reader checks the client/schema before decoding; other versions need their own layout.
 - **Settled battles:** each battle's folder holds `combat-log.json`, `endbattle_N.pb` (which carries the score) and `endbattle_N_loadout.json` (the team's equipment). Battles and Report are built from those.
+- **Unsettled battles:** raw hit captures can open a partial report without `combat-log.json`. Unrecorded loadout, score and settlement details stay unavailable. Sunbringer, CampusLead and Lindverne share one character identity in live statistics and reports.
 - **Fight time:** with recorded clock samples, live DPS counts game time from the first damaging hit, including gaps between attacks. Hits keep their original capture timestamps so delayed clock writes cannot permanently inflate DPS. Older captures without a clock retain the 5-second idle-gap fallback.
 - **Pauses:** when `timescale.tsv` is available, live damage, rolling DPS and buff timestamps use its recorded simulation clock, including slow motion. Between clock samples, captured game events advance time using the last recorded speed and pause state. Paused world-clock integration is excluded. The meter does not advance time merely because the PC clock advances. Older captures without that file advance only when captured events arrive.
 - **Anomaly damage** is credited to the character that owns it, not to the team as a whole.

@@ -38,8 +38,9 @@ static class Names
 
     public static IEnumerable<KeyValuePair<string,string>> EnemyCatalog => table.Where(p=>p.Key.StartsWith("Monster_",StringComparison.Ordinal)&&p.Value!=p.Key);
 
-    public static string Display(string code) =>
-        table.TryGetValue(code, out var n) ? n : code.StartsWith("Bangboo_") ? code[8..] + " (Bangboo)" : code.EndsWith("Origin") && code.Length > 6 ? Display(code[..^6]) : code;
+    public static string Canonical(string name) => name.Equals("CampusLead",StringComparison.OrdinalIgnoreCase) || name.Equals("Lindverne",StringComparison.OrdinalIgnoreCase) ? "Sunbringer" : name;
+    public static string Display(string code) => Canonical(
+        table.TryGetValue(code, out var n) ? n : code.StartsWith("Bangboo_") ? code[8..] + " (Bangboo)" : code.EndsWith("Origin") && code.Length > 6 ? Display(code[..^6]) : code);
 }
 
 sealed class Agent
@@ -111,6 +112,7 @@ sealed class Engine
     readonly Dictionary<string, (Buff buff, double start)> open = new();
     readonly Dictionary<string, (double capture, double remaining, bool running)> buffTimers = new();
     readonly Dictionary<string, string> abilityOf = new(); // modifier instance -> the set ability it belongs to (state.tsv modN rows)
+    readonly List<(double capture,string instance,string holder,bool attach)> stunEvents=new();
     static readonly Regex noise = new(@"^(__|Check|AFK|WalkToRun|Reflect|Default)", RegexOptions.Compiled);
     public double Window = 10;
 
@@ -122,6 +124,7 @@ sealed class Engine
             Agents.Clear(); Team.Damage = Team.Daze = Team.Buildup = 0; Team.Hits = Team.Crits = 0;
             Team.Recent.Clear(); Team.Skills.Clear();timelineRows=-1;timelineClock=-1;timelineAt=-1000;timelineCache=Array.Empty<(double,double)>();
             EntityName.Clear(); pending.Clear(); Taken.Clear(); Enemies.Clear(); buffs.Clear(); open.Clear(); buffTimers.Clear(); abilityOf.Clear();
+            stunEvents.Clear();
             firstDamageCapture = lastDamageCapture = -1;
             lastObservedCapture = 0;
             clock.Clear();
@@ -237,6 +240,7 @@ sealed class Engine
         if (name.Length == 0) return;
         lock (Gate)
         {
+            if(name=="StunBuffModifier")stunEvents.Add((D(f[0])/1000,self,holder,attach));
             StateRows++; Touch(t);
             if (attach)
             {
@@ -255,6 +259,36 @@ sealed class Engine
     public double Now() => clock.Available
         ? Frozen && lastDamageCapture >= 0 ? clock.Map(lastDamageCapture) : clock.Map(Math.Max(lastObservedCapture, clock.LatestCapture))
         : Frozen ? Math.Max(LastDmgT, FirstHit) : LastT;
+    public double CombatTime(double capture) => clock.Map(capture);
+    public List<(double s,double e)> StunTimeline()
+    {
+        lock(Gate) {
+            if(firstDamageCapture<0)return new();
+            double origin=clock.Map(firstDamageCapture),duration=Damage(recordedClockOnly:true).fight;
+            var ranges=new List<(double s,double e)>();
+            foreach(var group in stunEvents.GroupBy(x=>x.holder)) {
+                var active=new HashSet<string>();double start=0;var captured=new List<(double s,double e)>();
+                foreach(var ev in group) {
+                    if(ev.attach) { if(active.Count==0)start=ev.capture;active.Add(ev.instance); }
+                    else if(active.Remove(ev.instance)&&active.Count==0)captured.Add((start,ev.capture));
+                }
+                if(active.Count>0)captured.Add((start,Math.Max(lastDamageCapture,clock.LatestCapture)));
+                // Native stun refreshes detach and reattach within 50 ms.
+                var merged=new List<(double s,double e)>();
+                foreach(var range in captured) {
+                    if(merged.Count>0&&range.s-merged[^1].e<=.05)merged[^1]=(merged[^1].s,Math.Max(merged[^1].e,range.e));
+                    else merged.Add(range);
+                }
+                ranges.AddRange(merged.Select(w=>(Math.Clamp(clock.Map(w.s)-origin,0,duration),Math.Clamp(clock.Map(w.e)-origin,0,duration))));
+            }
+            var result=new List<(double s,double e)>();
+            foreach(var range in ranges.Where(w=>w.e>w.s).OrderBy(w=>w.s)) {
+                if(result.Count>0&&range.s<=result[^1].e)result[^1]=(result[^1].s,Math.Max(result[^1].e,range.e));
+                else result.Add(range);
+            }
+            return result;
+        }
+    }
     public string HolderName(string ptr) => EntityName.TryGetValue(ptr, out var n) ? n : "?" + ptr[^Math.Min(5, ptr.Length)..];
 
     public sealed record DamageRow(string Name, double Damage, double Share, double Dps, double RollDps, int Hits, double CritPct, double Daze, double Buildup);
@@ -264,23 +298,27 @@ sealed class Engine
     // Read-only GUI series, bounded to120 time bins. No HUD/report state is changed.
     long timelineAt=-1000,timelineRows=-1,timelineClock=-1;
     (double time,double dps)[] timelineCache=Array.Empty<(double,double)>();
+    public static (double time,double dps)[] BinDamage(IEnumerable<(double t,double d)> hits,double duration)
+    {
+        if(!double.IsFinite(duration)||duration<0)return Array.Empty<(double,double)>();
+        int bins=Math.Clamp((int)Math.Ceiling(duration*2),2,120);double width=Math.Max(.5,duration/bins);
+        var damage=new double[bins];bool any=false;
+        foreach(var hit in hits) {
+            if(!double.IsFinite(hit.t)||!double.IsFinite(hit.d)||hit.d<=0)continue;
+            damage[Math.Clamp((int)(hit.t/width),0,bins-1)]+=hit.d;any=true;
+        }
+        return any?Enumerable.Range(0,bins).Select(b=>((b+.5)*width,damage[b]/width)).ToArray():Array.Empty<(double,double)>();
+    }
     public (double time,double dps)[] DamageTimeline()
     {
         lock(Gate)
         {
             if(Team.Recent.Count==0)return Array.Empty<(double,double)>();
             if(timelineRows==FeedRows&&timelineClock==clockRevision || Environment.TickCount64-timelineAt<1000)return timelineCache;
-            double start=Team.Recent.Min(p=>p.t),end=Team.Recent.Max(p=>p.t);
-            double span=end-start,origin=clock.Map(start);
+            double origin=Team.Recent.Min(p=>clock.Map(p.t));
+            double span=Team.Recent.Max(p=>clock.Map(p.t))-origin;
             timelineRows=FeedRows;timelineClock=clockRevision;timelineAt=Environment.TickCount64;
-            if(span<.05){timelineCache=Array.Empty<(double,double)>();return timelineCache;}
-            int bins=Math.Clamp((int)Math.Ceiling(span*2),2,120);var damage=new double[bins];
-            foreach(var hit in Team.Recent){int b=Math.Clamp((int)((hit.t-start)/span*bins),0,bins-1);damage[b]+=hit.d;}
-            var result=new (double time,double dps)[bins];
-            for(int b=0;b<bins;b++){
-                double a=clock.Map(start+span*b/bins),z=clock.Map(start+span*(b+1)/bins);
-                result[b]=(Math.Max(0,(a+z)/2-origin),z-a>1e-6?damage[b]/(z-a):0);
-            }
+            var result=BinDamage(Team.Recent.Select(h=>(clock.Map(h.t)-origin,h.d)),span);
             timelineRows=FeedRows;timelineAt=Environment.TickCount64;timelineCache=result;return result;
         }
     }

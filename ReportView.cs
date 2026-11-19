@@ -19,7 +19,7 @@ sealed class ReportView : GlassControl
     List<Hover> hovers = new(), building = new();
     Hover current; Tip tip; PointF mouse; bool inside;
 
-    public string Message = "Open a settled battle from the Battles tab to see its report.";
+    public string Message = "Open a battle from the Battles tab to see its report.";
     public float InitialScroll; // developer option: where a freshly opened report starts
     public bool HasData => data != null;
     /// <summary>Developer option: put the pointer at a spot (control pixels) as if the mouse were there, then work out the tooltip.</summary>
@@ -117,9 +117,11 @@ sealed class ReportView : GlassControl
         y = Split(g, y, W, "Daze split per unit by category", "daze", m => m.Daze, h => h.Daze) + gap;
         y = Series(g, y, W, "Damage over time", "damage", h => h.Dmg) + gap;
         y = Series(g, y, W, "Daze over time", "daze", h => h.Daze) + gap;
-        y = StunTable(g, y, W) + gap;
-        y = AnomalyTable(g, y, W) + gap;
-        y = BuffTable(g, y, W) + gap;
+        if(!data.Unsettled) {
+            y = StunTable(g, y, W) + gap;
+            y = AnomalyTable(g, y, W) + gap;
+            y = BuffTable(g, y, W) + gap;
+        }
         y = SkillTable(g, y, W);
         contentH = y;
         scroll = Math.Clamp(scroll, 0, Math.Max(0, contentH - Height));
@@ -154,8 +156,8 @@ sealed class ReportView : GlassControl
     // ---- team cards ----
     float Cards(Graphics g, float y, float W, float gap)
     {
-        var list = data.Members.Where(m => !m.Bangboo).ToList(); // the Bangboo has no card: its damage still shows in the charts and tables
-        int cols = Math.Max(1, Math.Min(list.Count, (int)(W / (300 * S)))); float cw = (W - gap * (cols - 1)) / cols, ch = (list.Any(m => m.Potential != null) ? 206 : 184) * S;
+        var list = data.Members.Where(m => !m.Bangboo && !(data.Unsettled && m.AvatarId==0 && m.Damage==0)).ToList(); // Keep unknown nondamaging effects in tables, not character cards.
+        int cols = Math.Max(1, Math.Min(list.Count, (int)(W / (300 * S)))); float cw = (W - gap * (cols - 1)) / cols, ch = (data.Unsettled ? 116 : list.Any(m => m.Potential != null) ? 206 : 184) * S;
         for (int i = 0; i < list.Count; i++)
         {
             var m = list[i]; float x = (i % cols) * (cw + gap), cy = y + (i / cols) * (ch + gap);
@@ -182,6 +184,12 @@ sealed class ReportView : GlassControl
             var lines = new List<string> { $"{Fmt.Full(m.Damage)} damage  ({Fmt.Pct(m.Share)} of the team's)", $"{Fmt.Full(m.Dps)} DPS over the {data.Duration:0.0} s fight" };
             if (m.Bangboo) { Txt(g, "Bangboo", Body, Theme.Dim, x + 16 * S, cy + 62 * S, cw - 32 * S, 20 * S); AddHoverRegion(new RectangleF(x, cy, cw, ch), new Tip(m.Name, lines.ToArray(), color)); continue; }
             float ly = cy + 82 * S;
+            if(data.Unsettled) {
+                Txt(g,"Loadout unavailable in this capture",Body,Theme.Dim,x+16*S,ly,cw-32*S,20*S);
+                lines.Add("Unsettled capture: no settlement loadout was recorded.");
+                AddHoverRegion(new RectangleF(x,cy,cw,ch),new Tip(m.Name,lines.ToArray(),color));
+                continue;
+            }
             if (m.Potential is { } potential)
             {
                 Txt(g, potential.Label, Body, potential.Enabled == false ? Theme.Dim : Theme.Accent, x + 16 * S, ly, cw - 32 * S, 20 * S);

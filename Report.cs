@@ -51,6 +51,7 @@ sealed class ReportData
     public double Duration, TotalDamage, TotalDaze;
     public long? Score;
     public bool BuffEffectsUnavailable;
+    public bool Unsettled;
     public double CritPct => Hits.Count(h => h.Dmg > 0) is var n && n > 0 ? Hits.Count(h => h.Dmg > 0 && h.Crit) * 100.0 / n : 0;
     public List<RMember> Members = new();
     public List<RHit> Hits = new();
@@ -61,6 +62,8 @@ sealed class ReportData
     public List<string> Categories = new();
     public List<(double s, double e)> StunWindows = new();
     public double Dps => Duration > 0 ? TotalDamage / Duration : 0;
+    (double time,double dps)[] damageTimeline;
+    public (double time,double dps)[] DamageTimeline() => damageTimeline??=Engine.BinDamage(Hits.Select(h=>(h.T,h.Dmg)),Duration);
 
     // W-Engine, disc-set and agent names bundled in names.json (see build-names.py);
     // an id that is not in it is shown as its id, never guessed
@@ -86,7 +89,7 @@ sealed class ReportData
     public static int AgentIdByName(string name)
     {
         static string Norm(string s) => new string(s.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
-        string n = Norm(name);
+        string n = Norm(Names.Canonical(name));
         foreach (var kv in agents) if (Norm(kv.Value.name) == n) return kv.Key;
         // Native animator names (e.g. Pheony for Phoenix) share the catalog's verified avatar identity.
         foreach (var alias in OverlayCatalog.AnimatorAliases) if (Norm(alias.Key) == n && agents.ContainsKey(alias.Value)) return alias.Value;
@@ -139,7 +142,7 @@ sealed class ReportData
     public static ReportData Load(string folder, string name)
     {
         var logPath = Path.Combine(folder, "combat-log.json");
-        if (!File.Exists(logPath)) return null;
+        if (!File.Exists(logPath)) return LoadUnsettled(folder, name);
         using var doc = JsonDocument.Parse(File.ReadAllBytes(logPath));
         var root = doc.RootElement;
         var r = new ReportData { Name = name, Duration = root.TryGetProperty("durationSeconds", out var du) ? D(du) : 0, Score = ReadScore(folder, root.TryGetProperty("gameVersion", out var version) && version.ValueKind == JsonValueKind.String ? version.GetString() : null) };
@@ -156,7 +159,7 @@ sealed class ReportData
         {
             var hit = new RHit
             {
-                T = D(h.Cell(row, iT)), Agent = S(h.Cell(row, iA)), Target = S(h.Cell(row, iTg)), SkillId = S(h.Cell(row, iSid)), Skill = S(h.Cell(row, iAb)),
+                T = D(h.Cell(row, iT)), Agent = Names.Canonical(S(h.Cell(row, iA))), Target = S(h.Cell(row, iTg)), SkillId = S(h.Cell(row, iSid)), Skill = S(h.Cell(row, iAb)),
                 Tags = S(h.Cell(row, iTags)), Dmg = D(h.Cell(row, iDm)), Daze = D(h.Cell(row, iDz)), Buildup = D(h.Cell(row, iBu)),
                 Stun = S(h.Cell(row, iSt)) == "Yes", Crit = S(h.Cell(row, iCr)) is "Yes" or "Crit", ApMult = iAp >= 0 ? D(h.Cell(row, iAp)) : 0, Mv = iMv >= 0 ? D(h.Cell(row, iMv)) : 0,
             };
@@ -176,7 +179,7 @@ sealed class ReportData
         // team: the loadout's avatars, named in team order from the starting stats (the same order the result lists them in)
         var order = new List<string>();
         if (root.TryGetProperty("startingStats", out var ss))
-            foreach (var m in ss.EnumerateArray()) { var n = m.TryGetProperty("member", out var mm) ? mm.GetString() ?? "" : ""; if (n.Length > 0 && !order.Contains(n)) order.Add(n); }
+            foreach (var m in ss.EnumerateArray()) { var n = Names.Canonical(m.TryGetProperty("member", out var mm) ? mm.GetString() ?? "" : ""); if (n.Length > 0 && !order.Contains(n)) order.Add(n); }
         var bangboos = r.Hits.Where(x => x.SkillId.StartsWith("54") && x.SkillId.Length == 7).Select(x => x.Agent).ToHashSet();
         var agentNames = order.Where(n => !bangboos.Contains(n) && n != r.Enemy).ToList();
         foreach (var n in r.Hits.Select(x => x.Agent).Distinct().Where(n => !agentNames.Contains(n) && !bangboos.Contains(n) && n != r.Enemy)) agentNames.Add(n);
@@ -200,6 +203,54 @@ sealed class ReportData
         r.BuildTables();
         if (root.TryGetProperty("buffSpans", out var bs)) r.BuildBuffs(Read(bs), effects);
         return r;
+    }
+
+    // A settlement is optional: abandoned attempts still have native hit logs.
+    // Read a snapshot only; never generate or modify files in the capture folder.
+    static ReportData LoadUnsettled(string folder, string name)
+    {
+        if (!Directory.Exists(folder)) return null;
+        var feed = Directory.GetFiles(folder, "damage-live-*.tsv").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault()
+            ?? Directory.GetFiles(folder, "damage-result-*.tsv").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        if (feed == null) return null;
+        var engine = new Engine { Frozen = true }; engine.LoadClock(folder);
+        var decoder = new ResultFeed();
+        void ReadLines(string path, Action<string> accept) {
+            var tail = new Tail(path);
+            for (List<string> batch; (batch = tail.Read()).Count > 0;) foreach (var line in batch) accept(line);
+        }
+        ReadLines(Path.Combine(folder,"hits.tsv"), line => { engine.HitConfig(line); decoder.Config(line); });
+        ReadLines(Path.Combine(folder,"state.tsv"), engine.State);
+        var raw = new List<string[]>();
+        ReadLines(feed, line => {
+            engine.Feed(line);
+            var normalized = decoder.Normalize(line);
+            if (string.IsNullOrEmpty(normalized) || normalized[0]=='#' || normalized.StartsWith("sequence")) return;
+            var cells=normalized.Split('\t'); if(cells.Length>=10) raw.Add(cells);
+        });
+        if (engine.FeedRows == 0) return null;
+        var r = new ReportData { Name=name, Unsettled=true, BuffEffectsUnavailable=true, Duration=engine.Damage().fight };
+        double origin=Math.Max(0,engine.FirstHit);
+        foreach(var f in raw) {
+            var code=Names.Codename((f[9].Length>0?f[9]:f[8]).TrimStart('#'));
+            string attacker=f[2].ToLowerInvariant(), target=f[3].ToLowerInvariant();
+            bool self=attacker==target && code.StartsWith("Monster_",StringComparison.Ordinal);
+            if(code.Length==0 || code.StartsWith("Monster_",StringComparison.Ordinal)&&!self)continue;
+            double Number(int i)=>double.TryParse(f[i],NumberStyles.Float,CultureInfo.InvariantCulture,out var n)&&double.IsFinite(n)?n:0;
+            string agent=self?"Counter or execute (enemy self-hit)":code=="Player"?engine.EntityName.GetValueOrDefault(attacker,"Anomalies and effects"):Names.Display(code);
+            var hit=new RHit { T=Math.Max(0,engine.CombatTime(Number(1)/1000)-origin), Agent=agent, Target=target,
+                Dmg=Number(4), Crit=f[5]!="0", Daze=Number(6), Buildup=Number(7), Skill=f[8], SkillId=f.Length>10?f[10]:"", Tags=f[9] };
+            hit.Category=Categorize(hit); r.Hits.Add(hit);
+        }
+        r.TotalDamage=r.Hits.Sum(h=>h.Dmg); r.TotalDaze=r.Hits.Sum(h=>h.Daze);
+        r.Enemy=engine.Enemies.Values.Select(e=>e.Name).FirstOrDefault()??"";
+        foreach(var group in r.Hits.GroupBy(h=>h.Agent).Where(g=>g.Any(h=>h.Dmg!=0||h.Daze!=0||h.Buildup!=0))) {
+            var member=new RMember { Name=group.Key, AvatarId=AgentIdByName(group.Key), Mindscape=-1, Bangboo=group.Key.EndsWith("(Bangboo)"), Damage=group.Sum(h=>h.Dmg), Daze=group.Sum(h=>h.Daze) };
+            member.Dps=r.Duration>0?member.Damage/r.Duration:0;member.Share=r.TotalDamage>0?member.Damage/r.TotalDamage*100:0;
+            r.Members.Add(member);
+        }
+        r.StunWindows=engine.StunTimeline();
+        r.BuildTables(); return r;
     }
 
     public static long? ReadScore(string folder, string client = null)

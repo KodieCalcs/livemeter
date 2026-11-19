@@ -1,6 +1,8 @@
 using LiveMeter;
 
 Logger344Checks.Run();
+UnsettledChecks.Run();
+SunbringerStunChecks.Run();
 if (args.Length == 2 && args[0] == "--344-settlement")
 {
     if (SettlementScore.Read(File.ReadAllBytes(args[1]), "CNBetaWin3.4.4") != 64750)
