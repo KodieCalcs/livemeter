@@ -490,6 +490,33 @@ sealed class ReportView : GlassControl
             new[] { true, true, true, true, false, false, false }, rows, i => CatColor(data.Skills[i].Category), flex: 1);
     }
 
+    static List<(double time,float left,float width,string label)> BuffTimelineTicks(double duration,float width,float gap,Func<string,float> measure)
+    {
+        var result=new List<(double time,float left,float width,string label)>();
+        if(width<=0 || !double.IsFinite(duration))return result;
+        duration=Math.Max(0,duration);
+        string Label(double t)=>t.ToString(t>0&&t<1?"0.###":"0",System.Globalization.CultureInfo.InvariantCulture)+"s";
+        float endpointWidth=Math.Min(width,measure(Label(duration)));
+        float widest=Math.Max(endpointWidth,measure(new string('8',Math.Max(1,Label(duration).Length-1))+"s"));
+        int capacity=Math.Max(1,(int)(width/(widest+gap)));
+        double minStep=Math.Max(1,duration/capacity);
+        double step=new[]{1d,2d,5d,10d,15d,30d,60d,120d,180d,300d,600d,900d,1800d,3600d,7200d,21600d,43200d,86400d}.FirstOrDefault(n=>n>=minStep);
+        if(step==0){double unit=Math.Pow(10,Math.Floor(Math.Log10(minStep)));step=new[]{1d,2d,5d,10d}.First(n=>n*unit>=minStep)*unit;}
+        float firstWidth=Math.Min(width,measure("0s"));
+        result.Add((0,0,firstWidth,"0s"));
+        if(duration==0 || Label(duration)=="0s" || firstWidth+gap+endpointWidth>width)return result;
+        float endpointLeft=width-endpointWidth;
+        for(double t=step;t<duration;t+=step) {
+            string label=Label(t);float labelWidth=Math.Min(width,measure(label));
+            float left=Math.Clamp((float)(t/duration*width)-labelWidth/2,0,width-labelWidth);
+            var previous=result[^1];
+            if(left<previous.left+previous.width+gap || left+labelWidth+gap>endpointLeft)continue;
+            result.Add((t,left,labelWidth,label));
+        }
+        result.Add((duration,endpointLeft,endpointWidth,Label(duration)));
+        return result;
+    }
+
     float BuffTable(Graphics g, float y, float W)
     {
         var groups = new[] { "All", "Drive Disc", "W-Engine", "Agent Kit", "Debuff on Enemy" };
@@ -520,15 +547,15 @@ sealed class ReportView : GlassControl
         for (int c = 0; c < 6; c++) { ws[c] = w[c] * S; xs[c] = x; x += ws[c]; }
         float hy = y + 40 * S + 36 * S;
         for (int c = 0; c < 6; c++) if (c != 4) Txt(g, heads[c], Caps, Theme.Faint, xs[c], hy, ws[c] - 6 * S, 22 * S, c == 3);
-        // the timeline header carries the time axis, as on the community charts: a tick and label every 10 s
+        // Choose ticks from the actual font/column width, and keep endpoint labels inside the timeline.
         float tlx = xs[4] + 8 * S, tlw = ws[4] - 16 * S;
         if (showLine)
         {
             Txt(g, "Timeline  (white: enemy stunned)", Caps, Theme.Faint, xs[4], hy - 14 * S, ws[4], 14 * S);
-            for (int s = 0; s <= data.Duration; s += 10)
+            float Measure(string label)=>TextRenderer.MeasureText(g,label,Small,new Size(int.MaxValue,int.MaxValue),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width;
+            foreach (var tick in BuffTimelineTicks(data.Duration,tlw,18*S,Measure))
             {
-                float gx = tlx + (float)(tlw * s / Math.Max(1, data.Duration));
-                Txt(g, s + "s", Small, Theme.Faint, gx - 2 * S, hy + 6 * S, 40 * S, 16 * S);
+                Txt(g,tick.label,Small,Theme.Faint,tlx+tick.left,hy+6*S,tick.width,16*S);
             }
         }
         using (var pen = new Pen(Theme.White(28))) g.DrawLine(pen, 16 * S, Y(hy) + 26 * S, W - 16 * S, Y(hy) + 26 * S);

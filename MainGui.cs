@@ -19,18 +19,35 @@ sealed partial class MainForm
     readonly Pill restartUpdate=new("Restart now to apply"){GuiPlain=true,GuiPlainSize=11,GuiPlainColor=GuiTheme.Accent,Visible=false};
     bool updateReady;
     string updateStatus="";
+    static string UpdateButtonLabel(string text,bool busy,bool ready)
+    {
+        if(ready)return "Restart To Apply";
+        if(text.StartsWith("Downloading",StringComparison.Ordinal)) {
+            int separator=text.LastIndexOf('—');
+            return separator>=0&&text.EndsWith('%')?"Downloading "+text[(separator+1)..].Trim():"Downloading…";
+        }
+        if(text.StartsWith("Verifying",StringComparison.Ordinal))return "Verifying…";
+        if(text.StartsWith("Installing",StringComparison.Ordinal))return "Installing…";
+        return busy?"Checking…":"Check for updates";
+    }
     internal void BindUpdates(BackgroundUpdate updates)
     {
         checkUpdates.Enabled=true;
-        checkUpdates.Click+=async(_,_)=>await updates.CheckNowAsync();
+        checkUpdates.Click+=async(_,_)=>{
+            if(updates.IsReady){updates.InstallAndRestart();return;}
+            await updates.CheckNowAsync();
+        };
         restartUpdate.Click+=(_,_)=>updates.InstallAndRestart();
         updates.StatusChanged+=(text,busy)=>{
+            bool ready=updates.IsReady;
             if(IsDisposed||Disposing||!IsHandleCreated)return;
             try{BeginInvoke((Action)(()=>{
                 if(IsDisposed||Disposing)return;
                 updateStatus=text;checkUpdates.Enabled=!busy;
-                updateReady=updates.IsReady;restartUpdate.Visible=updateReady;
-                checkUpdates.Text=busy?"Checking / updating…":"Check for updates";
+                updateReady=ready;restartUpdate.Visible=ready;
+                checkUpdates.Text=UpdateButtonLabel(text,busy,ready);checkUpdates.Primary=ready;
+                checkUpdates.AccessibleName=ready?"Install downloaded update and restart LiveMeter":checkUpdates.Text;
+                checkUpdates.AccessibleDescription=text;
                 checkUpdates.Invalidate();footer.Invalidate();
             }));}catch(InvalidOperationException){}
         };

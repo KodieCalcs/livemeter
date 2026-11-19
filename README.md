@@ -132,6 +132,8 @@ Counter labels match their existing element/accent colors; input labels remain w
 
 Published single-file builds open normally and make one silent background update check per launch. There is no startup updater window and no periodic polling. Downloads run while you use LiveMeter. A verified update installs after you close the app; the next launch uses the new version. Closing during an incomplete download cancels that attempt. Offline updates leave the app usable. Developer/headless runs skip checks; `LiveMeter.exe --skip-update` also bypasses them.
 
+The sidebar update button shows download progress and verification, then becomes **Restart To Apply**. Click it to install the downloaded update and reopen LiveMeter. Failed checks leave the button available to try again.
+
 Only the executable is replaced, using a validated same-folder temporary file and an atomic rename. No retained backup is created. Failed validation or replacement leaves the existing executable intact. Settings, credentials and combat logs are preserved. Existing backup/license files from older versions are left untouched. Temporary downloads/helpers are cleaned up. Errors are recorded in `%LOCALAPPDATA%\LiveMeter\update-error.txt`.
 
 Click the sidebar portrait or LiveMeter name, or press **F1**, for **About / Licenses**. Full app and component notices are embedded and readable/copyable inside the EXE. New packages need no external license files.
