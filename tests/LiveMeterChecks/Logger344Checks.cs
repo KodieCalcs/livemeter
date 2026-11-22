@@ -78,7 +78,7 @@ static class Logger344Checks
         if (decoder.Normalize(string.Join('\t', invalid)) != null) throw new Exception("3.4.4 nonfinite damage accepted");
         decoder.Normalize("# schema=99 client=CNBetaWin3.4.4");
         if (decoder.Normalize(row) != null) throw new Exception("Unknown 3.4.4 schema accepted");
-        decoder.Normalize("# schema=5 client=CNBetaWin3.4.5");
+        decoder.Normalize("# schema=5 client=CNBetaWin3.4.6");
         if (decoder.Normalize(row) != null) throw new Exception("Unknown client accepted with 3.4.4 layout");
         Console.WriteLine("PASS 3.4.4 applied final damage, entities, crit, daze, buildup, element, slots and invalid-row rejection");
 

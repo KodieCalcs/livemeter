@@ -11,12 +11,15 @@ sealed class ResultFeed
     Dictionary<string, int> columns;
     Dictionary<string, int> configColumns;
     readonly Dictionary<ulong, HashSet<int>> effects = new();
-    sealed record Layout(int Attacker, int Target, int Damage, int Crit, int Daze, int Buildup, string PropertyColumn, int Effect1, int Effect2, int Element);
+    sealed record Layout(int Attacker, int Target, int Damage, int Crit, int Daze, int Buildup, string PropertyColumn, int Effect1, int Effect2, int Element, string AbilityColumn = "a8s10_hex");
     static readonly Layout Version342 = new(0xc8, 0x60, 0x1f8, 0x11c, 0x1ac, 0x108, "a8s18_hex", 0x98, 0xa8, 0x1bc);
     static readonly Layout Version343 = new(0xa0, 0x58, 0x1c0, 0x1a0, 0x178, 0x120, "a8s20_hex", 0x48, 0xc8, 0xe4);
     // 3.4.4's emitted per-hit-log.mjs: damage_final is the applied double;
     // damage at 0x118 is intermediate. Effect pointers match its attribution.mjs.
     static readonly Layout Version344 = new(0x50, 0x80, 0x268, 0x1d8, 0x1fc, 0x14c, "a8s20_hex", 0x98, 0xa0, 0xf8);
+    // Supplied 3.4.5 per-hit-log.mjs and attribution.mjs: applied values,
+    // ability in slot 2, attack property in slot 0, native effect pointers.
+    static readonly Layout Version345 = new(0xc8, 0x60, 0x148, 0x170, 0x260, 0xf4, "a8s10_hex", 0x18, 0xb8, 0x140, "a8s28_hex");
     Layout layout;
     public void Clear() { effects.Clear(); configColumns = null; columns = null; layout = null; }
     public void Config(string line)
@@ -65,7 +68,8 @@ sealed class ResultFeed
                 layout = !tokens.Contains("schema=5") ? null
                     : tokens.Contains("client=CNBetaWin3.4.2") ? Version342
                     : tokens.Contains("client=CNBetaWin3.4.3") ? Version343
-                    : tokens.Contains("client=CNBetaWin3.4.4") ? Version344 : null;
+                    : tokens.Contains("client=CNBetaWin3.4.4") ? Version344
+                    : tokens.Contains("client=CNBetaWin3.4.5") ? Version345 : null;
             }
             return null;
         }
@@ -106,7 +110,7 @@ sealed class ResultFeed
                 "0x" + BitConverter.ToUInt64(result, layout.Target).ToString("x"),
                 damage.ToString("R", CultureInfo.InvariantCulture), result[layout.Crit] == 0 ? "0" : "1",
                 daze.ToString("R", CultureInfo.InvariantCulture), buildup.ToString("R", CultureInfo.InvariantCulture),
-                Text("a8s10_hex"), property, skill.ToString(CultureInfo.InvariantCulture), string.Join('|', tags), ElementName(BitConverter.ToInt32(result, layout.Element)), (tags.Contains("Disorder") ? ForcedDisorder(Get("keys60"), Get("entries60_hex")) : 0).ToString("R", CultureInfo.InvariantCulture));
+                Text(layout.AbilityColumn), property, skill.ToString(CultureInfo.InvariantCulture), string.Join('|', tags), ElementName(BitConverter.ToInt32(result, layout.Element)), (tags.Contains("Disorder") ? ForcedDisorder(Get("keys60"), Get("entries60_hex")) : 0).ToString("R", CultureInfo.InvariantCulture));
         }
         catch (FormatException) { return null; }
     }

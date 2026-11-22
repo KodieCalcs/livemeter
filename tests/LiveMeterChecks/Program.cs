@@ -1,6 +1,8 @@
 using LiveMeter;
 
 Logger344Checks.Run();
+Logger345Checks.Run();
+if (args.Length == 2 && args[0] == "--345-battle") Logger345Checks.Replay(args[1]);
 UnsettledChecks.Run();
 SunbringerStunChecks.Run();
 if (args.Length == 2 && args[0] == "--344-settlement")
