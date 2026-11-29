@@ -344,8 +344,14 @@ sealed partial class CtlTab : GlassControl
         applyMind.Click += (_, _) =>
         {
             if (!Uid(out var u)) return; if (!int.TryParse(agentId.Box.Text.Trim(), out var id) || id <= 0) { Err("pick an agent, or type an agent id"); return; }
-            Run("mod-avatar-meta", "talents", u, id.ToString(), mind.Selected.ToString());
-            Run("mod-avatar-meta", "level", u, id.ToString(), "60");
+            // mindscape, level 60 at promotion 6, then every skill to its max (core 7, the rest 12)
+            var a = id.ToString();
+            var cmds = new List<string[]> {
+                new[] { "mod-avatar-meta", "talents", u, a, mind.Selected.ToString() },
+                new[] { "mod-avatar-meta", "rank", u, a, "6" },
+                new[] { "mod-avatar-meta", "level", u, a, "60" } };
+            for (var s = 0; s < 7; s++) cmds.Add(new[] { "mod-avatar-meta", "skill_level", u, a, s.ToString(), s == 5 ? "7" : "12" });
+            RunAll(cmds);
         };
         ShowAgent();
         // weapon
@@ -930,26 +936,35 @@ sealed partial class CtlTab : GlassControl
     }
     public void DevMode(int m) { if (m == 1) { discMode.Selected = 1; preset.Selected = "Phoenix"; } if (m == 2) { agentId.Box.Text = "9999"; } }
     bool noted;
-    void Run(params string[] args)
+    void Run(params string[] args) => RunAll(new List<string[]> { args });
+    // Runs the commands one after another on a background thread, stopping at the first failure.
+    void RunAll(List<string[]> commands)
     {
         if (!File.Exists(rmctl)) { Err("rmctl.exe not found - press Server folder… and pick your kaysanrooms folder"); return; }
-        var exe = rmctl; string cmd = string.Join(' ', args);
+        var exe = rmctl;
         new Thread(() =>
         {
-            try
-            {
-                var psi = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-                foreach (var a in args) psi.ArgumentList.Add(a);
-                using var pr = Process.Start(psi)!;
-                var o = pr.StandardOutput.ReadToEnd() + pr.StandardError.ReadToEnd();
-                if (!pr.WaitForExit(15000)) { try { pr.Kill(); } catch { } Post(cmd + "  -  timed out: is the server running?", true); return; }
-                if (o.Trim().Length > 0) Post(o.Trim(), pr.ExitCode != 0);
-                // one line per command: what was sent and how it went
-                Post(cmd + (pr.ExitCode == 0 ? "  -  sent" : $"  -  failed (exit {pr.ExitCode}). Is the server running and the player logged in?"), pr.ExitCode != 0);
-                if (pr.ExitCode == 0 && !noted) { noted = true; Post("rmctl doesn't say whether the server acted on a command, so check in game.", false, true); }
-            }
-            catch (Exception ex) { Post(cmd + "  -  error: " + ex.Message, true); }
+            foreach (var args in commands)
+                if (!Exec(exe, args)) return;
         }) { IsBackground = true }.Start();
+    }
+    bool Exec(string exe, string[] args)
+    {
+        string cmd = string.Join(' ', args);
+        try
+        {
+            var psi = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            foreach (var a in args) psi.ArgumentList.Add(a);
+            using var pr = Process.Start(psi)!;
+            var o = pr.StandardOutput.ReadToEnd() + pr.StandardError.ReadToEnd();
+            if (!pr.WaitForExit(15000)) { try { pr.Kill(); } catch { } Post(cmd + "  -  timed out: is the server running?", true); return false; }
+            if (o.Trim().Length > 0) Post(o.Trim(), pr.ExitCode != 0);
+            // one line per command: what was sent and how it went
+            Post(cmd + (pr.ExitCode == 0 ? "  -  sent" : $"  -  failed (exit {pr.ExitCode}). Is the server running and the player logged in?"), pr.ExitCode != 0);
+            if (pr.ExitCode == 0 && !noted) { noted = true; Post("rmctl doesn't say whether the server acted on a command, so check in game.", false, true); }
+            return pr.ExitCode == 0;
+        }
+        catch (Exception ex) { Post(cmd + "  -  error: " + ex.Message, true); return false; }
     }
     void Post(string text, bool error, bool note = false) { try { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)(() => log.Add(text, note ? UiDim : error ? Color.FromArgb(255, 120, 110) : Color.FromArgb(120, 210, 140)))); } catch { } }
     void Info(string text) => log.Add(text, Color.FromArgb(130, 190, 255));
