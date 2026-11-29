@@ -120,7 +120,7 @@ sealed partial class MainForm
         if(wide)B(sidebarAnimation,72,420,80,80);
         folder.Text="Logs folder";folder.Visible=wide;if(wide)B(folder,logicalW-206,61,168,38);
         foreach(var c in new[]{pin,overlayBtn,overlayV2Btn})c.Visible=false;
-        reset.Visible=wide;reset.Text=wide?"Reset live data":"Reset data";reset.GuiBackColor=wide?GuiTheme.Sidebar:GuiTheme.Bg;if(wide)B(reset,25,735,174,38);
+        reset.Visible=wide;reset.Text=wide?"Reset live data":"Reset data";reset.GuiBackColor=checkUpdates.GuiBackColor=wide?GuiTheme.Sidebar:GuiTheme.Bg;if(wide)B(reset,25,735,174,38);
         pinSwitch.Checked=TopMost;overlaySwitch.Checked=overlay!=null;overlayV2Switch.Checked=overlayV2!=null;
         if(wide){B(pinSwitch,25,559,174,32);B(overlaySwitch,25,604,174,32);B(overlayV2Switch,25,649,174,32);}
         battleOpen.GuiBackColor=wide?GuiTheme.Surface:GuiTheme.Bg;battles.GuiAutoHideScrollbars=!wide;bool historical=viewing!=null||loadingView;backToLive.Visible=wide&&historical;
@@ -163,18 +163,18 @@ sealed partial class MainForm
     protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);if(e.Button==MouseButtons.Left&&!GuiBrandBounds.Contains(e.Location)&&e.Y<48*DeviceDpi/96f&&(WideGui||e.X<ClientSize.Width-170*DeviceDpi/96f)){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}}
     protected override void WndProc(ref Message m){base.WndProc(ref m);if(!guiReady||m.Msg!=0x84||WindowState!=FormWindowState.Normal)return;long v=(long)m.LParam;var p=PointToClient(new Point((short)v,(short)(v>>16)));int edge=(int)(6*DeviceDpi/96f);bool l=p.X<edge,r=p.X>=ClientSize.Width-edge,t=p.Y<edge,b=p.Y>=ClientSize.Height-edge;if(l||r||t||b)m.Result=(IntPtr)(t?(l?13:r?14:12):b?(l?16:r?17:15):l?10:11);}
     void PaintGuiBackground(Graphics g){
-        g.Clear(GuiTheme.Bg);float s=DeviceDpi/96f,w=ClientSize.Width/s,h=ClientSize.Height/s;bool wide=WideGui;float left=wide?258:14,cw=w-left-(wide?36:14);
+        GuiRaster.ClearSurface(g,GuiTheme.Bg);float s=DeviceDpi/96f,w=ClientSize.Width/s,h=ClientSize.Height/s;bool wide=WideGui;float left=wide?258:14,cw=w-left-(wide?36:14);
         RectangleF R(float x,float y,float ww,float hh)=>new(x*s,y*s,ww*s,hh*s);
         void T(float x,float y,float ww,float hh,string text,float px,Color color,bool bold=false,bool center=false)=>GuiTheme.Label(g,text,px,color,R(x,y,ww,hh),DeviceDpi,bold,center);
         void P(float x,float y,string text,float px,Color color,bool bold=false)=>GuiTheme.PointText(g,text,px,color,new(x*s,y*s),DeviceDpi,bold);
         g.SmoothingMode=SmoothingMode.AntiAlias;using var edge=new Pen(GuiTheme.Border,s);
-        if(wide){GuiTheme.Fill(g,R(0,0,224,h),0,GuiTheme.Sidebar);GuiLines.Draw(g,new[]{(224d,0d),(224d,(double)h)},GuiTheme.Border);
+        if(wide){GuiTheme.Fill(g,R(0,0,224,h),0,GuiTheme.Sidebar);GuiLines.Draw(g,new[]{(224d,0d),(224d,(double)h)},GuiTheme.Hairline);
             GuiBrand.Draw(g,R(24,26,34,34));P(70,28,"KaysanMeter",20,GuiTheme.Text,true);P(25,90,"COMBAT WORKSPACE",10,GuiTheme.Dim,true);
-            GuiLines.Draw(g,new[]{(22d,508d),(202d,508d)},GuiTheme.Border);P(25,532,"DISPLAY",10,GuiTheme.Dim,true);
-            GuiTheme.Card(g,R(18,h-180,188,88),Color.FromArgb(29,36,37),10*s,false);P(32,h-166,feedPath.Length>0?"●  Logger connected":"Waiting for logs",13,feedPath.Length>0?GuiTheme.Good:GuiTheme.Dim,true);P(32,h-141,"Watching combat logs",12,GuiTheme.Dim);
+            GuiLines.Draw(g,new[]{(22d,508d),(202d,508d)},GuiTheme.Hairline);P(25,532,"DISPLAY",10,GuiTheme.Dim,true);
+            GuiTheme.Card(g,R(18,h-180,188,88),GuiTheme.Status,10*s,true);P(32,h-166,feedPath.Length>0?"●  Logger connected":"Waiting for logs",13,feedPath.Length>0?GuiTheme.Good:GuiTheme.Dim,true);P(32,h-141,"Watching combat logs",12,GuiTheme.Dim);
             P(25,h-76,$"LiveMeter v{AppUpdate.Current.ToString(3)}",11,GuiTheme.Dim);
             P(258,24,"WORKSPACE  /  "+(View==AppView.Ctl?"CONTROLS":GuiNavigation.Names[Array.IndexOf(NavigationViews,View)].ToUpperInvariant()),11,GuiTheme.Dim,true);
-            if(viewing!=null){GuiTheme.Card(g,R(w-298,66,78,28),Color.FromArgb(34,42,43),14*s,false);T(w-298,66,78,28,"HISTORY",12,GuiTheme.Accent,true,true);}
+            if(viewing!=null){GuiTheme.Card(g,R(w-298,66,78,28),GuiTheme.Chip,14*s,false);T(w-298,66,78,28,"HISTORY",12,GuiTheme.Accent,true,true);}
         }else{GuiTheme.PointText(g,"LiveMeter",View==AppView.Damage?21:20,GuiTheme.Text,new((View==AppView.Damage?16:14)*s,(View==AppView.Damage?13:9)*s),DeviceDpi,true);}
 
         string title=guiModalOpen?"Connect HoYoLAB":View switch{AppView.Damage=>guiDamage.Empty?"Ready when you are":showDamageDetails?"Damage / detailed metrics":"Damage overview",AppView.Buffs=>"Buff uptime",AppView.Clone=>"Clone Live Inv",AppView.Battles=>"Battle library",AppView.Ctl=>ctl.GuiTitle,_=>"Report"};

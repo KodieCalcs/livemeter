@@ -95,6 +95,7 @@ static class Theme
     public static void PaintBackdrop(Control c, Graphics g)
     {
         var form = c.FindForm();
+        if (GuiGlass.PaintControlBackground(g, c, GuiTheme.Bg)) return;
         var img = (form as IBackdrop)?.Image;
         if (img == null) { g.Clear(Bg); return; }
         var p = form.PointToClient(c.PointToScreen(Point.Empty));
@@ -152,6 +153,10 @@ static class Theme
         int on = 1, cap = Ref(Color.FromArgb(40, 40, 42)), txt = Ref(Color.FromArgb(210, 210, 214));
         DwmSetWindowAttribute(handle, 20, ref on, 4);
         DwmSetWindowAttribute(handle, 35, ref cap, 4); DwmSetWindowAttribute(handle, 34, ref cap, 4); DwmSetWindowAttribute(handle, 36, ref txt, 4);
+        // DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND, so the borderless window gets the system's round corners,
+        // and a border close to the glass rim instead of a gray line
+        int round = 2, edge = Ref(Color.FromArgb(52, 58, 84));
+        DwmSetWindowAttribute(handle, 33, ref round, 4); DwmSetWindowAttribute(handle, 34, ref edge, 4);
     }
 }
 
@@ -202,7 +207,7 @@ class GlassControl : Control
     Bitmap back; Point backAt; Size backSize; Bitmap backSrc; int backDpi;
     void PaintBack(Graphics g)
     {
-        if(Modern) { g.Clear(GuiBackColor); PaintStatic(g); return; }
+        if(Modern) { GuiRaster.ClearSurface(g,GuiBackColor); PaintStatic(g); return; }
         var form = FindForm(); var img = (form as IBackdrop)?.Image;
         if (img == null || Width < 1 || Height < 1) { g.Clear(Theme.Bg); return; }
         var at = form.PointToClient(PointToScreen(Point.Empty));
@@ -245,7 +250,7 @@ sealed class Pill : GlassControl
         if(Modern) {
             if(GuiPlain){if(float.IsNaN(GuiPointY))GuiTheme.Label(g,Text,GuiPlainSize,GuiPlainColor,ClientRectangle,DeviceDpi,GuiPlainBold);else GuiTheme.PointText(g,Text,GuiPlainSize,GuiPlainColor,new(0,GuiPointY*S),DeviceDpi,GuiPlainBold);return;}
             var box=new RectangleF(1,1,Width-2,Height-2);
-            GuiTheme.Card(g,new RectangleF(0,0,Width,Height),Primary||Checked ? GuiTheme.Accent : hot ? GuiTheme.Hover : Color.FromArgb(35,37,48),8*S,!Primary&&!Checked);
+            if(Primary||Checked)GuiGlass.Branded(g,new RectangleF(0,0,Width,Height),8*S,hot);else GuiTheme.Card(g,new RectangleF(0,0,Width,Height),hot ? GuiTheme.Hover : GuiTheme.Control,8*S,true);
             GuiTheme.Label(g,Text,14,Primary||Checked?GuiTheme.Bg:UiText,box,DeviceDpi,true,true);return;
         }
         // pressed buttons shrink a touch, so the press is felt before the release
@@ -316,8 +321,14 @@ sealed class Segment : GlassControl
     protected override void Paint2(Graphics g)
     {
         if(Modern) {
+            if(!anim.Enabled){var at=TabRect(selected);slideX=at.X;slideW=at.Width;}float pad=3*S;var first=TabRect(0);var last=TabRect(items.Count-1);
+            var glassTrack=RectangleF.FromLTRB(first.X,first.Y,last.Right,first.Bottom);
+            GuiGlass.Panel(g,glassTrack,GuiTheme.Control,GuiRadius*S+pad);
+            if(hover>=0&&hover!=selected){var h=TabRect(hover);h.Inflate(-pad,-pad);GuiTheme.Card(g,h,GuiTheme.Hover,GuiRadius*S,false);}
+            var glassPill=new RectangleF(slideX+pad,first.Y+pad,slideW-2*pad,first.Height-2*pad);
+            if(GuiPrimary)GuiGlass.Branded(g,glassPill,GuiRadius*S);else GuiGlass.Raised(g,glassPill,GuiRadius*S);
             for(int i=0;i<items.Count;i++) {
-                var r=TabRect(i);if(i!=selected&&(GuiUnselectedFill.HasValue||GuiPrimary))GuiTheme.Card(g,r,GuiUnselectedFill??Color.FromArgb(35,37,48),GuiRadius*S,GuiInactiveBorder);if(i==selected||i==hover)GuiTheme.Card(g,r,i==selected?(GuiPrimary?GuiTheme.Accent:GuiTheme.Selected):GuiTheme.Hover,GuiRadius*S,false);
+                var r=TabRect(i);
                 GuiTheme.Label(g,items[i],GuiTextSize,i==selected?(GuiPrimary?GuiTheme.Bg:UiAccent):GuiPrimary?GuiTheme.Text:UiDim,r,DeviceDpi,(GuiSelectedBold&&i==selected)||GuiAllBold,true);
             } return;
         }
@@ -336,6 +347,9 @@ sealed class Segment : GlassControl
 /// <summary>A capsule text box, set into the glass.</summary>
 sealed class GuiTextBox : TextBox
 {
+    public Color FocusColor=Color.Empty;Color restColor=Color.Empty;
+    protected override void OnGotFocus(EventArgs e){if(Parent is Field f&&f.Modern&&!f.GuiPlain)FocusColor=GuiGlass.SolidAt(f,f.GuiBackColor,GuiTheme.Field);if(FocusColor!=Color.Empty){restColor=BackColor;BackColor=FocusColor;}base.OnGotFocus(e);}
+    protected override void OnLostFocus(EventArgs e){if(restColor!=Color.Empty){BackColor=restColor;restColor=Color.Empty;}base.OnLostFocus(e);}
     public bool ModernCue;public float GuiVerticalOffset,GuiPointY=float.NaN;
     protected override void WndProc(ref Message m){base.WndProc(ref m);if(m.Msg is not (0xF or 0x317 or 0x318))return;if(!ModernCue||Focused)return;
         using var g=m.Msg==0xF?Graphics.FromHwnd(Handle):m.WParam!=IntPtr.Zero?Graphics.FromHdc(m.WParam):null;if(g==null)return;g.SetClip(ClientRectangle,CombineMode.Intersect);string shown=TextLength==0?PlaceholderText:UseSystemPasswordChar?new string('•',TextLength):Text;GuiRaster.WithSurface(g,this,BackColor,canvas=>{if(float.IsNaN(GuiPointY))GuiTheme.Label(canvas,shown,Font.Size*96/DeviceDpi,ForeColor,new(0,GuiVerticalOffset,ClientSize.Width,ClientSize.Height),DeviceDpi);else GuiTheme.PointText(canvas,shown,Font.Size*96/DeviceDpi,ForeColor,new(0,GuiPointY),DeviceDpi);});
@@ -359,7 +373,7 @@ sealed class Field : GlassControl
     protected override void Paint2(Graphics g)
     {
         var r = new RectangleF(1, 1, Width - 2, Height - 2);
-        if(Modern){if(!GuiPlain)GuiTheme.Card(g,new RectangleF(0,0,Width,Height),UiField,GuiRadius*S);UpdateCue();return;}
+        if(Modern){if(!GuiPlain){var box=new RectangleF(0,0,Width,Height);GuiGlass.Panel(g,box,GuiTheme.Field,GuiRadius*S);if(Box.Focused)GuiGlass.Focus(g,box,GuiRadius*S);}UpdateCue();return;}
         Theme.Fill(g, r, 8 * S, UiField);
         if (Box.Focused) { using var p = Theme.Round(r, 8 * S); using var pen = new Pen(Theme.A(UiAccent, 190), 1.5f); g.DrawPath(pen, p); }
         else Theme.Glass(g, r, 8 * S, fill: 0, lift: 0);
@@ -668,7 +682,7 @@ sealed class Hero : GlassControl
     {
         float s = DeviceDpi / 96f;
         var card = new RectangleF(1, 1, Width - 2, Height - 2);
-        Theme.Fill(g, card, 14 * s, Color.FromArgb(44, 44, 46));
+        Theme.Fill(g, card, 14 * s, GuiGlass.ReportCard);
         Theme.Glass(g, card, 14 * s, fill: 0, lift: 0);
     }
 
@@ -677,14 +691,16 @@ sealed class Hero : GlassControl
         float s = DeviceDpi / 96f; int pad = (int)(26 * s);
         Theme.Draw(g, Label, cap, UiDim, new Rectangle(pad, (int)(16 * s), (int)(200 * s), (int)(14 * s)));
         Theme.Draw(g, Big, big, UiText, new Rectangle(pad, (int)(32 * s), (int)(250 * s), (int)(60 * s)));
-        int x = (int)(250 * s) + pad, cell = (int)(132 * s);
-        foreach (var (label, value) in Stats)
+        int left = (int)(270 * s) + pad, n = Stats.Length;
+        if (n == 0) return;
+        float cell = (Width - pad - left) / (float)n;
+        const TextFormatFlags centered = TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
+        for (int i = 0; i < n; i++)
         {
-            if (x + cell > Width - pad) break;
-            using (var pen = new Pen(Theme.White(30))) g.DrawLine(pen, x - 16 * s, 26 * s, x - 16 * s, Height - 26 * s);
-            Theme.Draw(g, label, cap, UiDim, new Rectangle(x, (int)(28 * s), cell, (int)(14 * s)));
-            Theme.Draw(g, value, val, UiText, new Rectangle(x, (int)(46 * s), cell, (int)(30 * s)));
-            x += cell + (int)(16 * s);
+            var (label, value) = Stats[i]; int x = (int)(left + i * cell), w = (int)cell;
+            using (var pen = new Pen(Theme.White(30))) g.DrawLine(pen, x, 26 * s, x, Height - 26 * s);
+            TextRenderer.DrawText(g, label, cap, new Rectangle(x, (int)(28 * s), w, (int)(16 * s)), UiDim, centered);
+            TextRenderer.DrawText(g, value, val, new Rectangle(x, (int)(46 * s), w, (int)(32 * s)), UiText, centered);
         }
     }
 }

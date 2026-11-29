@@ -169,7 +169,7 @@ sealed class LogBox : GlassControl
     }
     protected override void Paint2(Graphics g)
     {
-        if(Modern){GuiTheme.Card(g,new(0,0,Width,Height),Color.FromArgb(19,21,27),10*S);GuiTheme.PointText(g,"COMMAND ACTIVITY",11,GuiTheme.Dim,new(20*S,16*S),DeviceDpi,true);GuiTheme.PointText(g,lines.Count>0?lines[^1].text:"Ready for your next command.",13,lines.Count>0?lines[^1].color:GuiTheme.Good,new(20*S,48*S),DeviceDpi);return;}
+        if(Modern){GuiTheme.Card(g,new(0,0,Width,Height),GuiTheme.Surface,10*S);GuiTheme.PointText(g,"COMMAND ACTIVITY",11,GuiTheme.Dim,new(20*S,16*S),DeviceDpi,true);GuiTheme.PointText(g,lines.Count>0?lines[^1].text:"Ready for your next command.",13,lines.Count>0?lines[^1].color:GuiTheme.Good,new(20*S,48*S),DeviceDpi);return;}
         var r = new RectangleF(1, 1, Width - 2, Height - 2);
         Theme.Fill(g, r, 10 * S, Color.FromArgb(22, 22, 24)); Theme.Glass(g, r, 10 * S, fill: 3, lift: 0);
         int lh = (int)(19 * S), room = Math.Max(1, (Height - (int)(16 * S)) / lh), first = Math.Max(0, lines.Count - room), y = (int)(8 * S);

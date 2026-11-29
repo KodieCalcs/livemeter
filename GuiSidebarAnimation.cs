@@ -45,6 +45,10 @@ sealed class GuiSidebarAnimation : PictureBox
         if (save) try { Directory.CreateDirectory(Path.GetDirectoryName(preference)!); File.WriteAllText(preference, hidden ? "true" : "false"); } catch { }
         Invalidate();
     }
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        if (!GuiGlass.PaintControlBackground(e.Graphics, this, GuiTheme.Sidebar)) base.OnPaintBackground(e);
+    }
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);

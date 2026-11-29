@@ -100,6 +100,7 @@ sealed class ReportData
     public static (string label, Color color) AgentInfo(int id)
     {
         if (!agents.TryGetValue(id, out var a)) return ("", Color.Empty);
+        if (a.role.Length == 0 && a.element.Length == 0) return ("", Color.Empty); // newly added agent, details not yet known
         Color c = Color.Empty; try { if (a.color.Length == 7) c = ColorTranslator.FromHtml(a.color); } catch { }
         return ($"{a.role} • {a.element}", c);
     }

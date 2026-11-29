@@ -8,10 +8,13 @@ static class GuiTheme
     public static readonly Color Bg=Color.FromArgb(16,17,21), Sidebar=Color.FromArgb(21,22,28), Surface=Color.FromArgb(27,29,37),
         Field=Color.FromArgb(20,22,29), Border=Color.FromArgb(43,46,58), Text=Color.FromArgb(243,241,250),
         Dim=Color.FromArgb(148,151,172), Accent=Color.FromArgb(193,162,255), Selected=Color.FromArgb(48,40,63),
-        Hover=Color.FromArgb(37,39,50), Good=Color.FromArgb(120,223,186);
+        Hover=Color.FromArgb(37,39,50), Control=Color.FromArgb(35,37,48), Good=Color.FromArgb(120,223,186);
+    // Translucent tokens for marks that sit on glass: they let the backdrop through instead of painting a gray slab.
+    public static readonly Color Track=Color.FromArgb(22,255,255,255), SwitchOff=Color.FromArgb(40,255,255,255), Grid=Color.FromArgb(13,255,255,255),
+        Hairline=Color.FromArgb(22,255,255,255), Chip=Color.FromArgb(38,113,215,193), Status=Color.FromArgb(26,120,223,186);
     public static void Card(Graphics g,RectangleF r,Color color,float radius=12,bool border=true)
     {
-        GuiRaster.RoundRect(g,r,color,radius,border,Border);
+        if(GuiGlass.IsSurface(color)){GuiGlass.Panel(g,r,color,radius,border);return;}if(color==Chip||color==Status){GuiGlass.Tinted(g,r,color,radius);return;}GuiRaster.RoundRect(g,r,color,radius,border,Border);
     }
 
     public static void Fill(Graphics g,RectangleF r,float radius,Color color)=>Card(g,r,color,radius,false);
@@ -50,7 +53,7 @@ sealed class GuiNavigation : Control
     protected override void OnPaint(PaintEventArgs e)=>GuiRaster.WithSurface(e.Graphics,this,Vertical?GuiTheme.Sidebar:GuiTheme.Bg,PaintNavigation);
     void PaintNavigation(Graphics g)
     {
-        g.Clear(Vertical?GuiTheme.Sidebar:GuiTheme.Bg);g.SmoothingMode=SmoothingMode.AntiAlias;float s=DeviceDpi/96f;
+        GuiRaster.ClearSurface(g,Vertical?GuiTheme.Sidebar:GuiTheme.Bg);g.SmoothingMode=SmoothingMode.AntiAlias;float s=DeviceDpi/96f;
         for(int i=0;i<6;i++){
             var r=Vertical?new RectangleF(13*s,i*49*s,Width-26*s,43*s):new RectangleF(i*91*s,0,84*s,Height);if(!Vertical&&i!=selected)GuiTheme.Card(g,r,GuiTheme.Sidebar,6*s,false);if(i==selected)GuiTheme.Card(g,r,GuiTheme.Selected,(Vertical?9:6)*s,false);
             var color=i==selected?GuiTheme.Accent:GuiTheme.Dim;
@@ -68,7 +71,16 @@ sealed class GuiSwitch : GlassControl
     protected override void OnKeyDown(KeyEventArgs e){base.OnKeyDown(e);if(e.KeyCode is Keys.Space or Keys.Enter){Toggled?.Invoke();e.Handled=true;}}
     public GuiSwitch(string text){Text=text;Modern=true;GuiBackColor=GuiTheme.Sidebar;Cursor=Cursors.Hand;}
     protected override void OnMouseClick(MouseEventArgs e){base.OnMouseClick(e);if(e.Button==MouseButtons.Left)Toggled?.Invoke();}
-    protected override void Paint2(Graphics g){GuiTheme.Label(g,Text,14,GuiTheme.Dim,new(0,0,132*S,32*S),DeviceDpi);GuiTheme.Fill(g,new(140*S,7*S,34*S,18*S),9*S,Checked?GuiTheme.Accent:Color.FromArgb(52,54,66));GuiTheme.Fill(g,new((Checked?159:143)*S,10*S,12*S,12*S),6*S,Checked?GuiTheme.Bg:GuiTheme.Dim);}
+    // Glass switch: a glass capsule track (accent glass when on) and a bright glass knob with its own rim.
+    protected override void Paint2(Graphics g){
+        float tx=(float)Math.Floor(Width/S)-44;
+        GuiTheme.Label(g,Text,14,Checked?GuiTheme.Text:GuiTheme.Dim,new(0,0,(tx-4)*S,32*S),DeviceDpi);
+        var track=new RectangleF(tx*S,5*S,42*S,22*S);
+        if(Checked)GuiGlass.Branded(g,track,11*S);else GuiGlass.Panel(g,track,GuiTheme.Control,11*S);
+        var knob=new RectangleF((tx+(Checked?22:3))*S,8*S,16*S,16*S);
+        GuiGlass.Tinted(g,new RectangleF(knob.X,knob.Y+1*S,knob.Width,knob.Height),Color.FromArgb(60,0,0,0),8*S,false);
+        GuiGlass.Tinted(g,knob,Checked?Color.FromArgb(245,255,255,255):Color.FromArgb(150,220,224,240),8*S);
+    }
 }
 sealed class GuiSummary : GlassControl
 {
@@ -79,9 +91,9 @@ sealed class GuiSummary : GlassControl
     protected override void Paint2(Graphics g){
         int count=Compact?Math.Min(2,Values.Length):Values.Length;float gap=(Compact?12:18)*S,w=(Width-gap*(count-1))/Math.Max(1,count);
         for(int i=0;i<count;i++){var r=new RectangleF(i*(w+gap),0,w,Height);GuiTheme.Card(g,r,GuiTheme.Surface,Compact?9*S:12*S);
-            if(Compact)GuiTheme.PointText(g,i==0?"TEAM DAMAGE":Values[i].label,11,GuiTheme.Dim,new(r.X+13*S,12*S),DeviceDpi);else GuiTheme.PointText(g,Values[i].label,11,GuiTheme.Dim,new(r.X+18*S,16*S),DeviceDpi,true);
-            if(Compact)GuiTheme.PointText(g,Values[i].value,25,i==1?GuiTheme.Accent:GuiTheme.Text,new(r.X+13*S,37*S),DeviceDpi,true);else GuiTheme.PointText(g,Values[i].value,30,i==1?GuiTheme.Accent:GuiTheme.Text,new(r.X+18*S,39*S),DeviceDpi,true);
-            if(!Compact)GuiTheme.PointText(g,Hints[i],12,GuiTheme.Dim,new(r.X+18*S,82*S),DeviceDpi);
+            if(Compact)GuiTheme.PointText(g,i==0?"TEAM DAMAGE":Values[i].label,11,GuiTheme.Dim,new(r.X+13*S,12*S),DeviceDpi);else GuiTheme.Label(g,Values[i].label,11,GuiTheme.Dim,new(r.X,12*S,r.Width,20*S),DeviceDpi,true,true);
+            if(Compact)GuiTheme.PointText(g,Values[i].value,25,i==1?GuiTheme.Accent:GuiTheme.Text,new(r.X+13*S,37*S),DeviceDpi,true);else GuiTheme.Label(g,Values[i].value,30,i==1?GuiTheme.Accent:GuiTheme.Text,new(r.X,36*S,r.Width,44*S),DeviceDpi,true,true);
+            if(!Compact)GuiTheme.Label(g,Hints[i],12,GuiTheme.Dim,new(r.X,80*S,r.Width,22*S),DeviceDpi,false,true);
         }
     }
 }
@@ -108,11 +120,11 @@ sealed class GuiDamage : GlassControl
             emptyAction=Rectangle.Round(R(cx-121,title+112,242,38));GuiTheme.Card(g,emptyAction,GuiTheme.Accent,8*s,false);T(cx-121,title+112,242,38,"Choose logs folder",14,GuiTheme.Bg,true,true);
             if(!small)T(20,title+174,w-40,24,"Already connected? Start an attack in the game.",13,GuiTheme.Dim,false,true);return;
         }
-        if(Compact){for(int i=0;i<Math.Min(3,rows.Count);i++){var row=rows[i];float y=i*49;if(!GuiPortraits.Agent(g,row.Name,30,new PointF(10*s,y*s),DeviceDpi)){var icon=Portraits.For(row.Name);if(icon!=null)g.DrawImage(icon,R(10,y,30,30));}GuiTheme.PointText(g,row.Name,14,GuiTheme.Text,new(55*s,(y+4)*s),DeviceDpi,true);GuiTheme.Fill(g,R(194,y+11,w-331,7),3*s,Color.FromArgb(48,49,58));GuiTheme.Fill(g,R(194,y+11,Math.Max(3,(float)Math.Floor((w-331)*row.Share/100)),7),3*s,Accent(i));GuiTheme.PointText(g,$"{row.Share:0.00}%",14,Accent(i),new((w-100)*s,(y+4)*s),DeviceDpi);}return;}
-        T(0,0,400,36,"Team contribution",19,GuiTheme.Text,true);detailsAction=Rectangle.Round(R(w-148,4,144,28));GuiTheme.Card(g,detailsAction,Color.FromArgb(34,42,43),14*s,false);T(w-148,4,144,28,"This attempt",12,GuiTheme.Accent,true,true);
+        if(Compact){for(int i=0;i<Math.Min(3,rows.Count);i++){var row=rows[i];float y=i*49;if(!GuiPortraits.Agent(g,row.Name,30,new PointF(10*s,y*s),DeviceDpi)){var icon=Portraits.For(row.Name);if(icon!=null)g.DrawImage(icon,R(10,y,30,30));}GuiTheme.PointText(g,row.Name,14,GuiTheme.Text,new(55*s,(y+4)*s),DeviceDpi,true);GuiTheme.Fill(g,R(194,y+11,w-331,7),3*s,GuiTheme.Track);GuiTheme.Fill(g,R(194,y+11,Math.Max(3,(float)Math.Floor((w-331)*row.Share/100)),7),3*s,Accent(i));GuiTheme.PointText(g,$"{row.Share:0.00}%",14,Accent(i),new((w-100)*s,(y+4)*s),DeviceDpi);}return;}
+        T(0,0,400,36,"Team contribution",19,GuiTheme.Text,true);detailsAction=Rectangle.Round(R(w-148,4,144,28));GuiTheme.Card(g,detailsAction,GuiTheme.Chip,14*s,false);T(w-148,4,144,28,"This attempt",12,GuiTheme.Accent,true,true);
         GuiTheme.Card(g,R(0,46,w,257),GuiTheme.Surface,12*s);
         for(int i=0;i<Math.Min(3,rows.Count);i++){var row=rows[i];float y=66+i*74;var color=Accent(i);if(!GuiPortraits.Agent(g,row.Name,42,new PointF(20*s,y*s),DeviceDpi)){var icon=Portraits.For(row.Name);if(icon!=null)g.DrawImage(icon,R(20,y,42,42));}GuiTheme.PointText(g,row.Name,16,GuiTheme.Text,new(78*s,(y+1)*s),DeviceDpi,true);GuiTheme.PointText(g,"Damage share",11,GuiTheme.Dim,new(78*s,(y+26)*s),DeviceDpi);
-            float bw=w-576;GuiTheme.Fill(g,R(252,y+17,bw,9),4*s,Color.FromArgb(48,49,58));GuiTheme.Fill(g,R(252,y+17,Math.Max(4,bw*(float)(row.Share/100)),9),4*s,color);
+            float bw=w-576;GuiTheme.Fill(g,R(252,y+17,bw,9),4*s,GuiTheme.Track);GuiTheme.Fill(g,R(252,y+17,Math.Max(4,bw*(float)(row.Share/100)),9),4*s,color);
             T(w-300,y,160,42,row.Damage>=1e6?$"{row.Damage/1e6:0.00}M":row.Damage.ToString("N0"),17,GuiTheme.Text,true);T(w-116,y,90,42,$"{row.Share:0.00}%",15,color,true);}
         GuiTheme.PointText(g,"DPS over time",19,GuiTheme.Text,new(0,332*s),DeviceDpi,true);GuiTheme.PointText(g,$"Team  ·  {Duration:0} sec",12,GuiTheme.Dim,new((w-160)*s,335*s),DeviceDpi);
         var mint=Color.FromArgb(113,215,193);
@@ -128,7 +140,7 @@ sealed class GuiDamage : GlassControl
             using(var wash=new LinearGradientBrush(band,Color.FromArgb(24,mint),Color.FromArgb(4,mint),LinearGradientMode.Vertical))g.FillRectangle(wash,band);
             GuiLines.Draw(g,new[]{((double)x,plotTop),((double)right,plotTop)},Color.FromArgb(115,mint),2);
             if(right-x>=52) {
-                GuiTheme.Fill(g,R((x+right)/2-23,(float)plotTop+8,46,17),5*s,Color.FromArgb(30,52,51));
+                GuiTheme.Fill(g,R((x+right)/2-23,(float)plotTop+8,46,17),5*s,Color.FromArgb(44,113,215,193));
                 GuiRaster.Label(g,"STUN",9,mint,R((x+right)/2-23,(float)plotTop+8,46,17),DeviceDpi,true,true);
             }
         }
@@ -138,7 +150,7 @@ sealed class GuiDamage : GlassControl
         string DpsTick(double value)=>value>=1e9?(value/1e9).ToString("0.##")+"B":value>=1e6?(value/1e6).ToString("0.##")+"M":value>=1e3?(value/1e3).ToString("0.##")+"K":value.ToString("0.##");
         for(int i=0;i<5;i++){
             double y=plotTop+i*(plotBottom-plotTop)/4;
-            GuiLines.Draw(g,new[]{(plotLeft,y),(plotRight,y)},i==4?GuiTheme.Border:Color.FromArgb(34,37,47));
+            GuiLines.Draw(g,new[]{(plotLeft,y),(plotRight,y)},i==4?GuiTheme.Border:GuiTheme.Grid);
             GuiRaster.Label(g,DpsTick(max*(4-i)/4),10,GuiTheme.Dim,R(8,(float)y-12,58,24),DeviceDpi,false,false,true);
         }
         double step=new[]{1d,2d,5d,10d,15d,30d,60d,120d,300d,600d,1200d,3600d}.FirstOrDefault(t=>t>=Duration/5);
@@ -207,10 +219,25 @@ sealed class GuiWindowButton : Control
 {
     bool hot;readonly string glyph;
     public void PerformGuiClick()=>OnClick(EventArgs.Empty);
+    public Color Back=GuiTheme.Bg;
     public GuiWindowButton(string glyph){this.glyph=glyph;DoubleBuffered=true;Cursor=Cursors.Hand;TabStop=true;AccessibleName=glyph=="×"?"Close":glyph=="□"?"Maximize or restore":"Minimize";AccessibleRole=AccessibleRole.PushButton;}
     protected override void OnMouseEnter(EventArgs e){hot=true;Invalidate();base.OnMouseEnter(e);}protected override void OnMouseLeave(EventArgs e){hot=false;Invalidate();base.OnMouseLeave(e);}
     protected override void OnKeyDown(KeyEventArgs e){base.OnKeyDown(e);if(e.KeyCode is Keys.Enter or Keys.Space){OnClick(EventArgs.Empty);e.Handled=true;}}
-    protected override void OnPaint(PaintEventArgs e)=>GuiRaster.WithSurface(e.Graphics,this,hot?(glyph=="×"?Color.FromArgb(150,55,75):GuiTheme.Hover):GuiTheme.Bg,g=>GuiTheme.PointText(g,glyph,16,hot?GuiTheme.Text:GuiTheme.Dim,new((glyph=="×"?2:8)*DeviceDpi/96f,5*DeviceDpi/96f),DeviceDpi));
+    // Icons are drawn as strokes centered on the button, not as font glyphs: each glyph sits at a different
+    // height in the font, which is what put the three of them out of line.
+    protected override void OnPaint(PaintEventArgs e)=>GuiRaster.WithSurface(e.Graphics,this,Back,g=>{
+        float s=DeviceDpi/96f;bool close=glyph=="×",max=glyph=="□";
+        if(hot){var r=new RectangleF(0,0,Width,Height);if(close)GuiGlass.Tinted(g,r,Color.FromArgb(200,196,58,82),6*s);else GuiGlass.Panel(g,r,GuiTheme.Hover,6*s);}
+        var state=g.Save();
+        try{
+            g.SmoothingMode=SmoothingMode.AntiAlias;g.PixelOffsetMode=PixelOffsetMode.Half;
+            float cx=(float)Math.Round(Width/2f),cy=(float)Math.Round(Height/2f),half=(float)Math.Round(5*s),w=Math.Max(1,(float)Math.Round(1.2f*s));
+            using var pen=new Pen(hot?GuiTheme.Text:GuiTheme.Dim,w){StartCap=LineCap.Round,EndCap=LineCap.Round};
+            if(close){g.DrawLine(pen,cx-half,cy-half,cx+half,cy+half);g.DrawLine(pen,cx-half,cy+half,cx+half,cy-half);}
+            else if(max){pen.StartCap=pen.EndCap=LineCap.Flat;using var path=Theme.Round(new RectangleF(cx-half+.5f,cy-half+.5f,half*2-1,half*2-1),1.5f*s);g.DrawPath(pen,path);}
+            else g.DrawLine(pen,cx-half,cy,cx+half,cy);
+        }finally{g.Restore(state);}
+    });
 }
 
 sealed class GuiMenuRenderer : ToolStripProfessionalRenderer

@@ -93,7 +93,7 @@ sealed class ReportView : GlassControl
     {
         if (!Vis(y, h)) return;
         var r = new RectangleF(x, Y(y), w, h);
-        Theme.Fill(g, r, 12 * S, Color.FromArgb(44, 44, 46)); Theme.Glass(g, r, 12 * S, fill: 0, lift: 0);
+        Theme.Fill(g, r, 12 * S, GuiGlass.ReportCard); Theme.Glass(g, r, 12 * S, fill: 0, lift: 0);
         if (title != null) Txt(g, title, Hd, Theme.Text, x + 16 * S, y + 10 * S, w - 32 * S, 22 * S);
     }
 
@@ -103,7 +103,7 @@ sealed class ReportView : GlassControl
         hot.Clear();
         if (data == null)
         {
-            Theme.Fill(g, new RectangleF(1, 1, Width - 2, Height - 2), 12 * S, Color.FromArgb(44, 44, 46));
+            Theme.Fill(g, new RectangleF(1, 1, Width - 2, Height - 2), 12 * S, GuiGlass.ReportCard);
             TextRenderer.DrawText(g, Message, Body, new Rectangle(0, 0, Width, Height), Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             hovers = building; return;
         }

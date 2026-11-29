@@ -8,7 +8,7 @@ sealed class HoyoSetupForm : Form
     public HoyoSetupForm(float s,int dpi,string problem=null){
         Text="Connect HoYoLAB";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.CenterParent;BackColor=GuiTheme.Surface;ForeColor=GuiTheme.Text;AutoScaleMode=AutoScaleMode.None;KeyPreview=true;
         int P(float v)=>(int)Math.Round(v*s);ClientSize=new(P(815),P(715));
-        var body=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=GuiTheme.Surface,AutoScrollMinSize=new Size(P(815),P(715))};Controls.Add(body);body.Paint+=(_,e)=>GuiRaster.WithSurface(e.Graphics,body,GuiTheme.Surface,g=>GuiTheme.Card(g,new(0,0,P(814),P(714)),GuiTheme.Surface,18*s));
+        var body=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=GuiTheme.Surface,AutoScrollMinSize=new Size(P(815),P(715))};Controls.Add(body);body.Paint+=(_,e)=>GuiRaster.WithSurface(e.Graphics,body,GuiTheme.Bg,g=>GuiTheme.Card(g,new(0,0,P(814),P(714)),GuiTheme.Surface,18*s));
         void Label(string t,float x,float y,float w,float h,float px,bool bold=false,Color? color=null,bool point=false){var label=new GuiTextLabel{Text=t,PixelSize=px,Semibold=bold,PointAnchor=point,ForeColor=color??GuiTheme.Text,BackColor=GuiTheme.Surface};label.SetBounds(P(x),P(y),P(w),P(h));body.Controls.Add(label);}
         Label("Connect your HoYoLAB account",36,36,740,44,27,true,point:true);Label("One-time setup for reading your agents’ disc data.",36,86,740,28,15,false,GuiTheme.Dim,point:true);
         string[] steps={"1  Sign in to hoyolab.com in your browser.","2  Open developer tools → Application → Cookies.","3  Copy ltuid_v2 and ltoken_v2 from hoyolab.com.","4  Enable public Battle Chronicle in HoYoLAB privacy settings."};

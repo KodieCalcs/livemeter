@@ -77,7 +77,7 @@ static class GuiRaster
         if(size.Width<=0||size.Height<=0)return;
         using var bitmap=new Bitmap(size.Width,size.Height,PixelFormat.Format32bppRgb);
         using(var graphics=Graphics.FromImage(bitmap)){
-            graphics.Clear(background);graphics.SmoothingMode=destination.SmoothingMode;
+            if(owner==null||!GuiGlass.PaintBackground(graphics,owner,originDevice,size,background))graphics.Clear(background);graphics.SmoothingMode=destination.SmoothingMode;
             graphics.PixelOffsetMode=destination.PixelOffsetMode;graphics.InterpolationMode=destination.InterpolationMode;
             graphics.TextRenderingHint=destination.TextRenderingHint;
             surfaces.Add(graphics,new SurfaceContext(bitmap,originDevice,originLogical,scale,nativeEditor,nativeCenter,owner));
@@ -96,6 +96,13 @@ static class GuiRaster
         if(!surfaces.TryGetValue(g,out var context))throw new InvalidOperationException("GUI pixels require GuiRaster.WithSurface.");
         return (context.Bitmap,context.OriginDevice,context.OriginLogical,context.Scale>0?context.Scale:Dpi(g)/96f);
     }
+    /// <summary>Resets a surface to its background token: the window mesh plus that token's glass tint.</summary>
+    public static void ClearSurface(Graphics g,Color token)
+    {
+        if(surfaces.TryGetValue(g,out var context)&&context.Owner!=null&&GuiGlass.PaintBackground(g,context.Owner,context.OriginDevice,context.Bitmap.Size,token))return;
+        g.Clear(token);
+    }
+    public static float Scale(Graphics g)=>surfaces.TryGetValue(g,out var context)&&context.Scale>0?context.Scale:Dpi(g)/96f;
     public static Point LogicalOrigin(Graphics g)=>surfaces.TryGetValue(g,out var context)?context.OriginLogical:Point.Empty;
     public static Point OriginDevice(Graphics g)=>surfaces.TryGetValue(g,out var context)?context.OriginDevice:Point.Empty;
     public static void PaintGlobalShape(Graphics g,GuiShapes.Mask mask,int logicalX,int logicalY,int dpi,Color color)
@@ -181,7 +188,7 @@ static class GuiRaster
                 float x=(right?devicebox.Right-b.Width:center?devicebox.X+(devicebox.Width-b.Width)/2:devicebox.X)-b.X;
                 float cy=devicebox.Y+devicebox.Height/2;
                 if(surfaces.TryGetValue(g,out var context)&&context.NativeEditor&&!float.IsNaN(context.NativeCenter))cy=context.NativeCenter*scale-context.OriginDevice.Y;
-                float y=cy-b.Height/2f-b.Y;var clip=devicebox;clip.Inflate(scale,scale);
+                var v=Bounds("H",logicalpx*scale,bold);float y=cy-v.Height/2f-v.Y;var clip=devicebox;clip.Inflate(scale,scale);
                 Paint(g,text,logicalpx,color,new(x/scale,y/scale),scale,bold,clip,true);
             }return;
         }
@@ -193,7 +200,7 @@ static class GuiRaster
             float centerY=surfaces.TryGetValue(g,out var surface)&&surface.Scale>0&&surface.NativeEditor?
                 (float.IsNaN(surface.NativeCenter)?Snap((surface.OriginDevice.Y+devicebox.Y+devicebox.Height/2)/surface.Scale):surface.NativeCenter)-surface.OriginLogical.Y:
                 Snap((devicebox.Y+devicebox.Height/2)/scale);
-            float y=centerY-b.Height/2f-b.Y;
+            var v=Bounds("H",logicalpx,bold);float y=centerY-v.Height/2f-v.Y;
             // Permit the fractional mask's extra edge pixel without allowing long cell text to
             // spill into adjacent columns. Floor preserves placement across translated controls.
             var inkClip=devicebox;inkClip.Inflate(scale,scale);

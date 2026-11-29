@@ -23,6 +23,8 @@ The **Battles** list shows each team's portraits beside the battle name, and eac
 
 **Overlay.** The **Overlay** button opens a small always-on-top window to play with: team DPS, each character's DPS (Bangboos left out), total damage, and the disc set bonuses on your team, each part with whether it is up now, its uptime and its stacks. Drag it anywhere; right-click or the × closes it. Set bonus parts are named from each set's description, and a part the meter has no name for shows the game's internal name.
 
+**Look.** The window uses a liquid glass design: a soft blue, violet and teal backdrop glows behind translucent glass cards, buttons, switches, text fields and tab bars, each with a polished edge. On Windows 11 the window has rounded corners. The glass is drawn by LiveMeter itself (`GuiGlass.cs`), so it looks the same on every PC and needs no extra system setting.
+
 ## What you need
 
 To **run** it:
