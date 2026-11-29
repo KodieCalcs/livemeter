@@ -20,6 +20,9 @@ sealed class ResultFeed
     // Supplied 3.4.5 per-hit-log.mjs and attribution.mjs: applied values,
     // ability in slot 2, attack property in slot 0, native effect pointers.
     static readonly Layout Version345 = new(0xc8, 0x60, 0x148, 0x170, 0x260, 0xf4, "a8s10_hex", 0x18, 0xb8, 0x140, "a8s28_hex");
+    // Supplied 3.5.0 per-hit-log.mjs and attribution.mjs: damage_final, applied
+    // daze/buildup, attack property in slot 0, ability in slot 1, effects 0x50/0xc0.
+    static readonly Layout Version350 = new(0x60, 0xb0, 0x290, 0x20c, 0x280, 0x1b8, "a8s10_hex", 0x50, 0xc0, 0x138, "a8s18_hex");
     Layout layout;
     public void Clear() { effects.Clear(); configColumns = null; columns = null; layout = null; }
     public void Config(string line)
@@ -69,7 +72,8 @@ sealed class ResultFeed
                     : tokens.Contains("client=CNBetaWin3.4.2") ? Version342
                     : tokens.Contains("client=CNBetaWin3.4.3") ? Version343
                     : tokens.Contains("client=CNBetaWin3.4.4") ? Version344
-                    : tokens.Contains("client=CNBetaWin3.4.5") ? Version345 : null;
+                    : tokens.Contains("client=CNBetaWin3.4.5") ? Version345
+                    : tokens.Contains("client=CNBetaWin3.5.0") ? Version350 : null;
             }
             return null;
         }
