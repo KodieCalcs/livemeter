@@ -55,9 +55,10 @@ $headers = @{ Authorization = ('Bearer ' + $token); Accept = 'application/vnd.gi
 $api = "https://api.github.com/repos/$repo/releases"
 try {
     $releases = @(); $page = 1
-    do { $batch = @(Invoke-RestMethod ($api + '?per_page=100&page=' + $page) -Headers $headers); $releases += $batch; $page++ } while ($batch.Count -eq 100)
+    # Windows PowerShell returns a JSON array as one object; the pipeline unrolls it (an empty array becomes nothing)
+    do { $batch = @(Invoke-RestMethod ($api + '?per_page=100&page=' + $page) -Headers $headers | ForEach-Object { $_ }); $releases += $batch; $page++ } while ($batch.Count -eq 100)
     foreach ($existing in $releases) {
-        if ($existing.draft -or $existing.prerelease) { continue }
+        if (-not $existing.tag_name -or $existing.draft -or $existing.prerelease) { continue }
         $other = [Version]($existing.tag_name.TrimStart('v'))
         if ($other -gt $version) { throw 'A newer version is already published; refusing to replace it.' }
         if ($other -eq $version) { throw "$tag is already published. Bump the version first." }
