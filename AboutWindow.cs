@@ -5,7 +5,7 @@ namespace LiveMeter;
 
 sealed class AboutWindow : Form
 {
-    const string SourceUrl="https://gitlab.com/na-group9403544/livelog";
+    const string SourceUrl=AppUpdate.Project;
     internal AboutWindow()
     {
         Text="About LiveMeter — licenses";

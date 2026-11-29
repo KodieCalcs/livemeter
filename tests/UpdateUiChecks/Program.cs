@@ -48,19 +48,31 @@ class Checks
   }
   using(var form=new Form())
   {
-   byte[] zip;using(var memory=new MemoryStream()){using(var archive=new ZipArchive(memory,ZipArchiveMode.Create,true)){using var entry=archive.CreateEntry("LiveMeter.exe").Open();entry.Write(new byte[]{1,2,3});}zip=memory.ToArray();}
-   string manifestUrl="https://gitlab.com/na-group9403544/livelog/-/releases/v99.0.0/downloads/LiveMeter-update.json";
-   string zipUrl=manifestUrl.Replace("LiveMeter-update.json","LiveMeter-win-x64.zip");
-   var h=new Handler((request,_)=>Task.FromResult(request.RequestUri.AbsoluteUri==AppUpdate.Latest.ToString()
-    ?Json(new{tag_name="v99.0.0",assets=new{links=new[]{new{name="LiveMeter-update.json",direct_asset_url=manifestUrl}}}})
-    :request.RequestUri.AbsoluteUri==manifestUrl?Json(new{version="99.0.0",url=zipUrl,sha256=Convert.ToHexString(SHA256.HashData(zip)),size=zip.Length})
-    :new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(zip)}));
+   byte[] exe=Encoding.ASCII.GetBytes("MZ fixture executable");
+   string exeUrl="https://github.com/kaysanna/livemeter/releases/download/v99.0.0/LiveMeter.exe";
+   bool sawGitHubHeaders=false;
+   var h=new Handler((request,_)=>{
+    if(request.RequestUri.AbsoluteUri==AppUpdate.Latest){
+     sawGitHubHeaders=request.Headers.Accept.ToString().Contains("application/vnd.github+json")&&request.Headers.UserAgent.ToString().StartsWith("LiveMeter/");
+     return Task.FromResult(Json(new{tag_name="v99.0.0",draft=false,prerelease=false,assets=new[]{new{name="LiveMeter.exe",size=exe.Length,digest="sha256:"+Convert.ToHexString(SHA256.HashData(exe)).ToLowerInvariant(),browser_download_url=exeUrl}}}));}
+    return Task.FromResult(request.RequestUri.AbsoluteUri==exeUrl?new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(exe)}:new HttpResponseMessage(HttpStatusCode.NotFound));});
    using var update=new BackgroundUpdate(form,()=>new HttpClient(h,false),false);var states=new ConcurrentQueue<(string text,bool busy)>();update.StatusChanged+=(t,b)=>states.Enqueue((t,b));
    update.CheckNowAsync().GetAwaiter().GetResult();
+   Check(sawGitHubHeaders,"GitHub API request sends Accept and User-Agent");
    Check(states.Any(s=>s.text=="Downloading v99.0.0 — 100%"&&s.busy),"download percentage reported: "+string.Join("; ",states.Select(s=>s.text)));
    Check(states.Any(s=>s.text=="Verifying v99.0.0…"&&s.busy),"verification status reported");
    Check(states.Last()==(BackgroundUpdate.ReadyText,false),"ready update shown without mid-session install");
-   update.CheckNowAsync().GetAwaiter().GetResult();Check(h.Calls==3,"ready update is not downloaded again");
+   update.CheckNowAsync().GetAwaiter().GetResult();Check(h.Calls==2,"ready update is not downloaded again");
+  }
+  using(var form=new Form())
+  {
+   byte[] exe=Encoding.ASCII.GetBytes("MZ fixture executable");
+   var h=new Handler((request,_)=>Task.FromResult(request.RequestUri.AbsoluteUri==AppUpdate.Latest
+    ?Json(new{tag_name="v99.0.0",draft=false,prerelease=false,assets=new[]{new{name="LiveMeter.exe",size=exe.Length,digest="sha256:"+new string('0',64),browser_download_url="https://github.com/kaysanna/livemeter/releases/download/v99.0.0/LiveMeter.exe"}}})
+    :new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(exe)}));
+   using var update=new BackgroundUpdate(form,()=>new HttpClient(h,false),false);string status="";update.StatusChanged+=(t,b)=>status=t;
+   update.CheckNowAsync().GetAwaiter().GetResult();
+   Check(status.Contains("failed")&&!update.IsReady,"download with a wrong SHA-256 is never offered");
   }
  }
  static HttpResponseMessage Json(object value)=>new(HttpStatusCode.OK){Content=new StringContent(JsonSerializer.Serialize(value),Encoding.UTF8,"application/json")};

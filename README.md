@@ -44,7 +44,7 @@ The published `LiveMeter.exe` is self-contained (about 49 MB), so the machine th
 ## Build
 
 ```bat
-git clone https://gitlab.com/na-group9403544/livelog.git
+git clone https://github.com/kaysanna/livemeter.git
 cd livelog
 build.cmd
 ```
@@ -140,19 +140,17 @@ Only the executable is replaced, using a validated same-folder temporary file an
 
 Click the sidebar portrait or LiveMeter name, or press **F1**, for **About / Licenses**. Full app and component notices are embedded and readable/copyable inside the EXE. New packages need no external license files.
 
-### Preparing a release
+### Publishing a release
 
-Choose a version higher than previous releases:
+Releases are on GitHub: <https://github.com/kaysanna/livemeter/releases>. Bump `<Version>` in `LiveMeter.csproj`, commit, push to the `github` remote, then run:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1 -Version 1.1.2
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-github.ps1
 ```
 
-This prepares `release/1.1.2/LiveMeter-win-x64.zip` and `LiveMeter-update.json`, without publishing. The normal ZIP contains only LiveMeter.exe. Upload both files, create GitLab release v1.1.2 and attach permanent asset links with direct paths `/LiveMeter-win-x64.zip` and `/LiveMeter-update.json`. The manifest asset link must be named **LiveMeter-update.json**.
+It builds `LiveMeter.exe`, creates the release with that one file, checks GitHub's size and SHA-256 against the build, makes it the latest release, and downloads it back through the public link to confirm. Installed copies read GitHub's latest release on start, download the exe, verify its size and SHA-256 and install it when the app closes. There is no ZIP or manifest, and no token is embedded in LiveMeter. Old releases stay published. HTTPS and the GitHub repository are the trust boundary, not code signing.
 
-**Migration:** shipped v1.1.0/v1.1.1 updaters require the old five-file ZIP. Use `-LegacyUpdaterBridge` when preparing the migration release to include the legacy notices in the update archive (the published payload folder remains EXE-only). These older helpers will write those files once. After upgrading, EXE-only archives work. Users skipping that bridge need a manual upgrade if only newer EXE-only releases remain; do not publish an incompatible package over the only update path for old users.
-
-Assets must be publicly downloadable. No GitLab token is embedded in LiveMeter. Source pushes alone do not trigger updates. Keep csproj Version current; packaging embeds its explicit Version automatically. Checksums detect incomplete/altered downloads; GitLab ownership and HTTPS are the trust boundary, not independent code signing. See [GitLab release links](https://docs.gitlab.com/api/releases/links/).
+**Moving from GitLab.** Versions up to 1.1.22 update from the old GitLab project (`na-group9403544/livelog`). Version 1.2.0 was published on GitLab too, as the bridge: those copies update to it the usual way and switch to GitHub from then on. Keep that GitLab release and its files online until old copies have had time to update; `scripts/package-release.ps1` is only needed to rebuild that GitLab-format package.
 
 ## Clone a live inventory
 

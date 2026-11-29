@@ -87,7 +87,10 @@ sealed class BackgroundUpdate : IDisposable
             http.DefaultRequestHeaders.UserAgent.ParseAdd("LiveMeter/"+AppUpdate.Current);
             using var check=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
             check.CancelAfter(TimeSpan.FromSeconds(10));
-            using var response=await http.GetAsync(AppUpdate.Latest,HttpCompletionOption.ResponseHeadersRead,check.Token);
+            using var request=new HttpRequestMessage(HttpMethod.Get,AppUpdate.Latest);
+            request.Headers.Accept.ParseAdd("application/vnd.github+json");
+            request.Headers.Add("X-GitHub-Api-Version","2022-11-28");
+            using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,check.Token);
             if(response.StatusCode==HttpStatusCode.NotFound){Status("No updates available");return;}
             response.EnsureSuccessStatusCode();
             using var memory=new MemoryStream();
@@ -103,25 +106,20 @@ sealed class BackgroundUpdate : IDisposable
             using var release=JsonDocument.Parse(Encoding.UTF8.GetString(memory.ToArray()));
             var root=release.RootElement;var tag=root.GetProperty("tag_name").GetString();
             if(AppUpdate.ParseVersion(tag)<=AppUpdate.Current){Status("LiveMeter is up to date");return;}
-            if(root.TryGetProperty("upcoming_release",out var upcoming)&&upcoming.GetBoolean()){Status("No updates available");return;}
-            var link=root.GetProperty("assets").GetProperty("links").EnumerateArray()
-                .FirstOrDefault(x=>x.GetProperty("name").GetString()=="LiveMeter-update.json");
-            if(link.ValueKind==JsonValueKind.Undefined)throw new InvalidDataException("Release has no update manifest.");
+            var manifest=AppUpdate.FromRelease(root);
             Status($"Downloading {tag}…",true);
-            var uri=AppUpdate.AssetUri(link.GetProperty("direct_asset_url").GetString());
             stage=Path.Combine(AppUpdate.StageRoot,Guid.NewGuid().ToString("N"));Directory.CreateDirectory(stage);
             lease=UpdateWindow.OpenStageLease(stage);
-            var manifestPath=Path.Combine(stage,"update.json");
-            await AppUpdate.Download(http,uri,manifestPath,16384,check.Token);
-            var manifest=AppUpdate.ReadManifest(await File.ReadAllTextAsync(manifestPath,check.Token));
-            if(AppUpdate.ParseVersion(manifest.Version)!=AppUpdate.ParseVersion(tag))throw new InvalidDataException("Release version does not match manifest.");
+            // the installer process re-reads the expected version, size and SHA-256 from here
+            await File.WriteAllTextAsync(Path.Combine(stage,"update.json"),JsonSerializer.Serialize(manifest),check.Token);
+            var staged=Path.Combine(stage,AppUpdate.StagedExe);
             int previousPercent=-1;
-            await AppUpdate.Download(http,AppUpdate.AssetUri(manifest.Url),Path.Combine(stage,"update.zip"),manifest.Size,cancel.Token,total=>{
+            await AppUpdate.Download(http,AppUpdate.AssetUri(manifest.Url),staged,manifest.Size,cancel.Token,total=>{
                 int percent=(int)Math.Clamp(total*100/Math.Max(1,manifest.Size),0,100);
                 if(percent!=previousPercent){previousPercent=percent;Status($"Downloading {tag} — {percent}%",true);}
             });
             Status($"Verifying {tag}…",true);
-            await Task.Run(()=>AppUpdate.ValidatePackage(Path.Combine(stage,"update.zip"),manifest),cancel.Token);
+            await Task.Run(()=>AppUpdate.ValidateExecutable(staged,manifest),cancel.Token);
             cancel.Token.ThrowIfCancellationRequested();
             lock(gate)
             {

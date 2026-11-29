@@ -1,17 +1,18 @@
-using System.IO.Compression;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace LiveMeter;
 
-// Shared by the downloader and the separate installer process. New packages contain
-// only the executable, including embedded licenses. Legacy license files are accepted
-// for migration but never installed; account data, logs and settings are never copied.
+// Shared by the downloader and the separate installer process. Each GitHub release has
+// one asset, LiveMeter.exe (licenses are embedded); its size and SHA-256 come from
+// GitHub's release API. Account data, logs and settings are never touched.
 static class AppUpdate
 {
-    internal const string Project = "https://gitlab.com/na-group9403544/livelog";
-    internal const string Latest = "https://gitlab.com/api/v4/projects/na-group9403544%2Flivelog/releases/permalink/latest";
+    internal const string Project = "https://github.com/kaysanna/livemeter";
+    internal const string Latest = "https://api.github.com/repos/kaysanna/livemeter/releases/latest";
+    internal const string AssetName = "LiveMeter.exe";
+    internal const string StagedExe = "update.exe";
     internal const long MaxPackage = 200 * 1024 * 1024;
     internal static string StageRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LiveMeter","Updates");
     internal static void CleanupStages()
@@ -48,11 +49,25 @@ static class AppUpdate
     }
     internal static Uri AssetUri(string text)
     {
-        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
-            uri.Host != "gitlab.com" || !uri.AbsolutePath.StartsWith("/na-group9403544/livelog/", StringComparison.Ordinal) ||
-            uri.UserInfo.Length != 0 || uri.Fragment.Length != 0)
-            throw new InvalidDataException("Update link does not belong to the LiveMeter GitLab project.");
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme != "https" || !uri.IsDefaultPort ||
+            uri.Host != "github.com" || !uri.AbsolutePath.StartsWith("/kaysanna/livemeter/releases/download/", StringComparison.Ordinal) ||
+            uri.UserInfo.Length != 0 || uri.Fragment.Length != 0 || uri.Query.Length != 0)
+            throw new InvalidDataException("Update link does not belong to the LiveMeter GitHub repository.");
         return uri;
+    }
+    /// <summary>Reads GitHub's latest-release JSON into the manifest the installer checks against.</summary>
+    internal static Manifest FromRelease(JsonElement root)
+    {
+        var tag=root.GetProperty("tag_name").GetString();
+        if((root.TryGetProperty("draft",out var draft)&&draft.GetBoolean())||(root.TryGetProperty("prerelease",out var pre)&&pre.GetBoolean()))
+            throw new InvalidDataException("Latest release is not a final release.");
+        var assets=root.GetProperty("assets").EnumerateArray().Where(a=>a.GetProperty("name").GetString()==AssetName).ToList();
+        if(assets.Count!=1)throw new InvalidDataException("Release has no single "+AssetName+".");
+        var asset=assets[0];
+        var digest=asset.TryGetProperty("digest",out var d)&&d.ValueKind==JsonValueKind.String?d.GetString():null;
+        if(digest==null||!digest.StartsWith("sha256:",StringComparison.Ordinal))throw new InvalidDataException("Release asset has no SHA-256 digest.");
+        var m=new Manifest(ParseVersion(tag).ToString(3),asset.GetProperty("browser_download_url").GetString(),digest.Substring(7),asset.GetProperty("size").GetInt64());
+        return ReadManifest(JsonSerializer.Serialize(m));
     }
     internal static Manifest ReadManifest(string json)
     {
@@ -63,30 +78,15 @@ static class AppUpdate
             throw new InvalidDataException("Invalid update size or checksum.");
         return m;
     }
-    internal static string[] ValidatePackage(string zipPath, Manifest manifest)
+    internal static void ValidateExecutable(string exePath, Manifest manifest)
     {
-        var info=new FileInfo(zipPath);
+        var info=new FileInfo(exePath);
         if(info.Length != manifest.Size)throw new InvalidDataException("Update download is incomplete.");
-        using(var input=File.OpenRead(zipPath))
-            if(!Convert.ToHexString(SHA256.HashData(input)).Equals(manifest.Sha256,StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Update checksum does not match.");
-        using var zip=ZipFile.OpenRead(zipPath);
-        var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase); long total=0;
-        foreach(var e in zip.Entries)
-        {
-            var name=e.FullName;
-            if(name!="LiveMeter.exe" && name!="LICENSE" && name!="licenses/FreeType-LICENSE.txt" &&
-                name!="licenses/Pillow-LICENSE.txt" && name!="licenses/Gui-rasterizer.md")
-                throw new InvalidDataException("Unexpected file in update: "+name);
-            if(!names.Add(name) || e.Length<1 || e.Length>MaxPackage || (total+=e.Length)>MaxPackage)
-                throw new InvalidDataException("Invalid update archive.");
-        }
-        bool executableOnly=names.Count==1 && names.Contains("LiveMeter.exe");
-        bool legacy=names.Count==5 && names.Contains("LiveMeter.exe") && names.Contains("LICENSE") &&
-            names.Contains("licenses/FreeType-LICENSE.txt") && names.Contains("licenses/Pillow-LICENSE.txt") &&
-            names.Contains("licenses/Gui-rasterizer.md");
-        if(!executableOnly && !legacy)throw new InvalidDataException("Update is missing executable or legacy licenses.");
-        return names.ToArray();
+        using var input=File.OpenRead(exePath);
+        if(input.ReadByte()!=77 || input.ReadByte()!=90)throw new InvalidDataException("Invalid Windows executable.");
+        input.Position=0;
+        if(!Convert.ToHexString(SHA256.HashData(input)).Equals(manifest.Sha256,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Update checksum does not match.");
     }
     internal static async Task Download(HttpClient http, Uri url, string path, long limit, CancellationToken token, Action<long> progress=null)
     {
@@ -115,17 +115,16 @@ static class AppUpdate
         if(!File.Exists(executable))throw new IOException("Original LiveMeter executable was not found.");
         if((File.GetAttributes(executable)&FileAttributes.ReparsePoint)!=0)
             throw new IOException("Cannot replace a linked file.");
-        var zipPath=Path.Combine(stage,"update.zip");
-        ValidatePackage(zipPath,manifest);
+        var staged=Path.Combine(stage,StagedExe);
+        ValidateExecutable(staged,manifest);
         var temp=executable+".update-"+Guid.NewGuid().ToString("N");
         try
         {
-            using(var zip=ZipFile.OpenRead(zipPath))zip.GetEntry("LiveMeter.exe").ExtractToFile(temp,false);
+            File.Copy(staged,temp,false);
+            ValidateExecutable(temp,manifest); // the copy beside the app is the file that gets installed
             var incoming=System.Diagnostics.FileVersionInfo.GetVersionInfo(temp).FileVersion;
             if(ParseVersion(incoming)!=ParseVersion(manifest.Version))
                 throw new InvalidDataException("Executable version does not match release.");
-            using(var input=File.OpenRead(temp))
-                if(input.ReadByte()!=77 || input.ReadByte()!=90)throw new InvalidDataException("Invalid Windows executable.");
             CheckDirectory(target);
             if((File.GetAttributes(executable)&FileAttributes.ReparsePoint)!=0)
                 throw new IOException("Cannot replace a linked file.");
