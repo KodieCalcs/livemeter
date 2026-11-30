@@ -99,6 +99,8 @@ Run `dotnet run --project tests/CtlAgentChecks/CtlAgentChecks.csproj` for Potent
 
 Run `dotnet run --project tests/LiveMeterChecks/LiveMeterChecks.csproj` to verify delayed clock writes, live/replay DPS agreement, pause/resume, rolling DPS, older captures and visibility of the latest completed battle.
 
+Run `powershell -NoProfile -ExecutionPolicy Bypass -File tests/InputLanguageChecks/Run.ps1` to reproduce the old keyboard-language-switch failure and verify that the actual text-box message now succeeds while app number formatting stays invariant. LiveMeter supports Windows keyboard-language changes such as Alt+Shift; switching input language does not change the app's English number format.
+
 Consecutive left-side actions with the same character, input label and Hold state reuse one row without displaying a repeat count, including alternate combo-stage skill IDs. Each activation refreshes the three-game-second fade; a different input or character starts another row. Damage hits do not multiply the input count.
 
 Live ingestion uses a coalesced 2 ms UI pulse, with V2 frames requested every 8 ms. Busy UI work drops redundant scheduled ticks instead of queuing stale frames. These are scheduling targets, not guaranteed FPS or game-to-screen latency; logger availability, rendering and display refresh remain part of the delay. Windows timer resolution is requested only while these pulses run and released on stop.

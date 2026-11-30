@@ -8,6 +8,7 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        AppCulture.Initialize();
         if (args.Length == 2 && args[0] == "--ui-pulse-smoke") { ApplicationConfiguration.Initialize(); UiPulse.Smoke(args[1]); return 0; }
         if (args.Length == 2 && args[0] == "--overlay-v2-preview") { ApplicationConfiguration.Initialize(); OverlayV2.Preview(args[1]); return 0; }
         if (args.Length == 2 && args[0] == "--overlay-v2-smoke") { ApplicationConfiguration.Initialize(); OverlayV2.NativeSmoke(args[1]); return 0; }
