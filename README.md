@@ -1,3 +1,5 @@
+Download the release bro dont read this sonny
+
 # LiveMeter
 
 A live damage meter for the **Zenless Zone Zero CNBetaWin3.4.2, CNBetaWin3.4.3, CNBetaWin3.4.4, CNBetaWin3.4.5 and CNBetaWin3.5.0** combat loggers, with support for existing 3.4.1 reports. Keep it open on a second monitor while you fight: it shows damage, DPS and buff uptime as the fight happens, and keeps a report for every battle you have finished.
