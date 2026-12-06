@@ -3,6 +3,8 @@ using LiveMeter;
 Logger344Checks.Run();
 Logger345Checks.Run();
 Logger350Checks.Run();
+Logger351Checks.Run();
+if (args.Length == 2 && args[0] == "--351-battle") Logger351Checks.Replay(args[1]);
 if (args.Length == 2 && args[0] == "--345-battle") Logger345Checks.Replay(args[1]);
 if (args.Length == 2 && args[0] == "--350-battle") Logger350Checks.Replay(args[1]);
 UnsettledChecks.Run();
@@ -392,7 +394,7 @@ var unknownForced=new CombatHud();unknownForced.State(ProcAttach(1000,"incoming"
 unknownForced.Hit("A","a","boss","",0,"Buff|Erosion",1,"incoming","Ether");
 unknownForced.Hit("B","b","boss","",0,"Buff|Disorder",1.01,"special","Fire",3);
 if(unknownForced.Effects(t=>t,2,_=>"").Any(r=>r.Label.Contains("Disorder")))throw new Exception("Unknown forced mode fabricated a pair or Polarity");
-Console.WriteLine("PASS: all65 agent identities share native Polarity P classification; ordinary Wind pairs and unknown forced modes never produce guessed badges");
+Console.WriteLine("PASS: all67 agent identities share native Polarity P classification; ordinary Wind pairs and unknown forced modes never produce guessed badges");
 
 var actualTeam=OverlayCatalog.MovesForTeam(new[]{1581,1641,1411});
 if(actualTeam.Any(k=>k.StartsWith("1411:")))throw new Exception("Yuzuha tiny team damage incorrectly selected");
@@ -413,10 +415,10 @@ var autoStart=new CombatHud();autoStart.Event("elapsed_ms\towner\ttrigger\tname"
 if(autoStart.Actions(t=>t,1.1).Count!=0)throw new Exception("Automatic config must cancel speculative input row");
 var pausedHud=hudCheck.Actions(t=>t,2.7);var pausedHudAgain=hudCheck.Actions(t=>t,2.7);
 if(!pausedHud.SequenceEqual(pausedHudAgain))throw new Exception("HUD moves while recorded game time is paused");
-Equal(OverlayCatalog.Agents.Count,65,"wiki profile coverage");
+Equal(OverlayCatalog.Agents.Count,67,"wiki profile coverage");
 if(hudCheck.Actions(t=>t,2.7).Any(r=>r.Icon.Length==0))throw new Exception("Action input icon missing");
 hudCheck.Clear();Equal(HudRows().Count,0,"counter reset between fights");
-Console.WriteLine("PASS: 65 wiki profiles; activation counts, multi-hit/AoE, Miyabi EBA, duplicate results, native DoT procs, Vortex substitution, independent Abloom, pause, input icons, reset");
+Console.WriteLine("PASS: 67 roster profiles; activation counts, multi-hit/AoE, Miyabi EBA, duplicate results, native DoT procs, Vortex substitution, independent Abloom, pause, input icons, reset");
 void Clock(int ms, double world) => engine.Clock($"{ms}\t1\tupdate\t{world}\t0\t1\t1\t0\t0\t0.1");
 void Hit(int ms) => engine.Feed($"1\t{ms}\t0x1\t0x2\t100\t0\t1\t0\tRemielle_Normal01\tRemielle_Normal01_AttackProperty");
 Clock(0, 0); Clock(1000, 1); Hit(1000); Clock(2000, 2); Hit(2000);
@@ -729,7 +731,7 @@ foreach(var profile in OverlayCatalog.Agents.Values) {
  foreach(var code in aliases){var agentHud=new CombatHud();agentHud.State(new[]{"1000","action_live","a","0","","-1","","","","","",code+"_Normal"});
  if(agentHud.Actions(t=>t,1.01).Single().Agent!=profile.Name)throw new Exception("Animator identity mismatch "+code);}
 }
-Console.WriteLine("PASS: all65agent profiles and every native naming alias resolve early input portrait identity");
+Console.WriteLine("PASS: all67agent profiles and every native naming alias resolve early input portrait identity");
 
 foreach(var pair in OverlayCatalog.Skills){
  var skill=pair.Value;var hud=new CombatHud();var profile=OverlayCatalog.Agents.Values.Single(a=>a.Name==skill.Agent);var alias=OverlayCatalog.AnimatorAliases.First(p=>p.Value==profile.Id).Key;
@@ -742,7 +744,7 @@ foreach(var pair in OverlayCatalog.Skills){
   if(rows.Count!=1 || rows[0].Label!=expected || rows[0].Held!=skill.Hold)throw new Exception("Full-kit mapping mismatch "+pair.Key+" "+skill.Name);
  }else if(rows.Count!=0)throw new Exception("Automatic effect created input row "+pair.Key);
 }
-Console.WriteLine("PASS: all catalog kit skill IDs preserve direct input/hold metadata or suppress automatic effects across65agents");
+Console.WriteLine("PASS: all catalog kit skill IDs preserve direct input/hold metadata or suppress automatic effects across67agents");
 
 var phaseUlt=new CombatHud();phaseUlt.State(new[]{"1000","ztag","y","0","","add","","","","","","Zhenzhen"});
 phaseUlt.State(new[]{"2000","ultimate_live","y","0","","-1","","","","","","ExQTE"});
@@ -771,7 +773,7 @@ var beforeRows=configBeforeName.Actions(t=>t,1.1);if(beforeRows.Count!=1 || !bef
 Console.WriteLine("PASS: same-frame callback reordering merges fallback without losing required hold");
 
 foreach(var profile in OverlayCatalog.Agents.Values){var identity=new CombatHud();identity.State(new[]{"1000","identity_live","p","0","",profile.Id.ToString(),"","","","","",""});identity.State(new[]{"1010","parry_live","p","0","","50","","","","","",""});if(identity.Actions(t=>t,1.02).Single().Agent!=profile.Name)throw new Exception("Immediate assist identity missing "+profile.Id);}
-Console.WriteLine("PASS: immediate identity tags resolve first-use assist portraits across65agents without buffered state");
+Console.WriteLine("PASS: immediate identity tags resolve first-use assist portraits across67agents without buffered state");
 
 foreach(int id in new[]{1331021,1331022,1071025,1271020})if(!OverlayCatalog.Skills.ContainsKey(id))throw new Exception("Current kit variant missing "+id);
 Console.WriteLine("PASS: independently discovered Vivian EX and Caesar/Seth follow-up variants remain catalogued");

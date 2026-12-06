@@ -3,7 +3,8 @@ Usage: python tools/build-overlay-inputs.py <snapshot-directory> [--apply]
 """
 from pathlib import Path
 import argparse, collections, html, json, re
-ap=argparse.ArgumentParser();ap.add_argument('snapshots',type=Path);ap.add_argument('--apply',action='store_true');args=ap.parse_args()
+ap=argparse.ArgumentParser();ap.add_argument('snapshots',type=Path);ap.add_argument('--apply',action='store_true');ap.add_argument('--agents',help='Comma-separated avatar IDs; preserve every other existing skill');ap.add_argument('--report',type=Path);args=ap.parse_args()
+selected=set(args.agents.split(',')) if args.agents else None
 app=Path(__file__).resolve().parents[1]
 catalog=json.loads((app/'overlay-catalog.json').read_text(encoding='utf-8'))
 overrides=json.loads((app/'tools/overlay-input-overrides.json').read_text(encoding='utf-8'))
@@ -37,7 +38,7 @@ for file in sorted(args.snapshots.glob('*.html')):
   required=bool(activation and activation.group(2)) and not optional
   mode='direct' if token else 'unknown'
   input_icon=icon(token)
-  if title.startswith('Chain Attack:'):mode='direct';input_icon='Chain';required=False;optional=False
+  if title=='Chain Attack' or title.startswith('Chain Attack:'):mode='direct';input_icon='Chain';required=False;optional=False
   if body.lower().startswith('automatically activates'):mode='automatic';required=False
   if not token and any(x in opening.lower() for x in ['automatically','use another active character','when trigger has purge']):mode='automatic'
   candidate={'title':title,'mode':mode,'icon':input_icon,'hold':required,'holdMode':'optional' if optional else 'required' if required else 'tap' if token else 'unknown','instruction':opening}
@@ -61,7 +62,9 @@ for file in sorted(args.snapshots.glob('*.html')):
    for sid in m[3].split(','):stats[sid]=current
 report=[]
 for sid,skill in catalog['skills'].items():
- aid=str(int(sid)//1000);override=overrides.get(sid,{})
+ aid=str(int(sid)//1000)
+ if selected is not None and aid not in selected:continue
+ override=overrides.get(sid,{})
  title=override.get('title') or skill['name']
  rule=sections.get((aid,norm(title)))
  method='exact-kit-title'
@@ -83,7 +86,7 @@ for sid,skill in catalog['skills'].items():
  row={'id':sid,'agent':skill['agent'],'name':skill['name'],'kitTitle':title,'method':method,**rule,'reason':override.get('reason',''),'source':override.get('source',f'https://zzz.gachabase.net/agents/{aid}/{aid}/beta')}
  report.append(row)
 summary={'total':len(report),'modes':dict(collections.Counter(r['mode'] for r in report)),'holdModes':dict(collections.Counter(r['holdMode'] for r in report)),'requiredHoldIds':[r['id'] for r in report if r['hold']],'unresolved':[r for r in report if r['mode']=='unknown'],'entries':report}
-(app/'tools/overlay-input-audit.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+(args.report or app/'tools/overlay-input-audit.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 if args.apply:(app/'overlay-catalog.json').write_text(json.dumps(catalog,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf-8')
 print(json.dumps({k:summary[k] for k in ['total','modes','holdModes']},indent=2))
 for r in summary['unresolved']:print(r['id'],r['agent'],r['name'],r['instruction'][:100])

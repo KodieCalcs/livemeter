@@ -1941,6 +1941,22 @@
     "ZhuYuan": {
       "name": "Zhu Yuan",
       "source": "AvatarBaseTemplateTb localization codename"
+    },
+    "Secilia": {
+      "name": "Secilia",
+      "source": "CNBetaWin3.5.1 avatar identity and current English kit"
+    },
+    "Cecilia": {
+      "name": "Secilia",
+      "source": "CNBetaWin3.5.1 avatar identity and current English kit"
+    },
+    "Hugie": {
+      "name": "Hughie",
+      "source": "CNBetaWin3.5.1 avatar identity and current English kit"
+    },
+    "Hughie": {
+      "name": "Hughie",
+      "source": "CNBetaWin3.5.1 avatar identity and current English kit"
     }
   }
 }

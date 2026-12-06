@@ -38,7 +38,7 @@ static class Names
 
     public static IEnumerable<KeyValuePair<string,string>> EnemyCatalog => table.Where(p=>p.Key.StartsWith("Monster_",StringComparison.Ordinal)&&p.Value!=p.Key);
 
-    public static string Canonical(string name) => name.Equals("CampusLead",StringComparison.OrdinalIgnoreCase) || name.Equals("Lindverne",StringComparison.OrdinalIgnoreCase) ? "Sunbringer" : name;
+    public static string Canonical(string name) => name.Equals("CampusLead",StringComparison.OrdinalIgnoreCase) || name.Equals("Lindverne",StringComparison.OrdinalIgnoreCase) ? "Sunbringer" : name.Equals("Hugie",StringComparison.OrdinalIgnoreCase) ? "Hughie" : name.Equals("Cecilia",StringComparison.OrdinalIgnoreCase) ? "Secilia" : name;
     public static string Display(string code) => Canonical(
         table.TryGetValue(code, out var n) ? n : code.StartsWith("Bangboo_") ? code[8..] + " (Bangboo)" : code.EndsWith("Origin") && code.Length > 6 ? Display(code[..^6]) : code);
 }

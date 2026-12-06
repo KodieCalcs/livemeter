@@ -14,6 +14,7 @@
     <Compile Include="../../SettlementScore.cs" Link="SettlementScore.cs" />
     <Compile Include="../../Report.cs" Link="Report.cs" />
     <Using Include="System.Drawing" />
+    <EmbeddedResource Include="../../codenames.json" LogicalName="codenames.json" />
     <EmbeddedResource Include="../../names.json" LogicalName="names.json" />
     <EmbeddedResource Include="Fixtures/damage-result-344-header.txt" LogicalName="damage-result-344-header.txt" />
   </ItemGroup>

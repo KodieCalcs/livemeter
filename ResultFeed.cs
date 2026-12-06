@@ -23,8 +23,12 @@ sealed class ResultFeed
     // Supplied 3.5.0 per-hit-log.mjs and attribution.mjs: damage_final, applied
     // daze/buildup, attack property in slot 0, ability in slot 1, effects 0x50/0xc0.
     static readonly Layout Version350 = new(0x60, 0xb0, 0x290, 0x20c, 0x280, 0x1b8, "a8s10_hex", 0x50, 0xc0, 0x138, "a8s18_hex");
+    // 3.5.1 exact client/result formatter: applied double +0x180; ability slot 0,
+    // property slot 1. Keep the pre-floor settlement track separate from live applied damage.
+    static readonly Layout Version351 = new(0x88, 0x20, 0x180, 0x1b0, 0x1bc, 0x288, "a8s20_hex", 0x30, 0xd0, 0x1b8, "a8s10_hex");
     Layout layout;
-    public void Clear() { effects.Clear(); configColumns = null; columns = null; layout = null; }
+    string client;
+    public void Clear() { effects.Clear(); configColumns = null; columns = null; layout = null; client = null; }
     public void Config(string line)
     {
         var f = line.Split('\t');
@@ -68,12 +72,14 @@ sealed class ResultFeed
             if (line.Contains("schema="))
             {
                 var tokens = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                client = tokens.FirstOrDefault(t=>t.StartsWith("client=",StringComparison.Ordinal))?[7..];
                 layout = !tokens.Contains("schema=5") ? null
                     : tokens.Contains("client=CNBetaWin3.4.2") ? Version342
                     : tokens.Contains("client=CNBetaWin3.4.3") ? Version343
                     : tokens.Contains("client=CNBetaWin3.4.4") ? Version344
                     : tokens.Contains("client=CNBetaWin3.4.5") ? Version345
-                    : tokens.Contains("client=CNBetaWin3.5.0") ? Version350 : null;
+                    : tokens.Contains("client=CNBetaWin3.5.0") ? Version350
+                    : tokens.Contains("client=CNBetaWin3.5.1") ? Version351 : null;
             }
             return null;
         }
@@ -91,7 +97,10 @@ sealed class ResultFeed
         try
         {
             byte[] result = Convert.FromHexString(Get("result_hex"));
-            if (result.Length < 0x290) return null;
+            int required = new[] { layout.Attacker+8, layout.Target+8, layout.Damage+8,
+                layout.Crit+1, layout.Daze+4, layout.Buildup+4, layout.Effect1+8,
+                layout.Effect2+8, layout.Element+4 }.Max();
+            if (result.Length < required) return null;
             double damage = BitConverter.ToDouble(result, layout.Damage);
             double daze = BitConverter.ToSingle(result, layout.Daze);
             double buildup = BitConverter.ToSingle(result, layout.Buildup);
@@ -101,7 +110,7 @@ sealed class ResultFeed
             var ids = new HashSet<int>();
             foreach (int offset in new[] { layout.Effect1, layout.Effect2 })
                 if (effects.TryGetValue(BitConverter.ToUInt64(result, offset), out var found)) ids.UnionWith(found);
-            int skill = ids.Count == 1 ? ids.Single() : OverlayCatalog.PropertyId(property);
+            int skill = ids.Count == 1 ? ids.Single() : OverlayCatalog.PropertyId(property, client);
             var tags = new List<string>();
             foreach (var cell in Get("tags").Split('|', StringSplitOptions.RemoveEmptyEntries))
             {

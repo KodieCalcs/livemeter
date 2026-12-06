@@ -1,0 +1,202 @@
+{
+  "client": "CNBetaWin3.5.1",
+  "designRevision": "21079778",
+  "agents": [
+    {
+      "id": 1671,
+      "name": "Secilia",
+      "clientCodename": "Secilia",
+      "element": "Wind",
+      "role": "Support",
+      "source": "https://zzz.gachabase.net/agents/1671/1671/beta",
+      "source_sha256": "ea79a82781afa24ca2d5991989cd46bd2f1f267448ebffa612437812098fd01a",
+      "skillGroups": {
+        "Basic Attack": [
+          1671001,
+          1671002,
+          1671003,
+          1671004,
+          1671005
+        ],
+        "Synergy Basic Attack": [
+          1671006,
+          1671007,
+          1671008,
+          1671009,
+          1671025
+        ],
+        "Special Attack": [
+          1671010
+        ],
+        "EX Special Attack 01": [
+          1671011
+        ],
+        "EX Special Attack 02": [
+          1671012
+        ],
+        "Follow-Up EX Special Attack": [
+          1671014
+        ],
+        "Dash Attack": [
+          1671015
+        ],
+        "Dodge Counter": [
+          1671016
+        ],
+        "Chain Attack": [
+          1671017
+        ],
+        "Ultimate": [
+          1671018
+        ],
+        "Quick Assist": [
+          1671019
+        ],
+        "Defensive Assist": [
+          1671020,
+          1671021,
+          1671022
+        ],
+        "Assist Follow-Up": [
+          1671023
+        ]
+      },
+      "official_skill_table_sha256": "54065d9cc0ac2279e88db0fe309e9427a634c396c1229b545ba6c66eec03fd99"
+    },
+    {
+      "id": 1691,
+      "name": "Hughie",
+      "clientCodename": "Hugie",
+      "element": "Ice",
+      "role": "Rupture",
+      "source": "https://zzz.gachabase.net/agents/1691/1691/beta",
+      "source_sha256": "59a73621c58acea8b1dc5814b85065db6616d3ad8c6765d662eac58699094df2",
+      "skillGroups": {
+        "Basic Attack": [
+          1691001,
+          1691002,
+          1691003
+        ],
+        "Special Attack: Ground": [
+          1691009
+        ],
+        "Special Attack: Aerial": [
+          1691010
+        ],
+        "EX Special Attack: Ground": [
+          1691012
+        ],
+        "EX Special Attack: Aerial": [
+          1691013
+        ],
+        "EX Special Attack: Aerial ALT Attack": [
+          1691004,
+          1691005,
+          1691006
+        ],
+        "EX Special Attack: Finishing Move": [
+          1691007,
+          1691025
+        ],
+        "EX Special Attack: Finishing Move ALT Attack": [
+          1691008
+        ],
+        "Dash Attack": [
+          1691014,
+          1691023
+        ],
+        "Dodge Counter": [
+          1691015,
+          1691026
+        ],
+        "Chain Attack": [
+          1691016
+        ],
+        "Ultimate": [
+          1691017
+        ],
+        "Quick Assist": [
+          1691018
+        ],
+        "Defensive Assist": [
+          1691019,
+          1691020,
+          1691021
+        ],
+        "Assist Follow-Up": [
+          1691022
+        ],
+        "Entry Skill": [
+          1691024
+        ]
+      },
+      "official_skill_table_sha256": "54065d9cc0ac2279e88db0fe309e9427a634c396c1229b545ba6c66eec03fd99"
+    }
+  ],
+  "propertyFallbacks": {
+    "Hugie_Attack_Normal_02_AttackProperty_05": {
+      "skill_id": 1691002,
+      "source": "capture:20261205-battle6:settlement; unique residual 348968 damage / 20 hits"
+    },
+    "Hugie_Attack_Branch_02_AttackProperty_01": {
+      "skill_id": 1691005,
+      "source": "capture:20261205-battle6:settlement; unique residual 1299298 damage / 22 hits"
+    },
+    "Hugie_Attack_ParryAid_H_AttackProperty_01": {
+      "skill_id": 1691020,
+      "source": "capture:20261205-battle7:settlement; unique residual 0 damage / 1 hits"
+    },
+    "Hugie_Attack_AssaultAid_AttackProperty_10": {
+      "skill_id": 1691022,
+      "source": "capture:20261205-battle7:settlement; unique residual 756504 damage / 9 hits"
+    },
+    "Hugie_Attack_ParryAid_Auto_AttackProperty_01": {
+      "skill_id": 1691021,
+      "source": "capture:20261205-battle8:settlement; unique residual 0 damage / 1 hit; owner joins known Hugie skills"
+    }
+  },
+  "weaponIdentitySource": "Matching 3.5.1 WeaponTemplateTb item_id/avatar_id pairs; generic signature labels retained where a localized weapon title is unavailable.",
+  "weaponIdentities": [
+    {
+      "itemId": 14165,
+      "avatarId": 1651
+    },
+    {
+      "itemId": 14167,
+      "avatarId": 1671
+    },
+    {
+      "itemId": 14169,
+      "avatarId": 1691
+    }
+  ],
+  "portraits": [
+    {
+      "name": "Custom_SquaredIcon_1691",
+      "id": 1691,
+      "url": "https://cdn.gachabase.net/zzz/assets/2b65ab7e9dfb4d6a05da50a8120aa2fe.png",
+      "sha256": "fb1b63fa656a28e2940c3411a5b29a510098f776b1e13c2a7d364c9b3bdea3de",
+      "bytes": 434647,
+      "authoring": "Pillow 12.3.0 RGBA default BICUBIC resize: indexed 512px square -> portraits/1691.png 128px; existing bake_gui_portraits.py -> 30/42/86px",
+      "outputs": [
+        {
+          "path": "portraits/1691.png",
+          "sha256": "fea0241f3889edcc6df0d60790a6a5b04c3091e5a46251ce63269b6964d6215f"
+        },
+        {
+          "path": "gui-portraits/1691-30.png",
+          "sha256": "beeccab78b37eec724cf9df828af9c68901e2adf5269527d9271012238622810"
+        },
+        {
+          "path": "gui-portraits/1691-42.png",
+          "sha256": "53b378e33e778bbaedc32acb61e8a7532691e06ef81a6de544dd2bedf3d2e65e"
+        },
+        {
+          "path": "gui-portraits/1691-86.png",
+          "sha256": "d70c9a95b9b15a75cc64f84915dc4fccb7824a9507efe9daf0826126a518a33b"
+        }
+      ],
+      "existing_portraits_unchanged": 804
+    }
+  ]
+}

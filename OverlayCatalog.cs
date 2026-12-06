@@ -12,6 +12,7 @@ static class OverlayCatalog
     public static readonly Dictionary<int, Skill> Skills = new();
     public static readonly Dictionary<int, Profile> Agents = new();
     public static readonly Dictionary<string, int> Properties = new(StringComparer.Ordinal);
+    static readonly Dictionary<string, Dictionary<string,int>> ClientProperties = new(StringComparer.Ordinal);
     public static readonly Dictionary<int, Move> MajorById = new();
     public static readonly Dictionary<int,HashSet<string>> DefaultMoves = new();
     public static readonly Dictionary<string,HashSet<string>> TeamMoves = new();
@@ -23,6 +24,9 @@ static class OverlayCatalog
         foreach (var p in doc.RootElement.GetProperty("skills").EnumerateObject())
             Skills[int.Parse(p.Name)] = new(p.Value.GetProperty("name").GetString(), p.Value.GetProperty("icon").GetString(), p.Value.GetProperty("agent").GetString(), p.Value.TryGetProperty("hold",out var held) && held.GetBoolean(), p.Value.TryGetProperty("inputMode",out var mode) ? mode.GetString() : "direct", p.Value.TryGetProperty("holdMode",out var hm) ? hm.GetString() : "unknown");
         foreach (var p in doc.RootElement.GetProperty("properties").EnumerateObject()) Properties[p.Name] = p.Value.GetInt32();
+        if(doc.RootElement.TryGetProperty("clientProperties",out var clients))
+            foreach(var client in clients.EnumerateObject())
+                ClientProperties[client.Name]=client.Value.EnumerateObject().ToDictionary(p=>p.Name,p=>p.Value.GetInt32(),StringComparer.Ordinal);
         if(doc.RootElement.TryGetProperty("teams",out var teams))
             foreach(var team in teams.EnumerateObject())TeamMoves[team.Name]=team.Value.EnumerateArray().Select(x=>x.GetString()).ToHashSet();
         foreach (var p in doc.RootElement.GetProperty("agents").EnumerateArray())
@@ -42,6 +46,7 @@ static class OverlayCatalog
         string key=string.Join(',',ids);
         return TeamMoves.TryGetValue(key,out var moves)?moves:ids.SelectMany(id=>DefaultMoves.GetValueOrDefault(id,new())).ToHashSet();
     }
-    public static int PropertyId(string name) => Properties.GetValueOrDefault(name ?? "");
+    public static int PropertyId(string name, string client = null) => client != null && ClientProperties.TryGetValue(client,out var map)
+        ? map.GetValueOrDefault(name ?? "") : Properties.GetValueOrDefault(name ?? "");
     public static string Short(string title) => title.Contains(':') ? title[(title.IndexOf(':')+1)..].Trim() : title;
 }

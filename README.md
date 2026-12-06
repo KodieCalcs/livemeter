@@ -2,9 +2,33 @@ Download the release bro dont read this sonny
 
 # LiveMeter
 
-A live damage meter for the **Zenless Zone Zero CNBetaWin3.4.2, CNBetaWin3.4.3, CNBetaWin3.4.4, CNBetaWin3.4.5 and CNBetaWin3.5.0** combat loggers, with support for existing 3.4.1 reports. Keep it open on a second monitor while you fight: it shows damage, DPS and buff uptime as the fight happens, and keeps a report for every battle you have finished.
+A live damage meter for the **Zenless Zone Zero CNBetaWin3.4.2, CNBetaWin3.4.3, CNBetaWin3.4.4, CNBetaWin3.4.5, CNBetaWin3.5.0 and CNBetaWin3.5.1** combat loggers, with support for existing 3.4.1 reports. Keep it open on a second monitor while you fight: it shows damage, DPS and buff uptime as the fight happens, and keeps a report for every battle you have finished.
 
 It is a Windows desktop app. It only **reads** the logger's `Combat Logs` folder and never writes to it.
+
+## Current 3.5.1 compatibility
+
+The 3.5.1 live decoder uses that client's applied damage, Daze and buildup fields;
+settlement pre-HP-floor amounts remain a separate track. Damage/buff and V2
+input/effect overlays share this versioned feed. Unknown client layouts are rejected.
+The roster includes Hughie (client codename Hugie) and Secilia (also called Cecilia),
+with 48 current skill IDs and reviewed button/automatic-follow-up metadata. Source
+identities are recorded in `tools/catalog-351-sources.json`. Supplied logger capture
+limitations still apply; the app cannot reconstruct fields the logger did not record.
+
+For a future update, add an independent literal-offset fixture in LiveMeterChecks,
+verify the result/string/effect layout and score wrapper against the exact client,
+refresh missing roster and skill/input data without rewriting existing agents, then
+replay closed captures through damage, both HUD feeds and settled/unsettled reports.
+Do not declare a new client supported by changing only its version string. Keep
+capture-local effect pointers out of persistent catalog data, and scope reviewed
+property fallbacks to the exact supported client.
+
+LiveMeter reads a matching patch companion's `input-live.tsv` for immediate input
+starts, including before the first damage row. That native hook is part of the
+client patch, not bundled in LiveMeter.exe. The current server companion is enabled
+for 3.5.0; its 3.5.1 port is still pending. On 3.5.1, the app also reads the logger's
+event/config streams, whose availability and flush timing depend on the logger.
 
 ## What it shows
 
@@ -32,7 +56,7 @@ The **Battles** list shows each team's portraits beside the battle name, and eac
 To **run** it:
 
 - Windows 10 or 11.
-- A matching CNBetaWin3.4.2, CNBetaWin3.4.3, CNBetaWin3.4.4, CNBetaWin3.4.5 or CNBetaWin3.5.0 client, patch, server and logger that writes the live feed. Check each branch's documented client version before using it:
+- A matching CNBetaWin3.4.2, CNBetaWin3.4.3, CNBetaWin3.4.4, CNBetaWin3.4.5, CNBetaWin3.5.0 or CNBetaWin3.5.1 client, patch, server and logger that writes the live feed. Check each branch's documented client version before using it:
   - [kaysanrooms, branch `kaysanroomswithparse`](https://gitlab.com/na-group9403544/kaysanrooms/-/tree/kaysanroomswithparse): the server, the client patch and the logger together. This is the easy route: run `Build.cmd`, then `Play.cmd`.
   - The historical standalone logger branch `kaysanpatchlog` is deprecated and supports only 3.4.2. Use the server branch above for its documented matching logger and companion setup.
 - [Node.js](https://nodejs.org/) (LTS). The logger uses it to write each battle's `combat-log.json` once the server settles the battle. The live tabs and raw-capture reports work without it; full settled reports use that generated file.

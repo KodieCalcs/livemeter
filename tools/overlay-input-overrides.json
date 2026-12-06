@@ -320,5 +320,35 @@
   "1661019": {
     "mode": "automatic",
     "reason": "Kit explicitly says automatically activated by other squad member Counter Assist/Shutdown, no standalone input."
+  },
+  "1671006": {
+    "mode": "automatic",
+    "reason": "The current kit triggers this coordinated follow-up when its requirement is met; it is not a separate player button press.",
+    "source": "https://zzz.gachabase.net/agents/1671/1671/beta"
+  },
+  "1671007": {
+    "mode": "automatic",
+    "reason": "The current kit triggers this coordinated follow-up when its requirement is met; it is not a separate player button press.",
+    "source": "https://zzz.gachabase.net/agents/1671/1671/beta"
+  },
+  "1671008": {
+    "mode": "automatic",
+    "reason": "The current kit triggers this coordinated follow-up when its requirement is met; it is not a separate player button press.",
+    "source": "https://zzz.gachabase.net/agents/1671/1671/beta"
+  },
+  "1671009": {
+    "mode": "automatic",
+    "reason": "The current kit triggers this coordinated follow-up when its requirement is met; it is not a separate player button press.",
+    "source": "https://zzz.gachabase.net/agents/1671/1671/beta"
+  },
+  "1671025": {
+    "mode": "automatic",
+    "reason": "The current kit triggers this coordinated follow-up when its requirement is met; it is not a separate player button press.",
+    "source": "https://zzz.gachabase.net/agents/1671/1671/beta"
+  },
+  "1671014": {
+    "mode": "automatic",
+    "reason": "The current kit triggers this coordinated follow-up when its requirement is met; it is not a separate player button press.",
+    "source": "https://zzz.gachabase.net/agents/1671/1671/beta"
   }
 }
