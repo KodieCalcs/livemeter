@@ -26,9 +26,11 @@ property fallbacks to the exact supported client.
 
 LiveMeter reads a matching patch companion's `input-live.tsv` for immediate input
 starts, including before the first damage row. That native hook is part of the
-client patch, not bundled in LiveMeter.exe. The current server companion is enabled
-for 3.5.0; its 3.5.1 port is still pending. On 3.5.1, the app also reads the logger's
-event/config streams, whose availability and flush timing depend on the logger.
+client patch, not bundled in LiveMeter.exe. The updated Kaysan server patch includes
+matching companions for 3.5.0 and the pinned 3.5.1 supplied logger. Run Build.cmd and
+restart through Play.cmd to install the matching native companion. The app also
+reads the logger's event/config streams; updating LiveMeter alone does not install
+the native hook.
 
 ## What it shows
 

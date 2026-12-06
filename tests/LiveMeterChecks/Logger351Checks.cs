@@ -76,6 +76,20 @@ static class Logger351Checks
         Console.WriteLine("PASS 3.5.1 exact applied layout, independent poison fields, bounds, score, new roster and reviewed input semantics");
     }
 
+    public static void ReplayInput(string folder)
+    {
+        var input=new Engine();var labels=new HashSet<string>();int rows=0,held=0;
+        foreach(var line in File.ReadLines(Path.Combine(folder,"input-live.tsv")))
+        {
+            input.State(line);rows++;
+            foreach(var action in input.Hud().actions.Where(r=>r.Agent=="Hughie"))
+            {labels.Add(action.Label);if(action.Held)held++;}
+        }
+        if(rows<10||!labels.Contains("Basic Attack")||!labels.Contains("Dodge")||!labels.Contains("Switch")||held==0)throw new Exception("Actual Hughie input stream missing expected basic/dodge/switch/hold routing: "+string.Join(",",labels));
+        if(input.Team.Damage!=0)throw new Exception("Immediate inputs invented damage");
+        Console.WriteLine($"PASS actual native input capture: {rows} immediate rows; Hughie labels {string.Join(", ",labels)}; held-input snapshots {held}; zero damage required");
+    }
+
     public static void Replay(string folder)
     {
         var engine=new Engine();var stream=new List<(double ms,int kind,string text)>();

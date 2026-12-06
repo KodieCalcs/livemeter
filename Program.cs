@@ -44,7 +44,7 @@ static class Program
     {
         var e=new Engine();e.LoadClock(folder);
         void Read(string file,Action<string> accept) { var tail=new Tail(Path.Combine(folder,file)); for(List<string> batch;(batch=tail.Read()).Count>0;) foreach(var line in batch)accept(line); }
-        Read("hits.tsv",e.HitConfig);Read("events.tsv",e.AnimationEvent);Read("state.tsv",e.State);
+        Read("hits.tsv",e.HitConfig);Read("events.tsv",e.AnimationEvent);Read("input-live.tsv",e.State);Read("state.tsv",e.State);
         var file=Directory.GetFiles(folder,"damage-result-*.tsv").FirstOrDefault() ?? Directory.GetFiles(folder,"damage-live-*.tsv").FirstOrDefault();
         if(file==null)return 1;
         Read(Path.GetFileName(file),e.Feed);

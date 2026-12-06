@@ -5,6 +5,7 @@ Logger345Checks.Run();
 Logger350Checks.Run();
 Logger351Checks.Run();
 if (args.Length == 2 && args[0] == "--351-battle") Logger351Checks.Replay(args[1]);
+if (args.Length == 2 && args[0] == "--351-input") Logger351Checks.ReplayInput(args[1]);
 if (args.Length == 2 && args[0] == "--345-battle") Logger345Checks.Replay(args[1]);
 if (args.Length == 2 && args[0] == "--350-battle") Logger350Checks.Replay(args[1]);
 UnsettledChecks.Run();
