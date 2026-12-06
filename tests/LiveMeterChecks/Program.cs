@@ -197,6 +197,32 @@ try{
 }finally{OverlayCatalog.DefaultMoves[1571]=normaDefaults;}
 Console.WriteLine("PASS Norma Ultimate bullet phases count once per root activation, separate Ultimates remain separate");
 int majorCoverage=0;
+// Hughie's EX variants share one right-pane counter, while the left input feed
+// retains the exact move and its held-input semantics.
+var hughieEx = OverlayCatalog.Agents[1691].Major.Single(m=>m.Icon=="EX");
+int[] hughieExIds = {1691012,1691013,1691004,1691005,1691006,1691007,1691025,1691008};
+if(hughieEx.Label!="EX Special Attack" || !hughieEx.Ids.Order().SequenceEqual(hughieExIds.Order()))
+    throw new Exception("Hughie EX variants must share one complete counter");
+var hughieCombined=new CombatHud();hughieCombined.Event("elapsed_ms\towner\ttrigger\tname");
+hughieCombined.Event("1000\th\t1\tHugie_Normal");
+foreach(int id in hughieExIds)hughieCombined.Hit("Hughie","h","boss","",id,"",1.1,"hughie-first-"+id);
+hughieCombined.Event("1200\th\t0\tHugie_ApplyMod");
+hughieCombined.Hit("Hughie","h","other","",1691008,"",1.3,"hughie-callback");
+var hughieRows=hughieCombined.Effects(t=>t,5,_=>"");
+if(hughieRows.Count!=1 || hughieRows[0].Stacks!=1)throw new Exception("EX variants or targets duplicate the same activation");
+hughieCombined.Event("2000\th\t1\tHugie_Normal");
+hughieCombined.Hit("Hughie","h","boss","",1691013,"",2.1,"hughie-second");
+hughieCombined.Event("3000\th\t1\tHugie_QTE");
+hughieCombined.Hit("Hughie","h","boss","",1691016,"",3.1,"hughie-chain");
+hughieCombined.Event("4000\th\t1\tHugie_ExQTE");
+hughieCombined.Hit("Hughie","h","boss","",1691017,"",4.1,"hughie-ultimate");
+hughieRows=hughieCombined.Effects(t=>t,5,_=>"");
+if(hughieRows.Count!=3 || hughieRows.Single(r=>r.Key==hughieEx.Key).Stacks!=2 ||
+   hughieRows.Single(r=>r.Label=="Chain Attack").Stacks!=1 || hughieRows.Single(r=>r.Label=="Ultimate").Stacks!=1)
+    throw new Exception("Combined EX must preserve independent activations, Chain and Ultimate");
+if(OverlayCatalog.Skills[1691004].Name!="EX Special Attack: Aerial ALT Attack" || !OverlayCatalog.Skills[1691007].Hold)
+    throw new Exception("Combining counters changed action-input detail");
+Console.WriteLine("PASS Hughie combined EX counter: all eight IDs, activation/target dedup, independent uses and separate Chain/Ultimate; input details preserved");
 foreach(var profile in OverlayCatalog.Agents.Values)
 foreach(var move in profile.Major.Where(m=>m.Ids.Any(OverlayCatalog.Skills.ContainsKey)))
 {
