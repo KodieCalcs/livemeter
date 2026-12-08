@@ -46,6 +46,43 @@ sealed partial class MainForm : Form, IBackdrop
     Engine viewing; string viewingName = "", viewingPath = ""; bool loadingView; int autoOpen = -1;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr rect, IntPtr region, uint flags);
+    int paintFreeze;
+    void FreezePaint(bool on)
+    {
+        if(!IsHandleCreated)return;
+        if(on){if(paintFreeze++==0)SendMessage(Handle,0x000B,IntPtr.Zero,IntPtr.Zero);return;}   // WM_SETREDRAW off
+        if(paintFreeze==0||--paintFreeze>0)return;
+        SendMessage(Handle,0x000B,(IntPtr)1,IntPtr.Zero);
+        // A full repaint takes several screen refreshes, and Windows shows each control as soon as it is done,
+        // so the new page used to appear in pieces over the old one. Draw the whole window offscreen and put it
+        // on screen with a single copy; the controls then repaint the same pixels in their own time.
+        var size=ClientSize;
+        if(size.Width>0&&size.Height>0){
+            using var frame=new Bitmap(size.Width,size.Height);
+            DrawToBitmap(frame,new Rectangle(Point.Empty,size));
+            // The copy must cover the child controls too, so WS_CLIPCHILDREN is lifted while the DC is made.
+            long style=GetWindowLongPtr(Handle,-16).ToInt64();
+            SetWindowLongPtr(Handle,-16,(IntPtr)(style&~0x02000000L));
+            IntPtr dc=GetDCEx(Handle,IntPtr.Zero,0x0002);   // DCX_CACHE
+            SetWindowLongPtr(Handle,-16,(IntPtr)style);
+            if(dc!=IntPtr.Zero)try{
+                IntPtr memory=CreateCompatibleDC(dc),bits=frame.GetHbitmap(),old=SelectObject(memory,bits);
+                BitBlt(dc,0,0,size.Width,size.Height,memory,0,0,0x00CC0020);   // SRCCOPY: one copy
+                SelectObject(memory,old);DeleteObject(bits);DeleteDC(memory);
+            }finally{ReleaseDC(Handle,dc);}
+        }
+        RedrawWindow(Handle,IntPtr.Zero,IntPtr.Zero,0x0001|0x0080);   // RDW_INVALIDATE | RDW_ALLCHILDREN
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetDCEx(IntPtr h,IntPtr clip,uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h,IntPtr dc);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h,int n);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h,int n,IntPtr v);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc,IntPtr o);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr d,int x,int y,int w,int h,IntPtr s,int sx,int sy,uint rop);
     public MainForm(string[] args)
     {
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -71,8 +108,13 @@ sealed partial class MainForm : Form, IBackdrop
         InitializeGui();
         footer.Content = PaintFooter;
         tabs.SelectedChanged += (_, _) => {
-            if(previousView==AppView.Report && View!=AppView.Report)ClearHistoricalView();
-            previousView=View;navigation.Selected=Array.IndexOf(NavigationViews,View);OpenLatestReport();LayoutAll();Refresh2();
+            // Each control used to repaint on its own while the page was swapped, so one frame showed the new
+            // title over half of the old page. Hold drawing until the new page is laid out, then paint it once.
+            FreezePaint(true);
+            try{
+                if(previousView==AppView.Report && View!=AppView.Report)ClearHistoricalView();
+                previousView=View;navigation.Selected=Array.IndexOf(NavigationViews,View);OpenLatestReport();LayoutAll();Refresh2();
+            }finally{FreezePaint(false);}
         };
         reset.Click += (_, _) => { engine.Reset();Refresh2(); };
         folder.Click += (_, _) => PickFolder();
