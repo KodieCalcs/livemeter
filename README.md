@@ -53,6 +53,36 @@ The **Battles** list shows each team's portraits beside the battle name, and eac
 
 **Look.** The window uses a liquid glass design: a soft blue, violet and teal backdrop glows behind translucent glass cards, buttons, switches, text fields and tab bars, each with a polished edge. On Windows 11 the window has rounded corners. The glass is drawn by LiveMeter itself (`GuiGlass.cs`), so it looks the same on every PC and needs no extra system setting.
 
+## Overlay settings
+
+Open **Overlay settings** below **Overlay V2** in the sidebar. The existing
+layout, four-action history, scale, opacity and joined panels remain the defaults.
+Settings are saved per Windows user, including positions after dragging.
+
+- Keep the existing panels together, or separate action history, skill counters,
+  anomaly procs, disc buffs and the team summary into independent windows.
+- Set each window's monitor, anchor, position, size, opacity, row limit, position
+  lock and click-through mode. Anchors stay fixed as rows change; excess rows stop
+  at the screen edge instead of pushing the window upward. A row limit of zero
+  uses all available rows; one shows only the latest action in action history.
+- Choose the action-history duration, reserve a fixed window height for OBS,
+  hide portraits/counts, filter proc types, or show only active buffs. Buffs can
+  use one or two columns. Dragging snaps to monitor edges, including corners.
+- In **Skill counters**, choose an agent and **Add selected skill** to include a
+  specific skill beyond the damage-ranked recommendations. Uncheck a skill to
+  hide it. Select a row, enter a name and press **Set row name** to rename it;
+  **Use original name** restores the catalog label. These names affect the
+  overlay only, not reports, native skill IDs or input classification.
+- **Reset this module** restores that module's settings. Open the settings pane
+  to unlock a position or disable click-through; locked windows cannot be moved.
+
+Hughie and Cecilia's current recommendations use matching 3.5.1 run breakdowns
+from ZZZ Analytics, with the existing 5% team-damage threshold and up to three
+sources per agent per composition. Hughie's EX variants remain one combined
+counter. A support's skills may not qualify for automatic display; they can be
+added manually. Current game localization still uses generic English skill
+names. Unknown skill IDs are not assigned invented names.
+
 ## What you need
 
 To **run** it:

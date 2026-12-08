@@ -1,0 +1,101 @@
+using System.Reflection;
+using System.Text.Json;
+using LiveMeter;
+
+static class Checks
+{
+    static readonly BindingFlags Private=BindingFlags.NonPublic|BindingFlags.Instance;
+    static T Field<T>(object o,string n)=>(T)o.GetType().GetField(n,Private).GetValue(o);
+    static void Need(bool yes,string message){if(!yes)throw new Exception(message);}
+    [STAThread] static void Main(string[] args)
+    {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+        string output=Path.GetFullPath(args.Length>0?args[0]:Path.Combine(Path.GetTempPath(),"overlay-checks-"+Guid.NewGuid().ToString("N")));
+        Directory.CreateDirectory(output);string path=Path.Combine(output,"settings-"+Guid.NewGuid().ToString("N")+".json");
+        var prefs=OverlayPreferences.Load(path);
+        Need(prefs.Modules.Count==5&&prefs[OverlayModule.Actions].MaxRows==4&&!prefs.SplitEffects&&!prefs.SplitBuffs,"Existing four-action history and joined panel defaults must remain unchanged");
+        prefs[OverlayModule.Skills].Locked=true;prefs[OverlayModule.Procs].ClickThrough=true;
+        prefs[OverlayModule.Actions].Hidden.Add("agent:Hughie");prefs[OverlayModule.Buffs].Columns=1;
+        prefs[OverlayModule.Skills].Screen="missing monitor";prefs[OverlayModule.Skills].Opacity=.45;
+        Need(prefs.Save(),"Save failed");var loaded=OverlayPreferences.Load(path);
+        Need(loaded[OverlayModule.Skills].Locked&&loaded[OverlayModule.Procs].ClickThrough&&loaded[OverlayModule.Actions].Hidden.Contains("agent:Hughie")&&loaded[OverlayModule.Buffs].Columns==1,"Restart persistence lost independent fields");
+        var stable=loaded[OverlayModule.Skills];stable.Align="Right";stable.X=1;stable.Y=.2;stable.GrowUp=false;
+        int layouts=0;
+        foreach(var screen in new[]{new Rectangle(0,0,1920,1080),new Rectangle(-2560,0,2560,1440),new Rectangle(0,-2160,3840,2160)})
+        foreach(var anchor in new[]{"Left","Center","Right"})foreach(bool growUp in new[]{false,true}){
+            var o=new OverlayOptions{X=anchor=="Left"?0:anchor=="Right"?1:.5,Y=growUp?.9:.1,GrowUp=growUp,Align=anchor};
+            var small=OverlayLayout.Bounds(o,screen,new Size(380,90));
+            var large=OverlayLayout.Bounds(o,screen,new Size(380,400));
+            Need(screen.Contains(small)&&screen.Contains(large),"Module outside monitor");
+            Need(growUp?small.Bottom==large.Bottom:small.Top==large.Top,"New rows moved the anchor");
+            if(anchor=="Right")Need(large.Right==screen.Right,"Right screen edge unreachable");
+            if(anchor=="Left")Need(large.Left==screen.Left,"Left screen edge unreachable");
+            OverlayLayout.Remember(o,screen,large);Need(OverlayLayout.Bounds(o,screen,large.Size)==large,"Drag/restore round trip moved the module");layouts++;
+        }
+        File.WriteAllText(Path.Combine(output,"bad.json"),"not json");Need(OverlayPreferences.Load(Path.Combine(output,"bad.json")).Modules.Count==5,"Corrupt file fallback failed");
+        File.WriteAllText(Path.Combine(output,"partial.json"),"{\"Modules\":{\"0\":{\"Scale\":100,\"MaxRows\":-8}}}");
+        var partial=OverlayPreferences.Load(Path.Combine(output,"partial.json"));Need(partial[OverlayModule.Actions].Scale==2&&partial[OverlayModule.Actions].MaxRows==0&&partial.Modules.Count==5,"Version tolerant defaults/range validation failed");
+        var engine=new Engine();
+        // The settings pane is rendered to a bitmap without showing a window.
+        using(var pane=new OverlaySettingsPane(loaded,()=>engine)){
+            pane.StartPosition=FormStartPosition.Manual;pane.Location=new(-30000,-30000);pane.Show();Application.DoEvents();pane.PerformLayout();
+            var selector=Field<ComboBox>(pane,"module");var rowLimit=Field<NumericUpDown>(pane,"rows");
+            selector.SelectedIndex=(int)OverlayModule.Actions;rowLimit.Value=4;
+            Need(OverlayPreferences.Load(path)[OverlayModule.Actions].MaxRows==4,"Pane did not save row changes");
+            selector.SelectedIndex=(int)OverlayModule.Procs;var list=Field<CheckedListBox>(pane,"content");
+            list.SetItemChecked(0,false);Need(OverlayPreferences.Load(path)[OverlayModule.Procs].Hidden.Contains("proc:Burn"),"Proc checkbox did not persist");
+            selector.SelectedIndex=(int)OverlayModule.Skills;
+            var agentPick=Field<ComboBox>(pane,"agentPick");agentPick.SelectedIndex=Enumerable.Range(0,agentPick.Items.Count).First(i=>agentPick.Items[i].ToString()=="Hughie");
+            var skillPick=Field<ComboBox>(pane,"skillPick");skillPick.SelectedIndex=Enumerable.Range(0,skillPick.Items.Count).First(i=>skillPick.Items[i].ToString()=="Basic Attack");
+            Field<Button>(pane,"addSkill").PerformClick();
+            string customKey="1691:custom:Basic Attack";
+            Need(OverlayPreferences.Load(path)[OverlayModule.Skills].Added.Contains(customKey),"Adding individual skill did not persist");
+            Field<TextBox>(pane,"rowName").Text="My basic combo";Field<Button>(pane,"rename").PerformClick();
+            Need(OverlayPreferences.Load(path)[OverlayModule.Skills].Labels.GetValueOrDefault(customKey)=="My basic combo","Custom name did not persist");
+            Field<Button>(pane,"originalName").PerformClick();Need(!OverlayPreferences.Load(path)[OverlayModule.Skills].Labels.ContainsKey(customKey),"Original name not restored");
+            selector.SelectedIndex=(int)OverlayModule.Actions;
+            using var shot=new Bitmap(pane.Width,pane.Height);pane.DrawToBitmap(shot,new Rectangle(Point.Empty,pane.Size));shot.Save(Path.Combine(output,"settings-pane.png"));pane.Close();
+        }
+        // Never Show the overlay windows: test their actual native bounds, options,
+        // drag gates and click-through styles with hidden HWNDs only.
+        var area=Screen.PrimaryScreen.Bounds;
+        using(var v2=new OverlayV2(()=>engine,area,loaded)){
+            var panels=(System.Collections.IEnumerable)typeof(OverlayV2).GetField("panels",Private).GetValue(v2);
+            int count=0;
+            foreach(Form panel in panels){
+                var placement=Field<OverlayWindowState>(panel,"placement");var o=placement.Options;
+                placement.Apply(new Size(300,100));Need(!panel.Visible,"Test opened an overlay");
+                var panelModule=(OverlayModule)panel.GetType().GetProperty("Module").GetValue(panel);
+                if(panelModule is OverlayModule.Actions or OverlayModule.Skills){
+                    double factor=area.Width/2048d;var working=Screen.PrimaryScreen.WorkingArea;
+                    int expectedX=panelModule==OverlayModule.Actions?working.Left+(int)(48*factor):working.Right-(int)(448*factor);
+                    int expectedY=working.Top+(int)(293*factor);
+                    Need(Math.Abs(panel.Left-expectedX)<=1&&Math.Abs(panel.Top-expectedY)<=1,"Shipped V2 placement default changed");
+                }
+                var before=panel.Location;o.Locked=true;placement.Drag(new Point(500,500));Need(panel.Location==before,"Locked module moved");
+                o.Locked=false;o.ClickThrough=true;placement.Drag(new Point(200,200));Need(panel.Location==before,"Click-through module moved");
+                count++;
+            }
+            Need(count==3,"V2 modules not independent");
+        }
+        using(var buff=new BuffOverlay(()=>engine,area,loaded)){
+            Need(!buff.Preview.Visible,"Test opened buff overlay");
+            Need((bool)typeof(Overlay).GetProperty("IncludeSummary",Private).GetValue(buff.Preview),"Shipped joined buff/summary default changed");
+        }
+        var panelType=typeof(OverlayV2).GetNestedType("HudPanel",BindingFlags.NonPublic);
+        var sourceRows=new List<OverlayFeed.Row>{new("skill1","Hughie","EX Special Attack",1,null,null,0,"EX")};
+        var livePrefs=OverlayPreferences.Load(Path.Combine(output,"native-settings.json"));var skillOptions=livePrefs[OverlayModule.Skills];
+        skillOptions.X=1;skillOptions.Align="Right";skillOptions.Y=.2;skillOptions.MaxRows=20;skillOptions.Positioned=true;
+        using(var panel=(Form)Activator.CreateInstance(panelType,new object[]{(Func<List<OverlayFeed.Row>>)(()=>sourceRows),true,livePrefs,OverlayModule.Skills,area})){
+            var update=panelType.GetMethod("UpdateFrame",Private);update.Invoke(panel,null);int initialTop=panel.Top;
+            for(int i=2;i<=20;i++)sourceRows.Add(new("skill"+i,"Hughie","Test skill "+i,i,null,null,0,"EX"));
+            update.Invoke(panel,null);
+            Need(panel.Top==initialTop&&panel.Right==area.Right&&panel.Bottom<=area.Bottom,"Growing counters moved anchor or covered another screen edge");
+            Need(!panel.Visible,"Native layout test showed overlay");
+            skillOptions.MaxRows=1;update.Invoke(panel,null);
+            Need(panel.Height==(int)(96*Field<OverlayWindowState>(panel,"placement").Scale(410)),"Latest-only row cap failed");
+        }
+        File.WriteAllText(Path.Combine(output,"result.json"),JsonSerializer.Serialize(new{pass=true,layouts,modules=5,hiddenWindowTests=true,persistence=true,settingsControls=true},new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine($"PASS {layouts} anchor/edge/monitor layouts, five modules, saved state, invalid settings recovery, real pane controls, lock/click-through drag gates; no overlay shown");
+    }
+}

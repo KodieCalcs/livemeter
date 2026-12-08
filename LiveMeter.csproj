@@ -21,6 +21,7 @@
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="OverlayCustomizationChecks" />
     <EmbeddedResource Include="LICENSE" LogicalName="license.app" />
     <EmbeddedResource Include="gui-native\FreeType-LICENSE.txt" LogicalName="license.freetype" />
     <EmbeddedResource Include="gui-native\Pillow-LICENSE.txt" LogicalName="license.pillow" />

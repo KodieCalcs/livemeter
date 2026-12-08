@@ -138,7 +138,7 @@ sealed partial class MainForm : Form, IBackdrop
         {
             var opath = args[ov + 1]; ToggleOverlay();
             var t2 = new System.Windows.Forms.Timer { Interval = autoOpen >= 0 ? 9000 : 4000 };
-            t2.Tick += (_, _) => { t2.Stop(); using var b = new Bitmap(overlay.Width, overlay.Height); overlay.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(opath); Close(); };
+            t2.Tick += (_, _) => { t2.Stop(); var preview=overlay.Preview;using var b = new Bitmap(preview.Width, preview.Height); preview.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(opath); Close(); };
             t2.Start();
             return;
         }
@@ -167,13 +167,14 @@ sealed partial class MainForm : Form, IBackdrop
         Rebuild(); LayoutAll(); Invalidate(true);
     }
 
-    Overlay overlay;
+    readonly OverlayPreferences overlayPreferences=OverlayPreferences.Load();
+    BuffOverlay overlay;
     OverlayV2 overlayV2;
     void ToggleOverlayV2()
     {
         if (overlayV2 != null) { overlayV2.Dispose(); return; }
         // Always follows live combat, even when the main app is browsing an older report.
-        overlayV2 = new OverlayV2(() => feedPath==latestCapturePath ? engine : earlyHud, Screen.FromControl(this).WorkingArea);
+        overlayV2 = new OverlayV2(() => feedPath==latestCapturePath ? engine : earlyHud, Screen.FromControl(this).Bounds,overlayPreferences);
         overlayV2.Closed += () => { overlayV2 = null; overlayV2Btn.Checked = false; overlayV2Btn.Invalidate(); };
         overlayV2Btn.Checked = true; overlayV2Btn.Invalidate(); overlayV2.Show();
     }
@@ -181,7 +182,7 @@ sealed partial class MainForm : Form, IBackdrop
     {
         if (overlay != null) { overlay.Close(); return; }
         var wa = Screen.FromControl(this).WorkingArea;
-        overlay = new Overlay(() => engine,wa);
+        overlay = new BuffOverlay(() => engine,wa,overlayPreferences);
         overlay.Closed2 += () => overlay = null;
         overlay.Show();
     }

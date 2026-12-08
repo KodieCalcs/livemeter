@@ -5,33 +5,47 @@ using System.Runtime.InteropServices;
 
 namespace LiveMeter;
 
-/// <summary>Two independent, per-pixel translucent HUD panels. No game injection or input hooks.</summary>
+/// <summary>Configurable action, skill and anomaly HUD modules. No game injection or input hooks.</summary>
 sealed class OverlayV2 : IDisposable
 {
     internal static void DrawHudLabel(Graphics g,string text,float size,Color color,RectangleF box,bool right=false,bool gameFont=true)=>HudPanel.DrawLabel(g,text,size,color,box,right,gameFont);
-    internal static bool PresentFrame(Form window,Bitmap bitmap)=>HudPanel.PresentWindow(window,bitmap);
-    readonly HudPanel actions, effects;
-    bool closing;
+    internal static bool PresentFrame(Form window,Bitmap bitmap,double opacity=1)=>HudPanel.PresentWindow(window,bitmap,opacity);
+    readonly List<HudPanel> panels = new();
+    readonly OverlayPreferences preferences;
+    bool closing, shown;
     public event Action Closed;
-    public OverlayV2(Func<Engine> source, Rectangle area)
+    public OverlayV2(Func<Engine> source, Rectangle area, OverlayPreferences preferences=null)
     {
-        actions = new HudPanel(() => source().Hud().actions, false);
-        effects = new HudPanel(() => source().Hud().effects, true);
-        void ResetPositions()
-        {
-            int top = area.Top + (int)(293 * area.Width / 2048f);
-            actions.Location = new Point(area.Left + (int)(48 * area.Width / 2048f), top);
-            effects.Location = new Point(Math.Max(area.Left, area.Right - (int)(448 * area.Width / 2048f)), top);
+        this.preferences=preferences??OverlayPreferences.Load();
+        long sampledAt=0;bool cached=false;
+        (List<OverlayFeed.Row> actions,List<OverlayFeed.Row> effects) snapshot=(new(),new());
+        (List<OverlayFeed.Row> actions,List<OverlayFeed.Row> effects) Read(){
+            long now=Environment.TickCount64;
+            if(!cached||now-sampledAt>=16){snapshot=source().Hud(20,this.preferences[OverlayModule.Actions].HistorySeconds,this.preferences[OverlayModule.Skills].Added);sampledAt=now;cached=true;}
+            return snapshot;
         }
-        actions.ResetRequested += ResetPositions; effects.ResetRequested += ResetPositions;
-        ResetPositions();
-        actions.FormClosed += (_, _) => Dispose(); effects.FormClosed += (_, _) => Dispose();
+        foreach(var module in new[]{OverlayModule.Actions,OverlayModule.Skills,OverlayModule.Procs}){
+            var panel=new HudPanel(()=>{
+                var hud=Read();
+                if(module==OverlayModule.Actions)return hud.actions;
+                return hud.effects.Where(r=>{
+                    bool proc=r.Key.StartsWith("anomaly:");
+                    if(module==OverlayModule.Procs)return proc;
+                    if(!proc)return true;
+                    var o=this.preferences[OverlayModule.Procs];
+                    return !this.preferences.SplitEffects&&o.Enabled&&!o.Hidden.Contains(r.Key)&&!o.Hidden.Contains("proc:"+r.Label);
+                }).ToList();
+            },module!=OverlayModule.Actions,this.preferences,module,area);
+            panel.FormClosed+=(_,_)=>Dispose();panels.Add(panel);
+        }
+        this.preferences.Changed+=RefreshSettings;
     }
-    public void Show() { actions.Show(); effects.Show(); }
+    void RefreshSettings(){if(!shown||closing)return;foreach(var p in panels){if(p.Module==OverlayModule.Skills)p.Text=preferences.SplitEffects?"Overlay V2 — skill counters":"Overlay V2 — major moves and anomaly procs";p.RefreshSettings();if(p.EnabledModule&&(p.Module!=OverlayModule.Procs||preferences.SplitEffects||!preferences[OverlayModule.Skills].Enabled))p.Show();else p.Hide();}}
+    public void Show(){shown=true;RefreshSettings();}
     public void Dispose()
     {
-        if (closing) return; closing = true;
-        actions.Close(); effects.Close(); actions.Dispose(); effects.Dispose(); Closed?.Invoke();
+        if(closing)return;closing=true;preferences.Changed-=RefreshSettings;
+        foreach(var p in panels){p.Close();p.Dispose();}Closed?.Invoke();
     }
 
     sealed class Visual
@@ -52,14 +66,20 @@ sealed class OverlayV2 : IDisposable
         bool dragging, hover, resetKeyDown;
         double previousFrame;
         Point drag;
-        float HudScale => Screen.FromControl(this).Bounds.Width / 2048f;
+        readonly OverlayWindowState placement;
+        readonly Dictionary<string,(int? count,double changed)> recency=new();
+        OverlayOptions Options=>placement?.Options??new OverlayOptions();
+        public bool EnabledModule=>Options.Enabled;
+        public OverlayModule Module {get;}
+        float HudScale => placement?.Scale(BaseWidth+20)??Screen.FromControl(this).Bounds.Width/2048f;
         const int BaseWidth = 390, RowHeight = 68;
         static RectangleF ResetButton => new(160, 0, BaseWidth-192, 23);
-        public HudPanel(Func<List<OverlayFeed.Row>> source, bool effects)
+        public HudPanel(Func<List<OverlayFeed.Row>> source, bool effects,OverlayPreferences prefs=null,OverlayModule module=OverlayModule.Skills,Rectangle area=default)
         {
-            this.source = source; this.effects = effects;
+            this.source = source; this.effects = effects;Module=module;
+            if(prefs!=null)placement=new(this,prefs,module,area);
             timer=new UiPulse(this,8);
-            Text = effects ? "Overlay V2 — major moves and anomaly procs" : "Overlay V2 — action inputs";
+            Text = module==OverlayModule.Procs?"Overlay V2 — anomaly procs":effects?"Overlay V2 — major moves and anomaly procs":"Overlay V2 — action inputs";
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true;
             StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
             timer.Tick += (_, _) => UpdateFrame();
@@ -87,10 +107,11 @@ sealed class OverlayV2 : IDisposable
             get { var p = base.CreateParams; p.ExStyle |= 0x80000 | 0x08000000; p.ExStyle &= ~0x80; return p; }
         }
         protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); UpdateFrame(); }
+        public void RefreshSettings(){UpdateFrame();}
         void UpdateFrame()
         {
-            if (IsDisposed) return;
-            if (!effects)
+            if (IsDisposed || !EnabledModule) return;
+            if (!effects && placement==null)
             {
                 bool down = (GetAsyncKeyState(0xBF) & 0x8000) != 0 || (GetAsyncKeyState(0x6F) & 0x8000) != 0;
                 if (down && !resetKeyDown) ResetRequested?.Invoke();
@@ -98,11 +119,18 @@ sealed class OverlayV2 : IDisposable
             }
             double time = animation.Elapsed.TotalSeconds;
             double delta=Math.Clamp(time-previousFrame,0,.1); previousFrame=time;
-            var rows = source();
+            var rows = source().Where(r=>!Options.Hidden.Contains(r.Key)&&!Options.Hidden.Contains("agent:"+r.Agent)&&!Options.Hidden.Contains("proc:"+r.Label))
+                .Select(r=>Options.Labels.TryGetValue(r.Key,out var label)&&!string.IsNullOrWhiteSpace(label)?r with{Label=label}:r).ToList();
+            foreach(var row in rows){if(!recency.TryGetValue(row.Key,out var old)||old.count!=row.Stacks)recency[row.Key]=(row.Stacks,time);}
+            foreach(var key in recency.Keys.Except(rows.Select(r=>r.Key)).ToArray())recency.Remove(key);
+            int capacity=Options.MaxRows==0?int.MaxValue:Options.MaxRows;
+            if(placement!=null)capacity=Math.Min(capacity,Math.Max(0,(int)((placement.HeightAvailable/HudScale-28)/RowHeight)));
+            rows=(!effects?rows.OrderBy(r=>r.Age):Options.MostRecentFirst?rows.OrderByDescending(r=>recency[r.Key].changed):rows.AsEnumerable()).Take(capacity).ToList();
 
             var keys = rows.Select(r => r.Key).ToHashSet();
-            foreach (var v in visuals.Values) if (!keys.Contains(v.Row.Key) && v.Removed < 0) v.Removed = time;
+            foreach(var v in visuals.Values)if(!keys.Contains(v.Row.Key)&&v.Removed<0)v.Removed=time;
             foreach (var key in visuals.Where(p => p.Value.Removed >= 0 && time - p.Value.Removed > .22).Select(p => p.Key).ToList()) visuals.Remove(key);
+            foreach(var key in visuals.Where(p=>p.Value.Removed>=0).OrderByDescending(p=>p.Value.Removed).Skip(Math.Max(0,capacity-rows.Count)).Select(p=>p.Key).ToArray())visuals.Remove(key);
             for (int i = 0; i < rows.Count; i++)
             {
                 var row = rows[i];
@@ -111,15 +139,16 @@ sealed class OverlayV2 : IDisposable
                 v.Row = row; v.Removed = -1;
                 v.Y += (i * RowHeight - v.Y) * (float)(1-Math.Exp(-delta/.08));
             }
-            int height = (int)((28 + Math.Max(rows.Count, visuals.Count) * RowHeight) * HudScale);
+            int height = Math.Max(1,(int)((28 + (Options.FixedHeight?capacity:Math.Max(rows.Count,visuals.Count)) * RowHeight) * HudScale));
             Size = new Size((int)((BaseWidth+20) * HudScale), height);
             var area = Screen.FromControl(this).WorkingArea;
-            if (Bottom > area.Bottom) Top = Math.Max(area.Top, area.Bottom - Height);
-            using var frame = Render(visuals.Values.OrderBy(v => v.Y), time, effects, HudScale, Size, hover);
-            if (!Present(frame)) timer.Stop();
+            if(placement!=null)placement.Apply(Size);
+            else if (Bottom > area.Bottom) Top = Math.Max(area.Top, area.Bottom - Height);
+            using var frame = Render(visuals.Values.OrderBy(v => v.Y), time, effects, HudScale, Size, hover&&!Options.Locked&&!Options.ClickThrough,Options.ShowCounts,Options.ShowPortraits,placement==null);
+            if (!PresentWindow(this,frame,Options.Opacity)) timer.Stop();
         }
 
-        public static Bitmap Render(IEnumerable<Visual> items, double time, bool effects, float scale, Size size, bool controls)
+        public static Bitmap Render(IEnumerable<Visual> items, double time, bool effects, float scale, Size size, bool controls,bool counts=true,bool portraits=true,bool legacyReset=true)
         {
             var b = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
             using var g = Graphics.FromImage(b);
@@ -130,8 +159,8 @@ sealed class OverlayV2 : IDisposable
             {
                 using var brush = new SolidBrush(Color.FromArgb(205, 12, 16, 24)); g.FillRectangle(brush, 0, 0, BaseWidth, 23);
                 DrawLabel(g, (effects ? "COUNTERS" : "INPUTS") + " · drag", 8, Color.Silver, new(9, 0, 146, 23),gameFont:false);
-                using(var button = new SolidBrush(Color.FromArgb(100,65,75,90))) g.FillRectangle(button,ResetButton);
-                DrawLabel(g, "/ key: reset positions", 8, Color.White, ResetButton,gameFont:false);
+                if(legacyReset){using(var button = new SolidBrush(Color.FromArgb(100,65,75,90))) g.FillRectangle(button,ResetButton);
+                DrawLabel(g, "/ key: reset positions", 8, Color.White, ResetButton,gameFont:false);}
                 DrawLabel(g, "×", 14, Color.White, new(BaseWidth-28, 0, 24, 23),gameFont:false);
             }
             var ordered=items.ToArray();
@@ -169,7 +198,7 @@ sealed class OverlayV2 : IDisposable
                     using var pen=new Pen(outline,1.6f);using var path=Theme.Round(r,10);g.DrawPath(pen,path);
                 }
                 var portrait = Portraits.For(v.Row.Agent);
-                if (portrait != null)
+                if (portraits && portrait != null)
                 {
                     using var attrs = new ImageAttributes(); attrs.SetColorMatrix(new ColorMatrix { Matrix33 = (float)opacity });
                     var clip = g.Save();
@@ -183,9 +212,11 @@ sealed class OverlayV2 : IDisposable
                 else if (effects && v.Row.Icon.Length > 0) DrawInput(g,v.Row.Icon,new(r.X+12,r.Y+7,44,44),Alpha(color,opacity));
                 if (!effects && v.Row.Icon.Length > 0) DrawInput(g,v.Row.Icon,new(r.X+68,r.Y+3,52,52),Alpha(color,opacity));
                 if (!effects && (v.Row.Held || v.Row.Icon == "Hold")) DrawLabel(g,"Hold",16.5f,Alpha(Color.FromArgb(243,232,70),opacity),new(r.X+294,r.Y,87,58),true);
-                string badge = effects && v.Row.Stacks.HasValue ? "×" + v.Row.Stacks : "";
+                string badge = counts && effects && v.Row.Stacks.HasValue ? "×" + v.Row.Stacks : "";
                 float textX = effects ? 66 : 130;
-                DrawLabel(g, v.Row.Label, 16.5f, Alpha(effects ? color : Color.White, opacity), new(r.X + textX, r.Y, effects ? 230 : ((v.Row.Held || v.Row.Icon=="Hold")?166:254), 58));
+                var labelBox=new RectangleF(r.X+textX,r.Y,effects?230:((v.Row.Held||v.Row.Icon=="Hold")?166:254),58);
+                if(effects)DrawCounterLabel(g,v.Row.Label,Alpha(color,opacity),labelBox);
+                else DrawLabel(g,v.Row.Label,16.5f,Alpha(Color.White,opacity),labelBox);
                 DrawLabel(g, badge, 20f + pulse*3, Alpha(color, opacity), new(r.X + 304, r.Y, 70, 58), true);
             }
             return b;
@@ -206,6 +237,20 @@ sealed class OverlayV2 : IDisposable
                 _=>Color.FromArgb(108,202,255) };
         }
         static Color Alpha(Color c, double a) => Color.FromArgb((int)Math.Clamp(a * 255, 0, 255), c);
+        static void DrawCounterLabel(Graphics g,string text,Color color,RectangleF box)
+        {
+            using var font=new Font(OverlayFont.Family,22,FontStyle.Regular,GraphicsUnit.Pixel);
+            float Width(string s)=>g.MeasureString(s.ToUpperInvariant(),font,PointF.Empty,StringFormat.GenericTypographic).Width;
+            if(Width(text)<=box.Width-4){DrawLabel(g,text,16.5f,color,box);return;}
+            int cut=-1;float best=float.MaxValue;
+            for(int i=1;i<text.Length-1;i++)if(char.IsWhiteSpace(text[i])){
+                float width=Math.Max(Width(text[..i]),Width(text[(i+1)..]));if(width<best){best=width;cut=i;}
+            }
+            if(cut<0){DrawLabel(g,text,11.5f,color,box);return;}
+            float size=Math.Clamp(16.5f*(box.Width-4)/best,11.5f,16.5f);
+            DrawLabel(g,text[..cut],size,color,new(box.X,box.Y,box.Width,box.Height/2));
+            DrawLabel(g,text[(cut+1)..],size,color,new(box.X,box.Y+box.Height/2,box.Width,box.Height/2));
+        }
         static void DrawInput(Graphics g, string kind, RectangleF box, Color color)
         {
             var image = HudIcons.For(kind);
@@ -280,13 +325,15 @@ sealed class OverlayV2 : IDisposable
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (!dragging) hover = false; }
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left && ResetButton.Contains(e.X / HudScale, e.Y / HudScale))
+            if(Options.Locked||Options.ClickThrough)return;
+            if (placement==null && e.Button == MouseButtons.Left && ResetButton.Contains(e.X / HudScale, e.Y / HudScale))
             { dragging=false; Capture=false; ResetRequested?.Invoke(); return; }
-            if (e.Button == MouseButtons.Right || e.Y < 24 * HudScale && e.X > (BaseWidth-30) * HudScale) { Close(); return; }
+            if (e.Button == MouseButtons.Right || e.Y < 24 * HudScale && e.X > (BaseWidth-30) * HudScale) { if(placement!=null){Options.Enabled=false;placement.Save();}else Close();return; }
             if (e.Button == MouseButtons.Left) { dragging = true; drag = e.Location; Capture = true; }
         }
-        protected override void OnMouseMove(MouseEventArgs e) { if (dragging) Location = new(Location.X + e.X - drag.X, Location.Y + e.Y - drag.Y); }
-        protected override void OnMouseUp(MouseEventArgs e) { dragging = false; Capture = false; }
+        protected override void OnMouseMove(MouseEventArgs e) { if (dragging) {var point=new Point(Location.X+e.X-drag.X,Location.Y+e.Y-drag.Y);if(placement!=null)placement.Drag(point);else Location=point;} }
+        protected override void OnMouseUp(MouseEventArgs e) {bool save=dragging;dragging=false;Capture=false;if(save)placement?.Save();}
+        protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture&&dragging){dragging=false;placement?.Save();}base.OnMouseCaptureChanged(e);}
 
         [StructLayout(LayoutKind.Sequential)] struct P { public int X, Y; public P(int x, int y) { X = x; Y = y; } }
         [StructLayout(LayoutKind.Sequential)] struct SZ { public int W, H; public SZ(int w, int h) { W = w; H = h; } }
@@ -302,13 +349,13 @@ sealed class OverlayV2 : IDisposable
         [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
         [DllImport("user32.dll", SetLastError = true)] static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr screen, ref P dst, ref SZ size, IntPtr source, ref P origin, int key, ref Blend blend, int flags);
         bool Present(Bitmap b)=>PresentWindow(this,b);
-        internal static bool PresentWindow(Form window,Bitmap b)
+        internal static bool PresentWindow(Form window,Bitmap b,double opacity=1)
         {
             var screen = GetDC(IntPtr.Zero); var mem = CreateCompatibleDC(screen); var bitmap = b.GetHbitmap(Color.FromArgb(0)); var old = SelectObject(mem, bitmap);
             try
             {
                 var dst = new P(window.Left, window.Top); var origin = new P(0, 0); var sz = new SZ(b.Width, b.Height);
-                var blend = new Blend { Alpha = 255, Format = 1 };
+                var blend = new Blend { Alpha = (byte)Math.Clamp((int)(255*opacity),0,255), Format = 1 };
                 return UpdateLayeredWindow(window.Handle, screen, ref dst, ref sz, mem, ref origin, 0, ref blend, 2);
             }
             finally { SelectObject(mem, old); DeleteObject(bitmap); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen); }

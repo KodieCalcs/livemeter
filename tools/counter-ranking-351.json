@@ -1,0 +1,4851 @@
+{
+  "source": "https://zzz.analytics.moe/api/runs?v=d4c08fb6ec536d3c",
+  "client": "CNBetaWin3.5.1",
+  "note": "Current matching beta runs are tagged archived by the site; exact 3.5.1 only. Top3 by score per exact team, >=5% total team damage, max3 per agent. Unknown1671013 not guessed. Hughie EX variants remain combined.",
+  "source_sha256": "e87900616bd09027e5183200d039f2f8b909c45fa43202154da772fa6e2a2c33",
+  "wiki_sources": [
+    {
+      "id": 1671,
+      "url": "https://zzz.analytics.moe/data/wiki/agents/1671.json?v=38",
+      "sha256": "09cb92b2849f53f4656919ec6b2e186b174f02762dff87e597eb65245001dafe"
+    },
+    {
+      "id": 1691,
+      "url": "https://zzz.analytics.moe/data/wiki/agents/1691.json?v=38",
+      "sha256": "ed93fae2db6c5f1769278e789fb273d15bdde81b99f074268456223e1d6c318f"
+    }
+  ],
+  "teams": [
+    {
+      "team": "1061,1481,1671",
+      "runs": [
+        "run_1796627524323_xegykwg"
+      ],
+      "totalTeamDamage": 63878639.0,
+      "agents": [
+        {
+          "agent": 1061,
+          "ranking": [
+            {
+              "key": "1061:Ultimate: Very, Very Sorry!",
+              "name": "Ultimate: Very, Very Sorry!",
+              "ids": [
+                1061018
+              ],
+              "teamShare": 37.32975901380742
+            },
+            {
+              "key": "1061:EX Special Attack: Skirt Alert",
+              "name": "EX Special Attack: Skirt Alert",
+              "ids": [
+                1061011,
+                1061012,
+                1061013
+              ],
+              "teamShare": 15.674297631795191
+            },
+            {
+              "key": "1061:Chain Attack: Sorry...",
+              "name": "Chain Attack: Sorry...",
+              "ids": [
+                1061017
+              ],
+              "teamShare": 5.566688732989443
+            },
+            {
+              "key": "1061:custom:Basic Attack: Wipeout",
+              "name": "Basic Attack: Wipeout",
+              "ids": [
+                1061001,
+                1061002,
+                1061003,
+                1061004,
+                1061006
+              ],
+              "teamShare": 2.911569546746292
+            },
+            {
+              "key": "1061:custom:Quick Assist: Emergency Measures",
+              "name": "Quick Assist: Emergency Measures",
+              "ids": [
+                1061019,
+                1061020
+              ],
+              "teamShare": 1.965102919616055
+            },
+            {
+              "key": "1061:custom:Assist Follow-Up: Quick Sweep",
+              "name": "Assist Follow-Up: Quick Sweep",
+              "ids": [
+                1061024
+              ],
+              "teamShare": 1.8867684391334638
+            },
+            {
+              "key": "1061:custom:Dodge Counter: Nope!",
+              "name": "Dodge Counter: Nope!",
+              "ids": [
+                1061015,
+                1061016
+              ],
+              "teamShare": 0.4822691980021678
+            },
+            {
+              "key": "1061:custom:Dash Attack: Oopsy-Daisy!",
+              "name": "Dash Attack: Oopsy-Daisy!",
+              "ids": [
+                1061014
+              ],
+              "teamShare": 0.1202702518442824
+            },
+            {
+              "key": "1061:custom:Special Attack: Clean Sweep",
+              "name": "Special Attack: Clean Sweep",
+              "ids": [
+                1061008,
+                1061009,
+                1061010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1061:custom:Defensive Assist: P-Please Allow Me!",
+              "name": "Defensive Assist: P-Please Allow Me!",
+              "ids": [
+                1061021,
+                1061022,
+                1061023
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1061:Ultimate: Very, Very Sorry!",
+            "1061:EX Special Attack: Skirt Alert",
+            "1061:Chain Attack: Sorry..."
+          ],
+          "unidentifiedSkillShares": {
+            "1061005": 0.02083951726022215
+          }
+        },
+        {
+          "agent": 1481,
+          "ranking": [
+            {
+              "key": "1481:EX Special Attack: Rock",
+              "name": "EX Special Attack: Rock",
+              "ids": [
+                1481011
+              ],
+              "teamShare": 3.9462409335302215
+            },
+            {
+              "key": "1481:custom:EX Special Attack: Paper!",
+              "name": "EX Special Attack: Paper!",
+              "ids": [
+                1481013
+              ],
+              "teamShare": 2.423544120907147
+            },
+            {
+              "key": "1481:custom:EX Special Attack: Scissors",
+              "name": "EX Special Attack: Scissors",
+              "ids": [
+                1481012
+              ],
+              "teamShare": 2.321533494162266
+            },
+            {
+              "key": "1481:custom:EX Special Attack: Get Lost!",
+              "name": "EX Special Attack: Get Lost!",
+              "ids": [
+                1481009
+              ],
+              "teamShare": 2.183894368820225
+            },
+            {
+              "key": "1481:custom:Ultimate: Service Stopped for Number Dialed",
+              "name": "Ultimate: Service Stopped for Number Dialed",
+              "ids": [
+                1481017
+              ],
+              "teamShare": 1.818393469528992
+            },
+            {
+              "key": "1481:custom:Assist Follow-Up: Back-to-Back Calls",
+              "name": "Assist Follow-Up: Back-to-Back Calls",
+              "ids": [
+                1481022
+              ],
+              "teamShare": 0.790716596200492
+            },
+            {
+              "key": "1481:custom:Basic Attack: Happy to Be of Service",
+              "name": "Basic Attack: Happy to Be of Service",
+              "ids": [
+                1481001,
+                1481002,
+                1481003,
+                1481004
+              ],
+              "teamShare": 0.2800310131842352
+            },
+            {
+              "key": "1481:custom:Basic Attack: Rock, Paper, Scissors",
+              "name": "Basic Attack: Rock, Paper, Scissors",
+              "ids": [
+                1481005,
+                1481006,
+                1481007,
+                1481008
+              ],
+              "teamShare": 0.19943129971820467
+            },
+            {
+              "key": "1481:custom:Special Attack: Welcome Gesture",
+              "name": "Special Attack: Welcome Gesture",
+              "ids": [
+                1481010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Dash Attack: Sudden Call",
+              "name": "Dash Attack: Sudden Call",
+              "ids": [
+                1481014
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Dodge Counter: Number Unavailable",
+              "name": "Dodge Counter: Number Unavailable",
+              "ids": [
+                1481015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Chain Attack: Welcome Mat",
+              "name": "Chain Attack: Welcome Mat",
+              "ids": [
+                1481016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Quick Assist: Forward Call",
+              "name": "Quick Assist: Forward Call",
+              "ids": [
+                1481018
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Defensive Assist: Decline Call",
+              "name": "Defensive Assist: Decline Call",
+              "ids": [
+                1481019,
+                1481020,
+                1481021
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1671,
+          "ranking": [
+            {
+              "key": "1671:Synergy Basic Attack",
+              "name": "Synergy Basic Attack",
+              "ids": [
+                1671006,
+                1671007,
+                1671008,
+                1671009,
+                1671025
+              ],
+              "teamShare": 5.5118895066001645
+            },
+            {
+              "key": "1671:EX Special Attack 02",
+              "name": "EX Special Attack 02",
+              "ids": [
+                1671012
+              ],
+              "teamShare": 2.068785466766128
+            },
+            {
+              "key": "1671:Follow-Up EX Special Attack",
+              "name": "Follow-Up EX Special Attack",
+              "ids": [
+                1671014
+              ],
+              "teamShare": 2.031369203091506
+            },
+            {
+              "key": "1671:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1671018
+              ],
+              "teamShare": 1.1464583645872606
+            },
+            {
+              "key": "1671:EX Special Attack 01",
+              "name": "EX Special Attack 01",
+              "ids": [
+                1671011
+              ],
+              "teamShare": 0.9086323833543165
+            },
+            {
+              "key": "1671:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1671017
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1671001,
+                1671002,
+                1671003,
+                1671004,
+                1671005
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Special Attack",
+              "name": "Special Attack",
+              "ids": [
+                1671010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1671015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1671016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1671019
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1671020,
+                1671021,
+                1671022
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1671023
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1671:Synergy Basic Attack"
+          ],
+          "unidentifiedSkillShares": {
+            "1671013": 5.163222090564578
+          }
+        }
+      ]
+    },
+    {
+      "team": "1141,1451,1691",
+      "runs": [
+        "run_1796580044239_nwgbadi"
+      ],
+      "totalTeamDamage": 90356366.0,
+      "agents": [
+        {
+          "agent": 1141,
+          "ranking": [
+            {
+              "key": "1141:custom:Assist Follow-Up: Vengeful Counterattack - Glacial Waltz",
+              "name": "Assist Follow-Up: Vengeful Counterattack - Glacial Waltz",
+              "ids": [
+                1141027
+              ],
+              "teamShare": 0.5123180806098377
+            },
+            {
+              "key": "1141:custom:Ultimate: Mission Complete",
+              "name": "Ultimate: Mission Complete",
+              "ids": [
+                1141021
+              ],
+              "teamShare": 0.47196231862622723
+            },
+            {
+              "key": "1141:custom:EX Special Attack: Thrill of the Hunt",
+              "name": "EX Special Attack: Thrill of the Hunt",
+              "ids": [
+                1141015,
+                1141016,
+                1141017
+              ],
+              "teamShare": 0.4339948775717696
+            },
+            {
+              "key": "1141:custom:Basic Attack: Moon Hunter",
+              "name": "Basic Attack: Moon Hunter",
+              "ids": [
+                1141001,
+                1141002,
+                1141003,
+                1141004,
+                1141005,
+                1141006,
+                1141007,
+                1141008,
+                1141009,
+                1141010,
+                1141011
+              ],
+              "teamShare": 0.3880811231385733
+            },
+            {
+              "key": "1141:custom:Dodge Counter: Etiquette Manual",
+              "name": "Dodge Counter: Etiquette Manual",
+              "ids": [
+                1141019
+              ],
+              "teamShare": 0.18165626537038906
+            },
+            {
+              "key": "1141:custom:Dash Attack: Keep it Clean",
+              "name": "Dash Attack: Keep it Clean",
+              "ids": [
+                1141018
+              ],
+              "teamShare": 0.005925426438686124
+            },
+            {
+              "key": "1141:custom:Special Attack: Time to Hunt",
+              "name": "Special Attack: Time to Hunt",
+              "ids": [
+                1141012,
+                1141013,
+                1141014
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1141:custom:Chain Attack: As You Wish",
+              "name": "Chain Attack: As You Wish",
+              "ids": [
+                1141020
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1141:custom:Quick Assist: Wolf Pack",
+              "name": "Quick Assist: Wolf Pack",
+              "ids": [
+                1141022
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1141:custom:Defensive Assist: Disrupted Hunt",
+              "name": "Defensive Assist: Disrupted Hunt",
+              "ids": [
+                1141023,
+                1141024,
+                1141025
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1141:custom:Assist Follow-Up: Vengeful Counterattack",
+              "name": "Assist Follow-Up: Vengeful Counterattack",
+              "ids": [
+                1141026
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1451,
+          "ranking": [
+            {
+              "key": "1451:custom:EX Special Attack: Symphony of the Reaper - Daybreak",
+              "name": "EX Special Attack: Symphony of the Reaper - Daybreak",
+              "ids": [
+                1451011
+              ],
+              "teamShare": 0.6593802145606431
+            },
+            {
+              "key": "1451:custom:Ultimate: Charge, Great Armor!",
+              "name": "Ultimate: Charge, Great Armor!",
+              "ids": [
+                1451017,
+                1451024
+              ],
+              "teamShare": 0.5154069609218237
+            },
+            {
+              "key": "1451:custom:Basic Attack: Orbital Combo",
+              "name": "Basic Attack: Orbital Combo",
+              "ids": [
+                1451001,
+                1451002,
+                1451003,
+                1451004,
+                1451005,
+                1451006,
+                1451007
+              ],
+              "teamShare": 0.5092601887065711
+            },
+            {
+              "key": "1451:custom:Special Attack: Symphony of the Reaper - Storm",
+              "name": "Special Attack: Symphony of the Reaper - Storm",
+              "ids": [
+                1451008,
+                1451009,
+                1451010
+              ],
+              "teamShare": 0.3648420300568529
+            },
+            {
+              "key": "1451:custom:Quick Assist: Crushing Mist",
+              "name": "Quick Assist: Crushing Mist",
+              "ids": [
+                1451015,
+                1451018,
+                1451023
+              ],
+              "teamShare": 0.22794077397933424
+            },
+            {
+              "key": "1451:custom:Dash Attack: Refraction",
+              "name": "Dash Attack: Refraction",
+              "ids": [
+                1451012
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1451:custom:Dodge Counter: Stardust Echo",
+              "name": "Dodge Counter: Stardust Echo",
+              "ids": [
+                1451013,
+                1451014
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1451:custom:Chain Attack: Stage of Brilliance",
+              "name": "Chain Attack: Stage of Brilliance",
+              "ids": [
+                1451016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1451:custom:Defensive Assist: Voice of Illusory Dreams",
+              "name": "Defensive Assist: Voice of Illusory Dreams",
+              "ids": [
+                1451019,
+                1451020,
+                1451021
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1451:custom:Assist Follow-Up: Harmony of Painted Dreams",
+              "name": "Assist Follow-Up: Harmony of Painted Dreams",
+              "ids": [
+                1451022
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1691,
+          "ranking": [
+            {
+              "key": "1691:EX Special Attack",
+              "name": "EX Special Attack",
+              "ids": [
+                1691004,
+                1691005,
+                1691006,
+                1691007,
+                1691008,
+                1691012,
+                1691013,
+                1691025
+              ],
+              "teamShare": 60.217883264583705
+            },
+            {
+              "key": "1691:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1691016
+              ],
+              "teamShare": 21.18658689748545
+            },
+            {
+              "key": "1691:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1691017
+              ],
+              "teamShare": 11.965846435214095
+            },
+            {
+              "key": "1691:custom:Entry Skill",
+              "name": "Entry Skill",
+              "ids": [
+                1691024
+              ],
+              "teamShare": 1.1988972641949767
+            },
+            {
+              "key": "1691:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1691001,
+                1691002,
+                1691003
+              ],
+              "teamShare": 0.15977291517013864
+            },
+            {
+              "key": "1691:custom:Special Attack: Ground",
+              "name": "Special Attack: Ground",
+              "ids": [
+                1691009
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Special Attack: Aerial",
+              "name": "Special Attack: Aerial",
+              "ids": [
+                1691010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1691014,
+                1691023
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1691015,
+                1691026
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1691018
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1691019,
+                1691020,
+                1691021
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1691022
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1691:EX Special Attack",
+            "1691:Chain Attack",
+            "1691:Ultimate"
+          ],
+          "unidentifiedSkillShares": {}
+        }
+      ]
+    },
+    {
+      "team": "1191,1481,1671",
+      "runs": [
+        "run_1796645462407_h0p943x",
+        "run_1796550816978_jcrw9oi"
+      ],
+      "totalTeamDamage": 150945169.0,
+      "agents": [
+        {
+          "agent": 1191,
+          "ranking": [
+            {
+              "key": "1191:Ultimate: Endless Winter",
+              "name": "Ultimate: Endless Winter",
+              "ids": [
+                1191017
+              ],
+              "teamShare": 37.05111953599522
+            },
+            {
+              "key": "1191:Basic Attack: Flash Freeze Trimming",
+              "name": "Basic Attack: Flash Freeze Trimming",
+              "ids": [
+                1191004,
+                1191005,
+                1191006
+              ],
+              "teamShare": 7.893994275497482
+            },
+            {
+              "key": "1191:Chain Attack: Avalanche",
+              "name": "Chain Attack: Avalanche",
+              "ids": [
+                1191016
+              ],
+              "teamShare": 6.678387964837748
+            },
+            {
+              "key": "1191:custom:Basic Attack: Icy Blade",
+              "name": "Basic Attack: Icy Blade",
+              "ids": [
+                1191027,
+                1191028
+              ],
+              "teamShare": 5.859673455332644
+            },
+            {
+              "key": "1191:custom:EX Special Attack: Tail Swipe",
+              "name": "EX Special Attack: Tail Swipe",
+              "ids": [
+                1191011
+              ],
+              "teamShare": 4.373724607244635
+            },
+            {
+              "key": "1191:custom:EX Special Attack: Sharknami",
+              "name": "EX Special Attack: Sharknami",
+              "ids": [
+                1191012
+              ],
+              "teamShare": 3.702192019143057
+            },
+            {
+              "key": "1191:custom:Basic Attack: Glacial Blade Wave",
+              "name": "Basic Attack: Glacial Blade Wave",
+              "ids": [
+                1191029,
+                1191030
+              ],
+              "teamShare": 3.426458782526521
+            },
+            {
+              "key": "1191:custom:Assist Follow-Up: Shark Cruiser",
+              "name": "Assist Follow-Up: Shark Cruiser",
+              "ids": [
+                1191022
+              ],
+              "teamShare": 1.915174906988908
+            },
+            {
+              "key": "1191:custom:Dash Attack: Arctic Ambush",
+              "name": "Dash Attack: Arctic Ambush",
+              "ids": [
+                1191007,
+                1191008,
+                1191009
+              ],
+              "teamShare": 1.8074728844087748
+            },
+            {
+              "key": "1191:custom:Basic Attack: Saw Teeth Trimming",
+              "name": "Basic Attack: Saw Teeth Trimming",
+              "ids": [
+                1191001,
+                1191002,
+                1191003
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1191:custom:Special Attack: Drift",
+              "name": "Special Attack: Drift",
+              "ids": [
+                1191010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1191:custom:Dash Attack: Monstrous Wave",
+              "name": "Dash Attack: Monstrous Wave",
+              "ids": [
+                1191013
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1191:custom:Dash Attack: Cold Snap",
+              "name": "Dash Attack: Cold Snap",
+              "ids": [
+                1191014
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1191:custom:Dodge Counter: Reef Rock",
+              "name": "Dodge Counter: Reef Rock",
+              "ids": [
+                1191015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1191:custom:Quick Assist: Shark Sentinel",
+              "name": "Quick Assist: Shark Sentinel",
+              "ids": [
+                1191018
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1191:custom:Defensive Assist: Wavefront Impact",
+              "name": "Defensive Assist: Wavefront Impact",
+              "ids": [
+                1191019,
+                1191020,
+                1191021
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1191:Ultimate: Endless Winter",
+            "1191:Basic Attack: Flash Freeze Trimming",
+            "1191:Chain Attack: Avalanche"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1481,
+          "ranking": [
+            {
+              "key": "1481:custom:EX Special Attack: Scissors",
+              "name": "EX Special Attack: Scissors",
+              "ids": [
+                1481012
+              ],
+              "teamShare": 2.846195097505903
+            },
+            {
+              "key": "1481:EX Special Attack: Rock",
+              "name": "EX Special Attack: Rock",
+              "ids": [
+                1481011
+              ],
+              "teamShare": 2.4249427949562268
+            },
+            {
+              "key": "1481:custom:EX Special Attack: Paper!",
+              "name": "EX Special Attack: Paper!",
+              "ids": [
+                1481013
+              ],
+              "teamShare": 1.8173228187249904
+            },
+            {
+              "key": "1481:custom:EX Special Attack: Get Lost!",
+              "name": "EX Special Attack: Get Lost!",
+              "ids": [
+                1481009
+              ],
+              "teamShare": 1.4168886716738844
+            },
+            {
+              "key": "1481:custom:Ultimate: Service Stopped for Number Dialed",
+              "name": "Ultimate: Service Stopped for Number Dialed",
+              "ids": [
+                1481017
+              ],
+              "teamShare": 1.179004278036881
+            },
+            {
+              "key": "1481:custom:Assist Follow-Up: Back-to-Back Calls",
+              "name": "Assist Follow-Up: Back-to-Back Calls",
+              "ids": [
+                1481022
+              ],
+              "teamShare": 0.5336222453068372
+            },
+            {
+              "key": "1481:custom:Dodge Counter: Number Unavailable",
+              "name": "Dodge Counter: Number Unavailable",
+              "ids": [
+                1481015
+              ],
+              "teamShare": 0.2269592344489011
+            },
+            {
+              "key": "1481:custom:Basic Attack: Rock, Paper, Scissors",
+              "name": "Basic Attack: Rock, Paper, Scissors",
+              "ids": [
+                1481005,
+                1481006,
+                1481007,
+                1481008
+              ],
+              "teamShare": 0.1738750579026481
+            },
+            {
+              "key": "1481:custom:Basic Attack: Happy to Be of Service",
+              "name": "Basic Attack: Happy to Be of Service",
+              "ids": [
+                1481001,
+                1481002,
+                1481003,
+                1481004
+              ],
+              "teamShare": 0.08432929708402923
+            },
+            {
+              "key": "1481:custom:Special Attack: Welcome Gesture",
+              "name": "Special Attack: Welcome Gesture",
+              "ids": [
+                1481010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Dash Attack: Sudden Call",
+              "name": "Dash Attack: Sudden Call",
+              "ids": [
+                1481014
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Chain Attack: Welcome Mat",
+              "name": "Chain Attack: Welcome Mat",
+              "ids": [
+                1481016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Quick Assist: Forward Call",
+              "name": "Quick Assist: Forward Call",
+              "ids": [
+                1481018
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Defensive Assist: Decline Call",
+              "name": "Defensive Assist: Decline Call",
+              "ids": [
+                1481019,
+                1481020,
+                1481021
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1671,
+          "ranking": [
+            {
+              "key": "1671:Synergy Basic Attack",
+              "name": "Synergy Basic Attack",
+              "ids": [
+                1671006,
+                1671007,
+                1671008,
+                1671009,
+                1671025
+              ],
+              "teamShare": 3.685261367987206
+            },
+            {
+              "key": "1671:EX Special Attack 02",
+              "name": "EX Special Attack 02",
+              "ids": [
+                1671012
+              ],
+              "teamShare": 1.9306089882214117
+            },
+            {
+              "key": "1671:Follow-Up EX Special Attack",
+              "name": "Follow-Up EX Special Attack",
+              "ids": [
+                1671014
+              ],
+              "teamShare": 1.804283646865174
+            },
+            {
+              "key": "1671:EX Special Attack 01",
+              "name": "EX Special Attack 01",
+              "ids": [
+                1671011
+              ],
+              "teamShare": 0.6482810986816013
+            },
+            {
+              "key": "1671:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1671018
+              ],
+              "teamShare": 0.5977826292671877
+            },
+            {
+              "key": "1671:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1671017
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1671001,
+                1671002,
+                1671003,
+                1671004,
+                1671005
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Special Attack",
+              "name": "Special Attack",
+              "ids": [
+                1671010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1671015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1671016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1671019
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1671020,
+                1671021,
+                1671022
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1671023
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {
+            "1671013": 4.450932112971433
+          }
+        }
+      ]
+    },
+    {
+      "team": "1391,1481,1691",
+      "runs": [
+        "run_1796578011300_970rab5"
+      ],
+      "totalTeamDamage": 96049371.0,
+      "agents": [
+        {
+          "agent": 1391,
+          "ranking": [
+            {
+              "key": "1391:custom:Chain Attack: Suppressing Tiger Cauldron",
+              "name": "Chain Attack: Suppressing Tiger Cauldron",
+              "ids": [
+                1391013
+              ],
+              "teamShare": 3.81529723916672
+            },
+            {
+              "key": "1391:custom:Ultimate: Tiger Seven Forms - Raging Tiger Explosion",
+              "name": "Ultimate: Tiger Seven Forms - Raging Tiger Explosion",
+              "ids": [
+                1391014
+              ],
+              "teamShare": 1.1267767698343387
+            },
+            {
+              "key": "1391:custom:Dash Attack: Tiger Seven Forms - Mountain King's Game - Momentum",
+              "name": "Dash Attack: Tiger Seven Forms - Mountain King's Game - Momentum",
+              "ids": [
+                1391010
+              ],
+              "teamShare": 0.4244671211849998
+            },
+            {
+              "key": "1391:custom:EX Special Attack: Tiger Seven Forms Alt - Mountain-Descending Savage Tiger",
+              "name": "EX Special Attack: Tiger Seven Forms Alt - Mountain-Descending Savage Tiger",
+              "ids": [
+                1391007
+              ],
+              "teamShare": 0.3471381400300893
+            },
+            {
+              "key": "1391:custom:Basic Attack: Hu Wei",
+              "name": "Basic Attack: Hu Wei",
+              "ids": [
+                1391005
+              ],
+              "teamShare": 0.27108142124116563
+            },
+            {
+              "key": "1391:custom:Dash Attack: Tiger Seven Forms - Mountain King's Game - Hu Wei",
+              "name": "Dash Attack: Tiger Seven Forms - Mountain King's Game - Hu Wei",
+              "ids": [
+                1391022
+              ],
+              "teamShare": 0.07437737411107044
+            },
+            {
+              "key": "1391:custom:Assist Follow-Up: Feral Blazing Maw",
+              "name": "Assist Follow-Up: Feral Blazing Maw",
+              "ids": [
+                1391019
+              ],
+              "teamShare": 0.027455671729490035
+            },
+            {
+              "key": "1391:custom:Dodge Counter: Tiger Seven Forms - Reignited Mountain",
+              "name": "Dodge Counter: Tiger Seven Forms - Reignited Mountain",
+              "ids": [
+                1391011
+              ],
+              "teamShare": 0.023911661014417263
+            },
+            {
+              "key": "1391:custom:Basic Attack: Tiger Seven Forms - Flaming Claw",
+              "name": "Basic Attack: Tiger Seven Forms - Flaming Claw",
+              "ids": [
+                1391001,
+                1391002,
+                1391003,
+                1391004
+              ],
+              "teamShare": 0.02101002826973224
+            },
+            {
+              "key": "1391:custom:Special Attack: Tiger Seven Forms - Mountain-Descending Tiger",
+              "name": "Special Attack: Tiger Seven Forms - Mountain-Descending Tiger",
+              "ids": [
+                1391006
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1391:custom:Dash Attack: Tiger Seven Forms - Tiger Charge",
+              "name": "Dash Attack: Tiger Seven Forms - Tiger Charge",
+              "ids": [
+                1391008
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1391:custom:Dash Attack: Tiger Seven Forms - Mountain King's Game",
+              "name": "Dash Attack: Tiger Seven Forms - Mountain King's Game",
+              "ids": [
+                1391009
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1391:custom:Chain Attack: Tiger Cauldron Collapse",
+              "name": "Chain Attack: Tiger Cauldron Collapse",
+              "ids": [
+                1391012
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1391:custom:Quick Assist: Decisive Stomp",
+              "name": "Quick Assist: Decisive Stomp",
+              "ids": [
+                1391015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1391:custom:Defensive Assist: Steadfast Crouching Tiger",
+              "name": "Defensive Assist: Steadfast Crouching Tiger",
+              "ids": [
+                1391016,
+                1391017,
+                1391018
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1481,
+          "ranking": [
+            {
+              "key": "1481:custom:EX Special Attack: Scissors",
+              "name": "EX Special Attack: Scissors",
+              "ids": [
+                1481012
+              ],
+              "teamShare": 1.2163255082638698
+            },
+            {
+              "key": "1481:EX Special Attack: Rock",
+              "name": "EX Special Attack: Rock",
+              "ids": [
+                1481011
+              ],
+              "teamShare": 1.1266435050365922
+            },
+            {
+              "key": "1481:custom:EX Special Attack: Get Lost!",
+              "name": "EX Special Attack: Get Lost!",
+              "ids": [
+                1481009
+              ],
+              "teamShare": 1.024382554259517
+            },
+            {
+              "key": "1481:custom:EX Special Attack: Paper!",
+              "name": "EX Special Attack: Paper!",
+              "ids": [
+                1481013
+              ],
+              "teamShare": 0.7679654664266359
+            },
+            {
+              "key": "1481:custom:Ultimate: Service Stopped for Number Dialed",
+              "name": "Ultimate: Service Stopped for Number Dialed",
+              "ids": [
+                1481017
+              ],
+              "teamShare": 0.5154671965524896
+            },
+            {
+              "key": "1481:custom:Basic Attack: Rock, Paper, Scissors",
+              "name": "Basic Attack: Rock, Paper, Scissors",
+              "ids": [
+                1481005,
+                1481006,
+                1481007,
+                1481008
+              ],
+              "teamShare": 0.06595670470345923
+            },
+            {
+              "key": "1481:custom:Basic Attack: Happy to Be of Service",
+              "name": "Basic Attack: Happy to Be of Service",
+              "ids": [
+                1481001,
+                1481002,
+                1481003,
+                1481004
+              ],
+              "teamShare": 0.050790546041160435
+            },
+            {
+              "key": "1481:custom:Assist Follow-Up: Back-to-Back Calls",
+              "name": "Assist Follow-Up: Back-to-Back Calls",
+              "ids": [
+                1481022
+              ],
+              "teamShare": 0.03304550531621909
+            },
+            {
+              "key": "1481:custom:Special Attack: Welcome Gesture",
+              "name": "Special Attack: Welcome Gesture",
+              "ids": [
+                1481010
+              ],
+              "teamShare": 0.0311277415861474
+            },
+            {
+              "key": "1481:custom:Dash Attack: Sudden Call",
+              "name": "Dash Attack: Sudden Call",
+              "ids": [
+                1481014
+              ],
+              "teamShare": 0.003558586552326303
+            },
+            {
+              "key": "1481:custom:Dodge Counter: Number Unavailable",
+              "name": "Dodge Counter: Number Unavailable",
+              "ids": [
+                1481015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Chain Attack: Welcome Mat",
+              "name": "Chain Attack: Welcome Mat",
+              "ids": [
+                1481016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Quick Assist: Forward Call",
+              "name": "Quick Assist: Forward Call",
+              "ids": [
+                1481018
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Defensive Assist: Decline Call",
+              "name": "Defensive Assist: Decline Call",
+              "ids": [
+                1481019,
+                1481020,
+                1481021
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1691,
+          "ranking": [
+            {
+              "key": "1691:EX Special Attack",
+              "name": "EX Special Attack",
+              "ids": [
+                1691004,
+                1691005,
+                1691006,
+                1691007,
+                1691008,
+                1691012,
+                1691013,
+                1691025
+              ],
+              "teamShare": 43.59811372424292
+            },
+            {
+              "key": "1691:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1691017
+              ],
+              "teamShare": 32.274887047412314
+            },
+            {
+              "key": "1691:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1691016
+              ],
+              "teamShare": 9.398561287819366
+            },
+            {
+              "key": "1691:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1691022
+              ],
+              "teamShare": 0.954090579104365
+            },
+            {
+              "key": "1691:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1691001,
+                1691002,
+                1691003
+              ],
+              "teamShare": 0.5201418757859434
+            },
+            {
+              "key": "1691:custom:Entry Skill",
+              "name": "Entry Skill",
+              "ids": [
+                1691024
+              ],
+              "teamShare": 0.3441438466057211
+            },
+            {
+              "key": "1691:custom:Special Attack: Ground",
+              "name": "Special Attack: Ground",
+              "ids": [
+                1691009
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Special Attack: Aerial",
+              "name": "Special Attack: Aerial",
+              "ids": [
+                1691010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1691014,
+                1691023
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1691015,
+                1691026
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1691018
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1691019,
+                1691020,
+                1691021
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1691:EX Special Attack",
+            "1691:Ultimate",
+            "1691:Chain Attack"
+          ],
+          "unidentifiedSkillShares": {}
+        }
+      ]
+    },
+    {
+      "team": "1431,1481,1671",
+      "runs": [
+        "run_1796565530442_elvhsx8"
+      ],
+      "totalTeamDamage": 112146250.0,
+      "agents": [
+        {
+          "agent": 1431,
+          "ranking": [
+            {
+              "key": "1431:Basic Attack: Enlightened Mind - Sunderlight Annihilation",
+              "name": "Basic Attack: Enlightened Mind - Sunderlight Annihilation",
+              "ids": [
+                1431012,
+                1431013
+              ],
+              "teamShare": 20.190705440440496
+            },
+            {
+              "key": "1431:Ultimate: Chasing Storms",
+              "name": "Ultimate: Chasing Storms",
+              "ids": [
+                1431025
+              ],
+              "teamShare": 14.305047203985865
+            },
+            {
+              "key": "1431:Basic Attack: Enlightened Mind - Sunderlight Maximum",
+              "name": "Basic Attack: Enlightened Mind - Sunderlight Maximum",
+              "ids": [
+                1431009
+              ],
+              "teamShare": 12.36185784188058
+            },
+            {
+              "key": "1431:Ultimate: Cleaving Heavens",
+              "name": "Ultimate: Cleaving Heavens",
+              "ids": [
+                1431027
+              ],
+              "teamShare": 10.743219679659372
+            },
+            {
+              "key": "1431:EX Special Attack: Enlightened Mind - Return to Dust",
+              "name": "EX Special Attack: Enlightened Mind - Return to Dust",
+              "ids": [
+                1431019
+              ],
+              "teamShare": 7.939536096837835
+            },
+            {
+              "key": "1431:custom:Chain Attack: Enlightened Mind - Lure Thunder",
+              "name": "Chain Attack: Enlightened Mind - Lure Thunder",
+              "ids": [
+                1431026
+              ],
+              "teamShare": 6.171032022916504
+            },
+            {
+              "key": "1431:custom:EX Special Attack: Gale Suppression",
+              "name": "EX Special Attack: Gale Suppression",
+              "ids": [
+                1431016
+              ],
+              "teamShare": 4.561500718927293
+            },
+            {
+              "key": "1431:EX Special Attack: Enlightened Mind - Soaring Light",
+              "name": "EX Special Attack: Enlightened Mind - Soaring Light",
+              "ids": [
+                1431018
+              ],
+              "teamShare": 3.2597558991049636
+            },
+            {
+              "key": "1431:custom:Basic Attack: Swiftedge",
+              "name": "Basic Attack: Swiftedge",
+              "ids": [
+                1431001,
+                1431002,
+                1431003,
+                1431005
+              ],
+              "teamShare": 2.2935149414269316
+            },
+            {
+              "key": "1431:custom:Basic Attack: Enlightened Mind - Skyward Ascent",
+              "name": "Basic Attack: Enlightened Mind - Skyward Ascent",
+              "ids": [
+                1431017
+              ],
+              "teamShare": 1.650183577248459
+            },
+            {
+              "key": "1431:custom:Entry Skill: Illuminating Darkness",
+              "name": "Entry Skill: Illuminating Darkness",
+              "ids": [
+                1431028
+              ],
+              "teamShare": 1.4785184524672024
+            },
+            {
+              "key": "1431:custom:Assist Follow-Up: Cease Hostility",
+              "name": "Assist Follow-Up: Cease Hostility",
+              "ids": [
+                1431033
+              ],
+              "teamShare": 0.4122251078390941
+            },
+            {
+              "key": "1431:custom:Dash Attack: Phantasm Dash",
+              "name": "Dash Attack: Phantasm Dash",
+              "ids": [
+                1431020
+              ],
+              "teamShare": 0.3786484166880301
+            },
+            {
+              "key": "1431:custom:Quick Assist: Support Guard",
+              "name": "Quick Assist: Support Guard",
+              "ids": [
+                1431029
+              ],
+              "teamShare": 0.16694628665693234
+            },
+            {
+              "key": "1431:custom:Special Attack: Guiding Tides",
+              "name": "Special Attack: Guiding Tides",
+              "ids": [
+                1431014,
+                1431015
+              ],
+              "teamShare": 0.13477133653599654
+            },
+            {
+              "key": "1431:custom:Basic Attack: Cloudstream Sword Will",
+              "name": "Basic Attack: Cloudstream Sword Will",
+              "ids": [
+                1431004
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Basic Attack: Enlightened Mind - Splitting Currents",
+              "name": "Basic Attack: Enlightened Mind - Splitting Currents",
+              "ids": [
+                1431006,
+                1431007,
+                1431008
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Basic Attack: Enlightened Mind - Sunderlight",
+              "name": "Basic Attack: Enlightened Mind - Sunderlight",
+              "ids": [
+                1431010,
+                1431011
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Special Attack: Enlightened Mind - Clean Exit",
+              "name": "Special Attack: Enlightened Mind - Clean Exit",
+              "ids": [
+                1431021
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Dodge Counter: Swallow Strike",
+              "name": "Dodge Counter: Swallow Strike",
+              "ids": [
+                1431022
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Chain Attack: Smite the Wicked",
+              "name": "Chain Attack: Smite the Wicked",
+              "ids": [
+                1431024
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Defensive Assist: When I Return",
+              "name": "Defensive Assist: When I Return",
+              "ids": [
+                1431030,
+                1431031,
+                1431032
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Assist Follow-Up: Enlightened Mind - Unification",
+              "name": "Assist Follow-Up: Enlightened Mind - Unification",
+              "ids": [
+                1431034
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Quick Assist: Enlightened Mind - Tactical Support",
+              "name": "Quick Assist: Enlightened Mind - Tactical Support",
+              "ids": [
+                1431035
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1431:Basic Attack: Enlightened Mind - Sunderlight Annihilation",
+            "1431:Ultimate: Chasing Storms",
+            "1431:Basic Attack: Enlightened Mind - Sunderlight Maximum"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1481,
+          "ranking": [
+            {
+              "key": "1481:EX Special Attack: Rock",
+              "name": "EX Special Attack: Rock",
+              "ids": [
+                1481011
+              ],
+              "teamShare": 1.4947392355963751
+            },
+            {
+              "key": "1481:custom:EX Special Attack: Paper!",
+              "name": "EX Special Attack: Paper!",
+              "ids": [
+                1481013
+              ],
+              "teamShare": 1.3504981218721088
+            },
+            {
+              "key": "1481:custom:EX Special Attack: Scissors",
+              "name": "EX Special Attack: Scissors",
+              "ids": [
+                1481012
+              ],
+              "teamShare": 1.3269101730998585
+            },
+            {
+              "key": "1481:custom:Ultimate: Service Stopped for Number Dialed",
+              "name": "Ultimate: Service Stopped for Number Dialed",
+              "ids": [
+                1481017
+              ],
+              "teamShare": 0.6218317598671377
+            },
+            {
+              "key": "1481:custom:EX Special Attack: Get Lost!",
+              "name": "EX Special Attack: Get Lost!",
+              "ids": [
+                1481009
+              ],
+              "teamShare": 0.5524402287191947
+            },
+            {
+              "key": "1481:custom:Assist Follow-Up: Back-to-Back Calls",
+              "name": "Assist Follow-Up: Back-to-Back Calls",
+              "ids": [
+                1481022
+              ],
+              "teamShare": 0.17921152067055296
+            },
+            {
+              "key": "1481:custom:Basic Attack: Rock, Paper, Scissors",
+              "name": "Basic Attack: Rock, Paper, Scissors",
+              "ids": [
+                1481005,
+                1481006,
+                1481007,
+                1481008
+              ],
+              "teamShare": 0.0744037361926948
+            },
+            {
+              "key": "1481:custom:Basic Attack: Happy to Be of Service",
+              "name": "Basic Attack: Happy to Be of Service",
+              "ids": [
+                1481001,
+                1481002,
+                1481003,
+                1481004
+              ],
+              "teamShare": 0.024361938094229634
+            },
+            {
+              "key": "1481:custom:Special Attack: Welcome Gesture",
+              "name": "Special Attack: Welcome Gesture",
+              "ids": [
+                1481010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Dash Attack: Sudden Call",
+              "name": "Dash Attack: Sudden Call",
+              "ids": [
+                1481014
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Dodge Counter: Number Unavailable",
+              "name": "Dodge Counter: Number Unavailable",
+              "ids": [
+                1481015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Chain Attack: Welcome Mat",
+              "name": "Chain Attack: Welcome Mat",
+              "ids": [
+                1481016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Quick Assist: Forward Call",
+              "name": "Quick Assist: Forward Call",
+              "ids": [
+                1481018
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1481:custom:Defensive Assist: Decline Call",
+              "name": "Defensive Assist: Decline Call",
+              "ids": [
+                1481019,
+                1481020,
+                1481021
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1671,
+          "ranking": [
+            {
+              "key": "1671:Synergy Basic Attack",
+              "name": "Synergy Basic Attack",
+              "ids": [
+                1671006,
+                1671007,
+                1671008,
+                1671009,
+                1671025
+              ],
+              "teamShare": 1.4868629133831939
+            },
+            {
+              "key": "1671:EX Special Attack 02",
+              "name": "EX Special Attack 02",
+              "ids": [
+                1671012
+              ],
+              "teamShare": 1.2404569925432192
+            },
+            {
+              "key": "1671:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1671018
+              ],
+              "teamShare": 0.7666052141734565
+            },
+            {
+              "key": "1671:EX Special Attack 01",
+              "name": "EX Special Attack 01",
+              "ids": [
+                1671011
+              ],
+              "teamShare": 0.7061350691619203
+            },
+            {
+              "key": "1671:Follow-Up EX Special Attack",
+              "name": "Follow-Up EX Special Attack",
+              "ids": [
+                1671014
+              ],
+              "teamShare": 0.6449533533221129
+            },
+            {
+              "key": "1671:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1671015
+              ],
+              "teamShare": 0.035243264933067314
+            },
+            {
+              "key": "1671:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1671017
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1671001,
+                1671002,
+                1671003,
+                1671004,
+                1671005
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Special Attack",
+              "name": "Special Attack",
+              "ids": [
+                1671010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1671016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1671019
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1671020,
+                1671021,
+                1671022
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1671023
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {
+            "1671013": 2.6765076852770378
+          }
+        }
+      ]
+    },
+    {
+      "team": "1431,1491,1671",
+      "runs": [
+        "run_1796659067738_4rckdec"
+      ],
+      "totalTeamDamage": 115957220.0,
+      "agents": [
+        {
+          "agent": 1431,
+          "ranking": [
+            {
+              "key": "1431:Basic Attack: Enlightened Mind - Sunderlight Annihilation",
+              "name": "Basic Attack: Enlightened Mind - Sunderlight Annihilation",
+              "ids": [
+                1431012,
+                1431013
+              ],
+              "teamShare": 22.400641374465515
+            },
+            {
+              "key": "1431:Basic Attack: Enlightened Mind - Sunderlight Maximum",
+              "name": "Basic Attack: Enlightened Mind - Sunderlight Maximum",
+              "ids": [
+                1431009
+              ],
+              "teamShare": 15.407954761247295
+            },
+            {
+              "key": "1431:EX Special Attack: Enlightened Mind - Return to Dust",
+              "name": "EX Special Attack: Enlightened Mind - Return to Dust",
+              "ids": [
+                1431019
+              ],
+              "teamShare": 11.784039838140307
+            },
+            {
+              "key": "1431:Ultimate: Cleaving Heavens",
+              "name": "Ultimate: Cleaving Heavens",
+              "ids": [
+                1431027
+              ],
+              "teamShare": 10.933052724099458
+            },
+            {
+              "key": "1431:Ultimate: Chasing Storms",
+              "name": "Ultimate: Chasing Storms",
+              "ids": [
+                1431025
+              ],
+              "teamShare": 7.215193672287072
+            },
+            {
+              "key": "1431:EX Special Attack: Enlightened Mind - Soaring Light",
+              "name": "EX Special Attack: Enlightened Mind - Soaring Light",
+              "ids": [
+                1431018
+              ],
+              "teamShare": 4.467169012848014
+            },
+            {
+              "key": "1431:custom:Entry Skill: Illuminating Darkness",
+              "name": "Entry Skill: Illuminating Darkness",
+              "ids": [
+                1431028
+              ],
+              "teamShare": 4.173902237394101
+            },
+            {
+              "key": "1431:custom:EX Special Attack: Gale Suppression",
+              "name": "EX Special Attack: Gale Suppression",
+              "ids": [
+                1431016
+              ],
+              "teamShare": 3.3058433101448967
+            },
+            {
+              "key": "1431:custom:Chain Attack: Enlightened Mind - Lure Thunder",
+              "name": "Chain Attack: Enlightened Mind - Lure Thunder",
+              "ids": [
+                1431026
+              ],
+              "teamShare": 2.455838454906042
+            },
+            {
+              "key": "1431:custom:Basic Attack: Swiftedge",
+              "name": "Basic Attack: Swiftedge",
+              "ids": [
+                1431001,
+                1431002,
+                1431003,
+                1431005
+              ],
+              "teamShare": 2.1007462924688953
+            },
+            {
+              "key": "1431:custom:Basic Attack: Enlightened Mind - Skyward Ascent",
+              "name": "Basic Attack: Enlightened Mind - Skyward Ascent",
+              "ids": [
+                1431017
+              ],
+              "teamShare": 1.0525338568827365
+            },
+            {
+              "key": "1431:custom:Dash Attack: Phantasm Dash",
+              "name": "Dash Attack: Phantasm Dash",
+              "ids": [
+                1431020
+              ],
+              "teamShare": 0.6628254799485535
+            },
+            {
+              "key": "1431:custom:Dodge Counter: Swallow Strike",
+              "name": "Dodge Counter: Swallow Strike",
+              "ids": [
+                1431022
+              ],
+              "teamShare": 0.449831411963826
+            },
+            {
+              "key": "1431:custom:Assist Follow-Up: Cease Hostility",
+              "name": "Assist Follow-Up: Cease Hostility",
+              "ids": [
+                1431033
+              ],
+              "teamShare": 0.2695037014512766
+            },
+            {
+              "key": "1431:custom:Quick Assist: Support Guard",
+              "name": "Quick Assist: Support Guard",
+              "ids": [
+                1431029
+              ],
+              "teamShare": 0.08738136357529096
+            },
+            {
+              "key": "1431:custom:Basic Attack: Cloudstream Sword Will",
+              "name": "Basic Attack: Cloudstream Sword Will",
+              "ids": [
+                1431004
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Basic Attack: Enlightened Mind - Splitting Currents",
+              "name": "Basic Attack: Enlightened Mind - Splitting Currents",
+              "ids": [
+                1431006,
+                1431007,
+                1431008
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Basic Attack: Enlightened Mind - Sunderlight",
+              "name": "Basic Attack: Enlightened Mind - Sunderlight",
+              "ids": [
+                1431010,
+                1431011
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Special Attack: Guiding Tides",
+              "name": "Special Attack: Guiding Tides",
+              "ids": [
+                1431014,
+                1431015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Special Attack: Enlightened Mind - Clean Exit",
+              "name": "Special Attack: Enlightened Mind - Clean Exit",
+              "ids": [
+                1431021
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Chain Attack: Smite the Wicked",
+              "name": "Chain Attack: Smite the Wicked",
+              "ids": [
+                1431024
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Defensive Assist: When I Return",
+              "name": "Defensive Assist: When I Return",
+              "ids": [
+                1431030,
+                1431031,
+                1431032
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Assist Follow-Up: Enlightened Mind - Unification",
+              "name": "Assist Follow-Up: Enlightened Mind - Unification",
+              "ids": [
+                1431034
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Quick Assist: Enlightened Mind - Tactical Support",
+              "name": "Quick Assist: Enlightened Mind - Tactical Support",
+              "ids": [
+                1431035
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1431:Basic Attack: Enlightened Mind - Sunderlight Annihilation",
+            "1431:Basic Attack: Enlightened Mind - Sunderlight Maximum",
+            "1431:EX Special Attack: Enlightened Mind - Return to Dust"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1491,
+          "ranking": [
+            {
+              "key": "1491:custom:EX Special Attack: Bubblegum Barrage",
+              "name": "EX Special Attack: Bubblegum Barrage",
+              "ids": [
+                1491007,
+                1491018
+              ],
+              "teamShare": 0.8032565803147058
+            },
+            {
+              "key": "1491:custom:EX Special Attack: Special Photography Technique",
+              "name": "EX Special Attack: Special Photography Technique",
+              "ids": [
+                1491008,
+                1491019
+              ],
+              "teamShare": 0.781885767871979
+            },
+            {
+              "key": "1491:custom:Ultimate: Smash It All!",
+              "name": "Ultimate: Smash It All!",
+              "ids": [
+                1491012
+              ],
+              "teamShare": 0.21598051419307912
+            },
+            {
+              "key": "1491:custom:Basic Attack: Mischief Meteor Hammer",
+              "name": "Basic Attack: Mischief Meteor Hammer",
+              "ids": [
+                1491001,
+                1491002,
+                1491003,
+                1491004
+              ],
+              "teamShare": 0.1917422649490907
+            },
+            {
+              "key": "1491:custom:Basic Attack: Naughty Cat Spotted",
+              "name": "Basic Attack: Naughty Cat Spotted",
+              "ids": [
+                1491005
+              ],
+              "teamShare": 0.17082506807251846
+            },
+            {
+              "key": "1491:custom:Quick Assist: Sonic Beatdown",
+              "name": "Quick Assist: Sonic Beatdown",
+              "ids": [
+                1491013
+              ],
+              "teamShare": 0.0548892082787083
+            },
+            {
+              "key": "1491:custom:Special Attack: Star Shooter",
+              "name": "Special Attack: Star Shooter",
+              "ids": [
+                1491006
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1491:custom:Dash Attack: Skyward Hammer",
+              "name": "Dash Attack: Skyward Hammer",
+              "ids": [
+                1491009
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1491:custom:Dodge Counter: Delusion Strikeout",
+              "name": "Dodge Counter: Delusion Strikeout",
+              "ids": [
+                1491010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1491:custom:Chain Attack: Don't Mess With the Cat",
+              "name": "Chain Attack: Don't Mess With the Cat",
+              "ids": [
+                1491011
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1491:custom:Defensive Assist: Stage Fright",
+              "name": "Defensive Assist: Stage Fright",
+              "ids": [
+                1491014,
+                1491015,
+                1491016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1491:custom:Assist Follow-Up: Jump Training",
+              "name": "Assist Follow-Up: Jump Training",
+              "ids": [
+                1491017
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1671,
+          "ranking": [
+            {
+              "key": "1671:Synergy Basic Attack",
+              "name": "Synergy Basic Attack",
+              "ids": [
+                1671006,
+                1671007,
+                1671008,
+                1671009,
+                1671025
+              ],
+              "teamShare": 1.1376678399154447
+            },
+            {
+              "key": "1671:EX Special Attack 02",
+              "name": "EX Special Attack 02",
+              "ids": [
+                1671012
+              ],
+              "teamShare": 1.1286248497506237
+            },
+            {
+              "key": "1671:Follow-Up EX Special Attack",
+              "name": "Follow-Up EX Special Attack",
+              "ids": [
+                1671014
+              ],
+              "teamShare": 0.9366238686991635
+            },
+            {
+              "key": "1671:EX Special Attack 01",
+              "name": "EX Special Attack 01",
+              "ids": [
+                1671011
+              ],
+              "teamShare": 0.7238031405030235
+            },
+            {
+              "key": "1671:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1671018
+              ],
+              "teamShare": 0.5174563515751758
+            },
+            {
+              "key": "1671:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1671017
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1671001,
+                1671002,
+                1671003,
+                1671004,
+                1671005
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Special Attack",
+              "name": "Special Attack",
+              "ids": [
+                1671010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1671015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1671016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1671019
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1671020,
+                1671021,
+                1671022
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1671023
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {
+            "1671013": 1.9465290733944811
+          }
+        }
+      ]
+    },
+    {
+      "team": "1431,1621,1671",
+      "runs": [
+        "run_1796566496949_uz4njbz"
+      ],
+      "totalTeamDamage": 106985159.0,
+      "agents": [
+        {
+          "agent": 1431,
+          "ranking": [
+            {
+              "key": "1431:Basic Attack: Enlightened Mind - Sunderlight Annihilation",
+              "name": "Basic Attack: Enlightened Mind - Sunderlight Annihilation",
+              "ids": [
+                1431012,
+                1431013
+              ],
+              "teamShare": 15.722616255587377
+            },
+            {
+              "key": "1431:Ultimate: Cleaving Heavens",
+              "name": "Ultimate: Cleaving Heavens",
+              "ids": [
+                1431027
+              ],
+              "teamShare": 12.894247322659025
+            },
+            {
+              "key": "1431:Basic Attack: Enlightened Mind - Sunderlight Maximum",
+              "name": "Basic Attack: Enlightened Mind - Sunderlight Maximum",
+              "ids": [
+                1431009
+              ],
+              "teamShare": 10.24246736876841
+            },
+            {
+              "key": "1431:Ultimate: Chasing Storms",
+              "name": "Ultimate: Chasing Storms",
+              "ids": [
+                1431025
+              ],
+              "teamShare": 8.249997553398972
+            },
+            {
+              "key": "1431:custom:Chain Attack: Enlightened Mind - Lure Thunder",
+              "name": "Chain Attack: Enlightened Mind - Lure Thunder",
+              "ids": [
+                1431026
+              ],
+              "teamShare": 7.727213827854385
+            },
+            {
+              "key": "1431:custom:EX Special Attack: Gale Suppression",
+              "name": "EX Special Attack: Gale Suppression",
+              "ids": [
+                1431016
+              ],
+              "teamShare": 5.726712057323764
+            },
+            {
+              "key": "1431:EX Special Attack: Enlightened Mind - Return to Dust",
+              "name": "EX Special Attack: Enlightened Mind - Return to Dust",
+              "ids": [
+                1431019
+              ],
+              "teamShare": 4.255740742508033
+            },
+            {
+              "key": "1431:custom:Basic Attack: Swiftedge",
+              "name": "Basic Attack: Swiftedge",
+              "ids": [
+                1431001,
+                1431002,
+                1431003,
+                1431005
+              ],
+              "teamShare": 3.246137158145458
+            },
+            {
+              "key": "1431:EX Special Attack: Enlightened Mind - Soaring Light",
+              "name": "EX Special Attack: Enlightened Mind - Soaring Light",
+              "ids": [
+                1431018
+              ],
+              "teamShare": 2.2302626105364762
+            },
+            {
+              "key": "1431:custom:Entry Skill: Illuminating Darkness",
+              "name": "Entry Skill: Illuminating Darkness",
+              "ids": [
+                1431028
+              ],
+              "teamShare": 1.6849280936246496
+            },
+            {
+              "key": "1431:custom:Basic Attack: Enlightened Mind - Skyward Ascent",
+              "name": "Basic Attack: Enlightened Mind - Skyward Ascent",
+              "ids": [
+                1431017
+              ],
+              "teamShare": 0.9930704500799031
+            },
+            {
+              "key": "1431:custom:Assist Follow-Up: Cease Hostility",
+              "name": "Assist Follow-Up: Cease Hostility",
+              "ids": [
+                1431033
+              ],
+              "teamShare": 0.6472458483704268
+            },
+            {
+              "key": "1431:custom:Quick Assist: Support Guard",
+              "name": "Quick Assist: Support Guard",
+              "ids": [
+                1431029
+              ],
+              "teamShare": 0.37248811304753027
+            },
+            {
+              "key": "1431:custom:Dash Attack: Phantasm Dash",
+              "name": "Dash Attack: Phantasm Dash",
+              "ids": [
+                1431020
+              ],
+              "teamShare": 0.27365758273070384
+            },
+            {
+              "key": "1431:custom:Special Attack: Enlightened Mind - Clean Exit",
+              "name": "Special Attack: Enlightened Mind - Clean Exit",
+              "ids": [
+                1431021
+              ],
+              "teamShare": 0.09429345242175133
+            },
+            {
+              "key": "1431:custom:Special Attack: Guiding Tides",
+              "name": "Special Attack: Guiding Tides",
+              "ids": [
+                1431014,
+                1431015
+              ],
+              "teamShare": 0.05374857647311624
+            },
+            {
+              "key": "1431:custom:Basic Attack: Cloudstream Sword Will",
+              "name": "Basic Attack: Cloudstream Sword Will",
+              "ids": [
+                1431004
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Basic Attack: Enlightened Mind - Splitting Currents",
+              "name": "Basic Attack: Enlightened Mind - Splitting Currents",
+              "ids": [
+                1431006,
+                1431007,
+                1431008
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Basic Attack: Enlightened Mind - Sunderlight",
+              "name": "Basic Attack: Enlightened Mind - Sunderlight",
+              "ids": [
+                1431010,
+                1431011
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Dodge Counter: Swallow Strike",
+              "name": "Dodge Counter: Swallow Strike",
+              "ids": [
+                1431022
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Chain Attack: Smite the Wicked",
+              "name": "Chain Attack: Smite the Wicked",
+              "ids": [
+                1431024
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Defensive Assist: When I Return",
+              "name": "Defensive Assist: When I Return",
+              "ids": [
+                1431030,
+                1431031,
+                1431032
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Assist Follow-Up: Enlightened Mind - Unification",
+              "name": "Assist Follow-Up: Enlightened Mind - Unification",
+              "ids": [
+                1431034
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1431:custom:Quick Assist: Enlightened Mind - Tactical Support",
+              "name": "Quick Assist: Enlightened Mind - Tactical Support",
+              "ids": [
+                1431035
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1431:Basic Attack: Enlightened Mind - Sunderlight Annihilation",
+            "1431:Ultimate: Cleaving Heavens",
+            "1431:Basic Attack: Enlightened Mind - Sunderlight Maximum"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1621,
+          "ranking": [
+            {
+              "key": "1621:EX Special Attack: Don't Catch a Chill",
+              "name": "EX Special Attack: Don't Catch a Chill",
+              "ids": [
+                1621007,
+                1621008
+              ],
+              "teamShare": 9.452384886393448
+            },
+            {
+              "key": "1621:Ultimate: Requiem for the Night-Burial",
+              "name": "Ultimate: Requiem for the Night-Burial",
+              "ids": [
+                1621012
+              ],
+              "teamShare": 2.767925969993651
+            },
+            {
+              "key": "1621:custom:Assist Follow-Up: Midnight Code",
+              "name": "Assist Follow-Up: Midnight Code",
+              "ids": [
+                1621017
+              ],
+              "teamShare": 1.0732460564927515
+            },
+            {
+              "key": "1621:Eye of the Storm",
+              "name": "Eye of the Storm",
+              "ids": [
+                1621019,
+                1621020,
+                1621022
+              ],
+              "teamShare": 0.9768925052492562
+            },
+            {
+              "key": "1621:custom:Special Attack: Forgive Me for Not Seeing You Off",
+              "name": "Special Attack: Forgive Me for Not Seeing You Off",
+              "ids": [
+                1621005
+              ],
+              "teamShare": 0.6238061486640404
+            },
+            {
+              "key": "1621:custom:EX Special Attack: Kindly Rest in Peace",
+              "name": "EX Special Attack: Kindly Rest in Peace",
+              "ids": [
+                1621021,
+                1621023
+              ],
+              "teamShare": 0.4446140048265947
+            },
+            {
+              "key": "1621:custom:Basic Attack: Do Stay a While",
+              "name": "Basic Attack: Do Stay a While",
+              "ids": [
+                1621001,
+                1621002,
+                1621003,
+                1621004
+              ],
+              "teamShare": 0.012028771205546369
+            },
+            {
+              "key": "1621:Chain Attack: Gale-Burial Great Hammer",
+              "name": "Chain Attack: Gale-Burial Great Hammer",
+              "ids": [
+                1621011
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Special Attack: Much Obliged",
+              "name": "Special Attack: Much Obliged",
+              "ids": [
+                1621006
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Dash Attack: Forgive My Rudeness",
+              "name": "Dash Attack: Forgive My Rudeness",
+              "ids": [
+                1621009
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Dodge Counter: Returned Courtesy",
+              "name": "Dodge Counter: Returned Courtesy",
+              "ids": [
+                1621010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Quick Assist: At Your Service",
+              "name": "Quick Assist: At Your Service",
+              "ids": [
+                1621013
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Defensive Assist: Allow Me to Assist",
+              "name": "Defensive Assist: Allow Me to Assist",
+              "ids": [
+                1621014,
+                1621015,
+                1621016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Assist: More Overtime?",
+              "name": "Assist: More Overtime?",
+              "ids": [
+                1621018
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1621:EX Special Attack: Don't Catch a Chill"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1671,
+          "ranking": [
+            {
+              "key": "1671:EX Special Attack 02",
+              "name": "EX Special Attack 02",
+              "ids": [
+                1671012
+              ],
+              "teamShare": 1.619629316997136
+            },
+            {
+              "key": "1671:Synergy Basic Attack",
+              "name": "Synergy Basic Attack",
+              "ids": [
+                1671006,
+                1671007,
+                1671008,
+                1671009,
+                1671025
+              ],
+              "teamShare": 1.4045349972326535
+            },
+            {
+              "key": "1671:Follow-Up EX Special Attack",
+              "name": "Follow-Up EX Special Attack",
+              "ids": [
+                1671014
+              ],
+              "teamShare": 0.8836216245657027
+            },
+            {
+              "key": "1671:EX Special Attack 01",
+              "name": "EX Special Attack 01",
+              "ids": [
+                1671011
+              ],
+              "teamShare": 0.8607193825827749
+            },
+            {
+              "key": "1671:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1671018
+              ],
+              "teamShare": 0.8078111095764227
+            },
+            {
+              "key": "1671:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1671023
+              ],
+              "teamShare": 0.17294922186356707
+            },
+            {
+              "key": "1671:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1671001,
+                1671002,
+                1671003,
+                1671004,
+                1671005
+              ],
+              "teamShare": 0.010553800270559022
+            },
+            {
+              "key": "1671:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1671017
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Special Attack",
+              "name": "Special Attack",
+              "ids": [
+                1671010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1671015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1671016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1671019
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1671020,
+                1671021,
+                1671022
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {
+            "1671013": 2.2322834515766807
+          }
+        }
+      ]
+    },
+    {
+      "team": "1451,1571,1691",
+      "runs": [
+        "run_1796576607206_qz4ahs2"
+      ],
+      "totalTeamDamage": 105060255.0,
+      "agents": [
+        {
+          "agent": 1451,
+          "ranking": [
+            {
+              "key": "1451:custom:EX Special Attack: Symphony of the Reaper - Daybreak",
+              "name": "EX Special Attack: Symphony of the Reaper - Daybreak",
+              "ids": [
+                1451011
+              ],
+              "teamShare": 0.6770038774415691
+            },
+            {
+              "key": "1451:custom:Special Attack: Symphony of the Reaper - Storm",
+              "name": "Special Attack: Symphony of the Reaper - Storm",
+              "ids": [
+                1451008,
+                1451009,
+                1451010
+              ],
+              "teamShare": 0.4412915236118549
+            },
+            {
+              "key": "1451:custom:Basic Attack: Orbital Combo",
+              "name": "Basic Attack: Orbital Combo",
+              "ids": [
+                1451001,
+                1451002,
+                1451003,
+                1451004,
+                1451005,
+                1451006,
+                1451007
+              ],
+              "teamShare": 0.4103473763698746
+            },
+            {
+              "key": "1451:custom:Quick Assist: Crushing Mist",
+              "name": "Quick Assist: Crushing Mist",
+              "ids": [
+                1451015,
+                1451018,
+                1451023
+              ],
+              "teamShare": 0.40163428120367684
+            },
+            {
+              "key": "1451:custom:Ultimate: Charge, Great Armor!",
+              "name": "Ultimate: Charge, Great Armor!",
+              "ids": [
+                1451017,
+                1451024
+              ],
+              "teamShare": 0.38329052218653004
+            },
+            {
+              "key": "1451:custom:Dash Attack: Refraction",
+              "name": "Dash Attack: Refraction",
+              "ids": [
+                1451012
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1451:custom:Dodge Counter: Stardust Echo",
+              "name": "Dodge Counter: Stardust Echo",
+              "ids": [
+                1451013,
+                1451014
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1451:custom:Chain Attack: Stage of Brilliance",
+              "name": "Chain Attack: Stage of Brilliance",
+              "ids": [
+                1451016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1451:custom:Defensive Assist: Voice of Illusory Dreams",
+              "name": "Defensive Assist: Voice of Illusory Dreams",
+              "ids": [
+                1451019,
+                1451020,
+                1451021
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1451:custom:Assist Follow-Up: Harmony of Painted Dreams",
+              "name": "Assist Follow-Up: Harmony of Painted Dreams",
+              "ids": [
+                1451022
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1571,
+          "ranking": [
+            {
+              "key": "1571:Special Attack: Target Practice",
+              "name": "Special Attack: Target Practice",
+              "ids": [
+                1571013
+              ],
+              "teamShare": 7.7000650721816735
+            },
+            {
+              "key": "1571:EX Special Attack: En-Nah Barrage",
+              "name": "EX Special Attack: En-Nah Barrage",
+              "ids": [
+                1571007,
+                1571008,
+                1571009,
+                1571010,
+                1571011,
+                1571012
+              ],
+              "teamShare": 2.3492137916474696
+            },
+            {
+              "key": "1571:Ultimate: Doctrine of Superior Firepower",
+              "name": "Ultimate: Doctrine of Superior Firepower",
+              "ids": [
+                1571019
+              ],
+              "teamShare": 2.151598623094909
+            },
+            {
+              "key": "1571:custom:EX Special Attack: Explosive Experiment",
+              "name": "EX Special Attack: Explosive Experiment",
+              "ids": [
+                1571014,
+                1571015
+              ],
+              "teamShare": 2.046595070609718
+            },
+            {
+              "key": "1571:custom:Assist Follow-Up: Technological Suppression",
+              "name": "Assist Follow-Up: Technological Suppression",
+              "ids": [
+                1571024
+              ],
+              "teamShare": 0.45908512215204506
+            },
+            {
+              "key": "1571:custom:Basic Attack: Hat Trick",
+              "name": "Basic Attack: Hat Trick",
+              "ids": [
+                1571005
+              ],
+              "teamShare": 0.19351752001744144
+            },
+            {
+              "key": "1571:custom:Basic Attack: Engineering Insurance",
+              "name": "Basic Attack: Engineering Insurance",
+              "ids": [
+                1571001,
+                1571002,
+                1571003,
+                1571004
+              ],
+              "teamShare": 0.11483124612633008
+            },
+            {
+              "key": "1571:custom:Special Attack: Thermal Shutdown",
+              "name": "Special Attack: Thermal Shutdown",
+              "ids": [
+                1571006
+              ],
+              "teamShare": 0.06079558820792887
+            },
+            {
+              "key": "1571:custom:Dash Attack: Deadline Rush",
+              "name": "Dash Attack: Deadline Rush",
+              "ids": [
+                1571016
+              ],
+              "teamShare": 0.03023407852950671
+            },
+            {
+              "key": "1571:Chain Attack: Impact Drill",
+              "name": "Chain Attack: Impact Drill",
+              "ids": [
+                1571018
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1571:custom:Dodge Counter: Compliance Testing",
+              "name": "Dodge Counter: Compliance Testing",
+              "ids": [
+                1571017
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1571:custom:Quick Assist: Roaring Backup",
+              "name": "Quick Assist: Roaring Backup",
+              "ids": [
+                1571020
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1571:custom:Defensive Assist: Technological Bastion",
+              "name": "Defensive Assist: Technological Bastion",
+              "ids": [
+                1571021,
+                1571022,
+                1571023
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1571:Special Attack: Target Practice"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1691,
+          "ranking": [
+            {
+              "key": "1691:EX Special Attack",
+              "name": "EX Special Attack",
+              "ids": [
+                1691004,
+                1691005,
+                1691006,
+                1691007,
+                1691008,
+                1691012,
+                1691013,
+                1691025
+              ],
+              "teamShare": 47.6984469531318
+            },
+            {
+              "key": "1691:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1691016
+              ],
+              "teamShare": 20.900357609069196
+            },
+            {
+              "key": "1691:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1691017
+              ],
+              "teamShare": 11.830203534152854
+            },
+            {
+              "key": "1691:custom:Entry Skill",
+              "name": "Entry Skill",
+              "ids": [
+                1691024
+              ],
+              "teamShare": 0.5992304130615331
+            },
+            {
+              "key": "1691:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1691001,
+                1691002,
+                1691003
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Special Attack: Ground",
+              "name": "Special Attack: Ground",
+              "ids": [
+                1691009
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Special Attack: Aerial",
+              "name": "Special Attack: Aerial",
+              "ids": [
+                1691010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1691014,
+                1691023
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1691015,
+                1691026
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1691018
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1691019,
+                1691020,
+                1691021
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1691:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1691022
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1691:EX Special Attack",
+            "1691:Chain Attack",
+            "1691:Ultimate"
+          ],
+          "unidentifiedSkillShares": {}
+        }
+      ]
+    },
+    {
+      "team": "1461,1521,1671",
+      "runs": [
+        "run_1796568268346_dr7hczf"
+      ],
+      "totalTeamDamage": 98546545.0,
+      "agents": [
+        {
+          "agent": 1461,
+          "ranking": [
+            {
+              "key": "1461:Basic Attack: Falling Petals - Downfall Second Form",
+              "name": "Basic Attack: Falling Petals - Downfall Second Form",
+              "ids": [
+                1461008
+              ],
+              "teamShare": 16.26617046797531
+            },
+            {
+              "key": "1461:Ultimate: Clockwork Garden - Bloom!",
+              "name": "Ultimate: Clockwork Garden - Bloom!",
+              "ids": [
+                1461015
+              ],
+              "teamShare": 14.701937038990053
+            },
+            {
+              "key": "1461:Basic Attack: Falling Petals - Downfall First Form",
+              "name": "Basic Attack: Falling Petals - Downfall First Form",
+              "ids": [
+                1461007
+              ],
+              "teamShare": 8.65042402044638
+            },
+            {
+              "key": "1461:custom:EX Special Attack: Raining Iron Petals",
+              "name": "EX Special Attack: Raining Iron Petals",
+              "ids": [
+                1461009
+              ],
+              "teamShare": 2.8802613019056125
+            },
+            {
+              "key": "1461:custom:Basic Attack: Chrysanthemum Wheel Dance",
+              "name": "Basic Attack: Chrysanthemum Wheel Dance",
+              "ids": [
+                1461001,
+                1461002,
+                1461003,
+                1461004
+              ],
+              "teamShare": 2.4159984502754512
+            },
+            {
+              "key": "1461:custom:Basic Attack: Falling Petals - Slaughter",
+              "name": "Basic Attack: Falling Petals - Slaughter",
+              "ids": [
+                1461006
+              ],
+              "teamShare": 2.407141721711299
+            },
+            {
+              "key": "1461:custom:Quick Assist: Barrage of Raining Flowers",
+              "name": "Quick Assist: Barrage of Raining Flowers",
+              "ids": [
+                1461016
+              ],
+              "teamShare": 2.044430882888893
+            },
+            {
+              "key": "1461:custom:Dodge Counter: Blossom Burst",
+              "name": "Dodge Counter: Blossom Burst",
+              "ids": [
+                1461013
+              ],
+              "teamShare": 0.7346325535816602
+            },
+            {
+              "key": "1461:custom:Dash Attack: Magnetic Wheel Dance",
+              "name": "Dash Attack: Magnetic Wheel Dance",
+              "ids": [
+                1461012
+              ],
+              "teamShare": 0.2504045169721577
+            },
+            {
+              "key": "1461:custom:Special Attack: Withered in Frost",
+              "name": "Special Attack: Withered in Frost",
+              "ids": [
+                1461005
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1461:custom:Chain Attack: Tempest of Frosty Petals",
+              "name": "Chain Attack: Tempest of Frosty Petals",
+              "ids": [
+                1461014
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1461:custom:Defensive Assist: Sprouting Barrier",
+              "name": "Defensive Assist: Sprouting Barrier",
+              "ids": [
+                1461017,
+                1461018,
+                1461019
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1461:custom:Assist Follow-Up: Crimson Core Burst",
+              "name": "Assist Follow-Up: Crimson Core Burst",
+              "ids": [
+                1461020
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1461:custom:EX Special Attack: Raining Iron Petals - Away",
+              "name": "EX Special Attack: Raining Iron Petals - Away",
+              "ids": [
+                1461022
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1461:Basic Attack: Falling Petals - Downfall Second Form",
+            "1461:Ultimate: Clockwork Garden - Bloom!",
+            "1461:Basic Attack: Falling Petals - Downfall First Form"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1521,
+          "ranking": [
+            {
+              "key": "1521:Corrode Bone",
+              "name": "Corrode Bone",
+              "ids": [
+                1521019
+              ],
+              "teamShare": 20.16952192489346
+            },
+            {
+              "key": "1521:EX Special Attack: Venomous Bite",
+              "name": "EX Special Attack: Venomous Bite",
+              "ids": [
+                1521008,
+                1521009
+              ],
+              "teamShare": 5.937066591223467
+            },
+            {
+              "key": "1521:Basic Attack: Serpent's Kiss",
+              "name": "Basic Attack: Serpent's Kiss",
+              "ids": [
+                1521006
+              ],
+              "teamShare": 5.166143572055216
+            },
+            {
+              "key": "1521:custom:Ultimate: Ophidiophobia",
+              "name": "Ultimate: Ophidiophobia",
+              "ids": [
+                1521013
+              ],
+              "teamShare": 4.6276985154578485
+            },
+            {
+              "key": "1521:Chain Attack: Gang Operation",
+              "name": "Chain Attack: Gang Operation",
+              "ids": [
+                1521012
+              ],
+              "teamShare": 3.7846988953291056
+            },
+            {
+              "key": "1521:custom:Basic Attack: Tongue Flick",
+              "name": "Basic Attack: Tongue Flick",
+              "ids": [
+                1521001,
+                1521002,
+                1521003,
+                1521004
+              ],
+              "teamShare": 0.8070501101789007
+            },
+            {
+              "key": "1521:custom:Assist Follow-Up: Partners in Crime",
+              "name": "Assist Follow-Up: Partners in Crime",
+              "ids": [
+                1521018
+              ],
+              "teamShare": 0.24618417621845595
+            },
+            {
+              "key": "1521:custom:Quick Assist: Alarm System",
+              "name": "Quick Assist: Alarm System",
+              "ids": [
+                1521014
+              ],
+              "teamShare": 0.09951947072319989
+            },
+            {
+              "key": "1521:custom:Special Attack: Bared Fangs",
+              "name": "Special Attack: Bared Fangs",
+              "ids": [
+                1521007
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1521:custom:Dash Attack: Bite Mark",
+              "name": "Dash Attack: Bite Mark",
+              "ids": [
+                1521010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1521:custom:Dodge Counter: Bite Back",
+              "name": "Dodge Counter: Bite Back",
+              "ids": [
+                1521011
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1521:custom:Defensive Assist: Extra Prison Rations",
+              "name": "Defensive Assist: Extra Prison Rations",
+              "ids": [
+                1521015,
+                1521016,
+                1521017
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1521:Corrode Bone",
+            "1521:EX Special Attack: Venomous Bite",
+            "1521:Basic Attack: Serpent's Kiss"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1671,
+          "ranking": [
+            {
+              "key": "1671:Synergy Basic Attack",
+              "name": "Synergy Basic Attack",
+              "ids": [
+                1671006,
+                1671007,
+                1671008,
+                1671009,
+                1671025
+              ],
+              "teamShare": 1.2995889404341878
+            },
+            {
+              "key": "1671:EX Special Attack 02",
+              "name": "EX Special Attack 02",
+              "ids": [
+                1671012
+              ],
+              "teamShare": 0.8129234769214893
+            },
+            {
+              "key": "1671:EX Special Attack 01",
+              "name": "EX Special Attack 01",
+              "ids": [
+                1671011
+              ],
+              "teamShare": 0.7190389069449366
+            },
+            {
+              "key": "1671:Follow-Up EX Special Attack",
+              "name": "Follow-Up EX Special Attack",
+              "ids": [
+                1671014
+              ],
+              "teamShare": 0.4366971972482647
+            },
+            {
+              "key": "1671:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1671018
+              ],
+              "teamShare": 0.3907382039624018
+            },
+            {
+              "key": "1671:custom:Special Attack",
+              "name": "Special Attack",
+              "ids": [
+                1671010
+              ],
+              "teamShare": 0.054315450632997836
+            },
+            {
+              "key": "1671:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1671017
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1671001,
+                1671002,
+                1671003,
+                1671004,
+                1671005
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1671015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1671016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1671019
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1671020,
+                1671021,
+                1671022
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1671023
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {
+            "1671013": 1.9467623141937649
+          }
+        }
+      ]
+    },
+    {
+      "team": "1551,1621,1671",
+      "runs": [
+        "run_1796572656993_wzgn0cn"
+      ],
+      "totalTeamDamage": 110394144.0,
+      "agents": [
+        {
+          "agent": 1551,
+          "ranking": [
+            {
+              "key": "1551:Basic Attack: Celestial Light",
+              "name": "Basic Attack: Celestial Light",
+              "ids": [
+                1551004,
+                1551005,
+                1551006,
+                1551007
+              ],
+              "teamShare": 19.894995517153518
+            },
+            {
+              "key": "1551:Ultimate: Eternal Imprisonment",
+              "name": "Ultimate: Eternal Imprisonment",
+              "ids": [
+                1551016
+              ],
+              "teamShare": 13.478734886517168
+            },
+            {
+              "key": "1551:Chain Attack: Ceremonial March",
+              "name": "Chain Attack: Ceremonial March",
+              "ids": [
+                1551012
+              ],
+              "teamShare": 13.166008153475966
+            },
+            {
+              "key": "1551:EX Special Attack: Sun's Halo",
+              "name": "EX Special Attack: Sun's Halo",
+              "ids": [
+                1551009
+              ],
+              "teamShare": 7.102517140764278
+            },
+            {
+              "key": "1551:Ultimate: Total Annihilation",
+              "name": "Ultimate: Total Annihilation",
+              "ids": [
+                1551015
+              ],
+              "teamShare": 5.99177162875596
+            },
+            {
+              "key": "1551:custom:Basic Attack: Emberglow",
+              "name": "Basic Attack: Emberglow",
+              "ids": [
+                1551001,
+                1551002,
+                1551003
+              ],
+              "teamShare": 3.9283859114845803
+            },
+            {
+              "key": "1551:custom:Special Attack: Assault Directive",
+              "name": "Special Attack: Assault Directive",
+              "ids": [
+                1551022
+              ],
+              "teamShare": 1.7976714417025599
+            },
+            {
+              "key": "1551:custom:Ultimate: Triumphant Return",
+              "name": "Ultimate: Triumphant Return",
+              "ids": [
+                1551014
+              ],
+              "teamShare": 0.3315809940063487
+            },
+            {
+              "key": "1551:custom:Dash Attack: Sunrise",
+              "name": "Dash Attack: Sunrise",
+              "ids": [
+                1551010
+              ],
+              "teamShare": 0.2969595923493913
+            },
+            {
+              "key": "1551:custom:Dodge Counter: First Light",
+              "name": "Dodge Counter: First Light",
+              "ids": [
+                1551011
+              ],
+              "teamShare": 0.17697677876826512
+            },
+            {
+              "key": "1551:custom:Quick Assist: Duskguard",
+              "name": "Quick Assist: Duskguard",
+              "ids": [
+                1551017
+              ],
+              "teamShare": 0.1286499399823237
+            },
+            {
+              "key": "1551:custom:Special Attack: Fading Rays",
+              "name": "Special Attack: Fading Rays",
+              "ids": [
+                1551008
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1551:custom:Ultimate: Unbound Swordstorm",
+              "name": "Ultimate: Unbound Swordstorm",
+              "ids": [
+                1551013
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1551:custom:Defensive Assist: Ironhide Behemoth",
+              "name": "Defensive Assist: Ironhide Behemoth",
+              "ids": [
+                1551018,
+                1551019,
+                1551020
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1551:custom:Assist Follow-Up: Return to Daylight",
+              "name": "Assist Follow-Up: Return to Daylight",
+              "ids": [
+                1551021
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1551:Basic Attack: Celestial Light",
+            "1551:Ultimate: Eternal Imprisonment",
+            "1551:Chain Attack: Ceremonial March"
+          ],
+          "unidentifiedSkillShares": {
+            "1551023": 3.320160714321948
+          }
+        },
+        {
+          "agent": 1621,
+          "ranking": [
+            {
+              "key": "1621:EX Special Attack: Don't Catch a Chill",
+              "name": "EX Special Attack: Don't Catch a Chill",
+              "ids": [
+                1621007,
+                1621008
+              ],
+              "teamShare": 8.14391658311151
+            },
+            {
+              "key": "1621:Ultimate: Requiem for the Night-Burial",
+              "name": "Ultimate: Requiem for the Night-Burial",
+              "ids": [
+                1621012
+              ],
+              "teamShare": 2.647921252054819
+            },
+            {
+              "key": "1621:custom:Assist Follow-Up: Midnight Code",
+              "name": "Assist Follow-Up: Midnight Code",
+              "ids": [
+                1621017
+              ],
+              "teamShare": 2.1229341657832865
+            },
+            {
+              "key": "1621:Eye of the Storm",
+              "name": "Eye of the Storm",
+              "ids": [
+                1621019,
+                1621020,
+                1621022
+              ],
+              "teamShare": 1.7732000349583759
+            },
+            {
+              "key": "1621:custom:Special Attack: Forgive Me for Not Seeing You Off",
+              "name": "Special Attack: Forgive Me for Not Seeing You Off",
+              "ids": [
+                1621005
+              ],
+              "teamShare": 1.2248548256327798
+            },
+            {
+              "key": "1621:custom:EX Special Attack: Kindly Rest in Peace",
+              "name": "EX Special Attack: Kindly Rest in Peace",
+              "ids": [
+                1621021,
+                1621023
+              ],
+              "teamShare": 0.671571854391117
+            },
+            {
+              "key": "1621:custom:Dodge Counter: Returned Courtesy",
+              "name": "Dodge Counter: Returned Courtesy",
+              "ids": [
+                1621010
+              ],
+              "teamShare": 0.16827885363194628
+            },
+            {
+              "key": "1621:custom:Basic Attack: Do Stay a While",
+              "name": "Basic Attack: Do Stay a While",
+              "ids": [
+                1621001,
+                1621002,
+                1621003,
+                1621004
+              ],
+              "teamShare": 0.04512014695272242
+            },
+            {
+              "key": "1621:Chain Attack: Gale-Burial Great Hammer",
+              "name": "Chain Attack: Gale-Burial Great Hammer",
+              "ids": [
+                1621011
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Special Attack: Much Obliged",
+              "name": "Special Attack: Much Obliged",
+              "ids": [
+                1621006
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Dash Attack: Forgive My Rudeness",
+              "name": "Dash Attack: Forgive My Rudeness",
+              "ids": [
+                1621009
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Quick Assist: At Your Service",
+              "name": "Quick Assist: At Your Service",
+              "ids": [
+                1621013
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Defensive Assist: Allow Me to Assist",
+              "name": "Defensive Assist: Allow Me to Assist",
+              "ids": [
+                1621014,
+                1621015,
+                1621016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Assist: More Overtime?",
+              "name": "Assist: More Overtime?",
+              "ids": [
+                1621018
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1621:EX Special Attack: Don't Catch a Chill"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1671,
+          "ranking": [
+            {
+              "key": "1671:EX Special Attack 02",
+              "name": "EX Special Attack 02",
+              "ids": [
+                1671012
+              ],
+              "teamShare": 2.183208196260845
+            },
+            {
+              "key": "1671:Synergy Basic Attack",
+              "name": "Synergy Basic Attack",
+              "ids": [
+                1671006,
+                1671007,
+                1671008,
+                1671009,
+                1671025
+              ],
+              "teamShare": 2.0014657661551323
+            },
+            {
+              "key": "1671:EX Special Attack 01",
+              "name": "EX Special Attack 01",
+              "ids": [
+                1671011
+              ],
+              "teamShare": 1.0276287843674026
+            },
+            {
+              "key": "1671:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1671018
+              ],
+              "teamShare": 0.8161710099405273
+            },
+            {
+              "key": "1671:Follow-Up EX Special Attack",
+              "name": "Follow-Up EX Special Attack",
+              "ids": [
+                1671014
+              ],
+              "teamShare": 0.47377060145509164
+            },
+            {
+              "key": "1671:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1671017
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1671001,
+                1671002,
+                1671003,
+                1671004,
+                1671005
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Special Attack",
+              "name": "Special Attack",
+              "ids": [
+                1671010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1671015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1671016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1671019
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1671020,
+                1671021,
+                1671022
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1671023
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {
+            "1671013": 3.842431170986751
+          }
+        }
+      ]
+    },
+    {
+      "team": "1571,1631,1671",
+      "runs": [
+        "run_1796652828841_cgm8yo7"
+      ],
+      "totalTeamDamage": 124409038.0,
+      "agents": [
+        {
+          "agent": 1571,
+          "ranking": [
+            {
+              "key": "1571:Special Attack: Target Practice",
+              "name": "Special Attack: Target Practice",
+              "ids": [
+                1571013
+              ],
+              "teamShare": 7.011562938055996
+            },
+            {
+              "key": "1571:EX Special Attack: En-Nah Barrage",
+              "name": "EX Special Attack: En-Nah Barrage",
+              "ids": [
+                1571007,
+                1571008,
+                1571009,
+                1571010,
+                1571011,
+                1571012
+              ],
+              "teamShare": 2.808787895297446
+            },
+            {
+              "key": "1571:Ultimate: Doctrine of Superior Firepower",
+              "name": "Ultimate: Doctrine of Superior Firepower",
+              "ids": [
+                1571019
+              ],
+              "teamShare": 1.9098990219665553
+            },
+            {
+              "key": "1571:custom:EX Special Attack: Explosive Experiment",
+              "name": "EX Special Attack: Explosive Experiment",
+              "ids": [
+                1571014,
+                1571015
+              ],
+              "teamShare": 1.5891924186408386
+            },
+            {
+              "key": "1571:custom:Assist Follow-Up: Technological Suppression",
+              "name": "Assist Follow-Up: Technological Suppression",
+              "ids": [
+                1571024
+              ],
+              "teamShare": 0.547252845086705
+            },
+            {
+              "key": "1571:custom:Basic Attack: Engineering Insurance",
+              "name": "Basic Attack: Engineering Insurance",
+              "ids": [
+                1571001,
+                1571002,
+                1571003,
+                1571004
+              ],
+              "teamShare": 0.256563353540279
+            },
+            {
+              "key": "1571:custom:Dodge Counter: Compliance Testing",
+              "name": "Dodge Counter: Compliance Testing",
+              "ids": [
+                1571017
+              ],
+              "teamShare": 0.19025627382473612
+            },
+            {
+              "key": "1571:custom:Basic Attack: Hat Trick",
+              "name": "Basic Attack: Hat Trick",
+              "ids": [
+                1571005
+              ],
+              "teamShare": 0.1583912255635318
+            },
+            {
+              "key": "1571:custom:Dash Attack: Deadline Rush",
+              "name": "Dash Attack: Deadline Rush",
+              "ids": [
+                1571016
+              ],
+              "teamShare": 0.05416969786391243
+            },
+            {
+              "key": "1571:custom:Special Attack: Thermal Shutdown",
+              "name": "Special Attack: Thermal Shutdown",
+              "ids": [
+                1571006
+              ],
+              "teamShare": 0.0399713724978727
+            },
+            {
+              "key": "1571:Chain Attack: Impact Drill",
+              "name": "Chain Attack: Impact Drill",
+              "ids": [
+                1571018
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1571:custom:Quick Assist: Roaring Backup",
+              "name": "Quick Assist: Roaring Backup",
+              "ids": [
+                1571020
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1571:custom:Defensive Assist: Technological Bastion",
+              "name": "Defensive Assist: Technological Bastion",
+              "ids": [
+                1571021,
+                1571022,
+                1571023
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1571:Special Attack: Target Practice"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1631,
+          "ranking": [
+            {
+              "key": "1631:Basic Attack: Azure Wind's Shadowhunt",
+              "name": "Basic Attack: Azure Wind's Shadowhunt",
+              "ids": [
+                1631006
+              ],
+              "teamShare": 37.610658158131564
+            },
+            {
+              "key": "1631:Ultimate: Annihilating Windstorm",
+              "name": "Ultimate: Annihilating Windstorm",
+              "ids": [
+                1631013
+              ],
+              "teamShare": 11.691931899674362
+            },
+            {
+              "key": "1631:Chain Attack: Coldblade Reap",
+              "name": "Chain Attack: Coldblade Reap",
+              "ids": [
+                1631012
+              ],
+              "teamShare": 10.47382988364559
+            },
+            {
+              "key": "1631:custom:EX Special Attack: Swiftwind Rupture",
+              "name": "EX Special Attack: Swiftwind Rupture",
+              "ids": [
+                1631008,
+                1631009
+              ],
+              "teamShare": 4.196470838396806
+            },
+            {
+              "key": "1631:custom:Basic Attack: Swift Edge",
+              "name": "Basic Attack: Swift Edge",
+              "ids": [
+                1631001,
+                1631002,
+                1631003,
+                1631004,
+                1631020
+              ],
+              "teamShare": 3.6100206803303148
+            },
+            {
+              "key": "1631:custom:Basic Attack: Raging Whirlwind",
+              "name": "Basic Attack: Raging Whirlwind",
+              "ids": [
+                1631005
+              ],
+              "teamShare": 3.3701988757440597
+            },
+            {
+              "key": "1631:custom:Entry Skill: Clear Out",
+              "name": "Entry Skill: Clear Out",
+              "ids": [
+                1631019
+              ],
+              "teamShare": 1.0243355470685338
+            },
+            {
+              "key": "1631:custom:Dodge Counter: Fatal End",
+              "name": "Dodge Counter: Fatal End",
+              "ids": [
+                1631011
+              ],
+              "teamShare": 0.8425915165423913
+            },
+            {
+              "key": "1631:custom:Quick Assist: Field Orders",
+              "name": "Quick Assist: Field Orders",
+              "ids": [
+                1631014
+              ],
+              "teamShare": 0.06282260618396551
+            },
+            {
+              "key": "1631:custom:Dash Attack: Sheer Assault",
+              "name": "Dash Attack: Sheer Assault",
+              "ids": [
+                1631010
+              ],
+              "teamShare": 0.059084131813638814
+            },
+            {
+              "key": "1631:custom:Special Attack: Gale Rend",
+              "name": "Special Attack: Gale Rend",
+              "ids": [
+                1631007
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1631:custom:Defensive Assist: Provocation Prohibited",
+              "name": "Defensive Assist: Provocation Prohibited",
+              "ids": [
+                1631015,
+                1631016,
+                1631017
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1631:custom:Assist Follow-Up: Fight Force with Force",
+              "name": "Assist Follow-Up: Fight Force with Force",
+              "ids": [
+                1631018
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1631:Basic Attack: Azure Wind's Shadowhunt",
+            "1631:Ultimate: Annihilating Windstorm",
+            "1631:Chain Attack: Coldblade Reap"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1671,
+          "ranking": [
+            {
+              "key": "1671:Synergy Basic Attack",
+              "name": "Synergy Basic Attack",
+              "ids": [
+                1671006,
+                1671007,
+                1671008,
+                1671009,
+                1671025
+              ],
+              "teamShare": 1.9104263148469969
+            },
+            {
+              "key": "1671:EX Special Attack 02",
+              "name": "EX Special Attack 02",
+              "ids": [
+                1671012
+              ],
+              "teamShare": 1.7868476725943334
+            },
+            {
+              "key": "1671:EX Special Attack 01",
+              "name": "EX Special Attack 01",
+              "ids": [
+                1671011
+              ],
+              "teamShare": 1.0008428808845866
+            },
+            {
+              "key": "1671:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1671018
+              ],
+              "teamShare": 0.8712502061144465
+            },
+            {
+              "key": "1671:Follow-Up EX Special Attack",
+              "name": "Follow-Up EX Special Attack",
+              "ids": [
+                1671014
+              ],
+              "teamShare": 0.5865458102810827
+            },
+            {
+              "key": "1671:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1671001,
+                1671002,
+                1671003,
+                1671004,
+                1671005
+              ],
+              "teamShare": 0.03367600993747737
+            },
+            {
+              "key": "1671:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1671017
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Special Attack",
+              "name": "Special Attack",
+              "ids": [
+                1671010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1671015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1671016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1671019
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1671020,
+                1671021,
+                1671022
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1671023
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {
+            "1671013": 3.188189591177451
+          }
+        }
+      ]
+    },
+    {
+      "team": "1621,1631,1671",
+      "runs": [
+        "run_1796660710186_blkjhec"
+      ],
+      "totalTeamDamage": 127215126.0,
+      "agents": [
+        {
+          "agent": 1621,
+          "ranking": [
+            {
+              "key": "1621:EX Special Attack: Don't Catch a Chill",
+              "name": "EX Special Attack: Don't Catch a Chill",
+              "ids": [
+                1621007,
+                1621008
+              ],
+              "teamShare": 7.393913204943884
+            },
+            {
+              "key": "1621:Ultimate: Requiem for the Night-Burial",
+              "name": "Ultimate: Requiem for the Night-Burial",
+              "ids": [
+                1621012
+              ],
+              "teamShare": 2.2937861964622037
+            },
+            {
+              "key": "1621:custom:Assist Follow-Up: Midnight Code",
+              "name": "Assist Follow-Up: Midnight Code",
+              "ids": [
+                1621017
+              ],
+              "teamShare": 1.866731633783863
+            },
+            {
+              "key": "1621:Eye of the Storm",
+              "name": "Eye of the Storm",
+              "ids": [
+                1621019,
+                1621020,
+                1621022
+              ],
+              "teamShare": 1.1794926021611611
+            },
+            {
+              "key": "1621:custom:Special Attack: Forgive Me for Not Seeing You Off",
+              "name": "Special Attack: Forgive Me for Not Seeing You Off",
+              "ids": [
+                1621005
+              ],
+              "teamShare": 0.7425610693495678
+            },
+            {
+              "key": "1621:custom:EX Special Attack: Kindly Rest in Peace",
+              "name": "EX Special Attack: Kindly Rest in Peace",
+              "ids": [
+                1621021,
+                1621023
+              ],
+              "teamShare": 0.5599963010687895
+            },
+            {
+              "key": "1621:custom:Dodge Counter: Returned Courtesy",
+              "name": "Dodge Counter: Returned Courtesy",
+              "ids": [
+                1621010
+              ],
+              "teamShare": 0.12914973648652442
+            },
+            {
+              "key": "1621:custom:Basic Attack: Do Stay a While",
+              "name": "Basic Attack: Do Stay a While",
+              "ids": [
+                1621001,
+                1621002,
+                1621003,
+                1621004
+              ],
+              "teamShare": 0.03796718324203051
+            },
+            {
+              "key": "1621:custom:Special Attack: Much Obliged",
+              "name": "Special Attack: Much Obliged",
+              "ids": [
+                1621006
+              ],
+              "teamShare": 0.03744837701139407
+            },
+            {
+              "key": "1621:Chain Attack: Gale-Burial Great Hammer",
+              "name": "Chain Attack: Gale-Burial Great Hammer",
+              "ids": [
+                1621011
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Dash Attack: Forgive My Rudeness",
+              "name": "Dash Attack: Forgive My Rudeness",
+              "ids": [
+                1621009
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Quick Assist: At Your Service",
+              "name": "Quick Assist: At Your Service",
+              "ids": [
+                1621013
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Defensive Assist: Allow Me to Assist",
+              "name": "Defensive Assist: Allow Me to Assist",
+              "ids": [
+                1621014,
+                1621015,
+                1621016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1621:custom:Assist: More Overtime?",
+              "name": "Assist: More Overtime?",
+              "ids": [
+                1621018
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1621:EX Special Attack: Don't Catch a Chill"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1631,
+          "ranking": [
+            {
+              "key": "1631:Basic Attack: Azure Wind's Shadowhunt",
+              "name": "Basic Attack: Azure Wind's Shadowhunt",
+              "ids": [
+                1631006
+              ],
+              "teamShare": 37.32649842283692
+            },
+            {
+              "key": "1631:Ultimate: Annihilating Windstorm",
+              "name": "Ultimate: Annihilating Windstorm",
+              "ids": [
+                1631013
+              ],
+              "teamShare": 13.0269068789823
+            },
+            {
+              "key": "1631:Chain Attack: Coldblade Reap",
+              "name": "Chain Attack: Coldblade Reap",
+              "ids": [
+                1631012
+              ],
+              "teamShare": 8.437043091872582
+            },
+            {
+              "key": "1631:custom:EX Special Attack: Swiftwind Rupture",
+              "name": "EX Special Attack: Swiftwind Rupture",
+              "ids": [
+                1631008,
+                1631009
+              ],
+              "teamShare": 5.027988574251776
+            },
+            {
+              "key": "1631:custom:Basic Attack: Swift Edge",
+              "name": "Basic Attack: Swift Edge",
+              "ids": [
+                1631001,
+                1631002,
+                1631003,
+                1631004,
+                1631020
+              ],
+              "teamShare": 3.7341668002592714
+            },
+            {
+              "key": "1631:custom:Basic Attack: Raging Whirlwind",
+              "name": "Basic Attack: Raging Whirlwind",
+              "ids": [
+                1631005
+              ],
+              "teamShare": 3.4935004505674896
+            },
+            {
+              "key": "1631:custom:Entry Skill: Clear Out",
+              "name": "Entry Skill: Clear Out",
+              "ids": [
+                1631019
+              ],
+              "teamShare": 1.2619859371125413
+            },
+            {
+              "key": "1631:custom:Dodge Counter: Fatal End",
+              "name": "Dodge Counter: Fatal End",
+              "ids": [
+                1631011
+              ],
+              "teamShare": 0.747867042162895
+            },
+            {
+              "key": "1631:custom:Assist Follow-Up: Fight Force with Force",
+              "name": "Assist Follow-Up: Fight Force with Force",
+              "ids": [
+                1631018
+              ],
+              "teamShare": 0.20634260111490202
+            },
+            {
+              "key": "1631:custom:Quick Assist: Field Orders",
+              "name": "Quick Assist: Field Orders",
+              "ids": [
+                1631014
+              ],
+              "teamShare": 0.02214044892743336
+            },
+            {
+              "key": "1631:custom:Special Attack: Gale Rend",
+              "name": "Special Attack: Gale Rend",
+              "ids": [
+                1631007
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1631:custom:Dash Attack: Sheer Assault",
+              "name": "Dash Attack: Sheer Assault",
+              "ids": [
+                1631010
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1631:custom:Defensive Assist: Provocation Prohibited",
+              "name": "Defensive Assist: Provocation Prohibited",
+              "ids": [
+                1631015,
+                1631016,
+                1631017
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [
+            "1631:Basic Attack: Azure Wind's Shadowhunt",
+            "1631:Ultimate: Annihilating Windstorm",
+            "1631:Chain Attack: Coldblade Reap"
+          ],
+          "unidentifiedSkillShares": {}
+        },
+        {
+          "agent": 1671,
+          "ranking": [
+            {
+              "key": "1671:Synergy Basic Attack",
+              "name": "Synergy Basic Attack",
+              "ids": [
+                1671006,
+                1671007,
+                1671008,
+                1671009,
+                1671025
+              ],
+              "teamShare": 2.2667225908340494
+            },
+            {
+              "key": "1671:EX Special Attack 02",
+              "name": "EX Special Attack 02",
+              "ids": [
+                1671012
+              ],
+              "teamShare": 2.066875286512706
+            },
+            {
+              "key": "1671:EX Special Attack 01",
+              "name": "EX Special Attack 01",
+              "ids": [
+                1671011
+              ],
+              "teamShare": 0.7138561494644906
+            },
+            {
+              "key": "1671:Follow-Up EX Special Attack",
+              "name": "Follow-Up EX Special Attack",
+              "ids": [
+                1671014
+              ],
+              "teamShare": 0.6807005009765899
+            },
+            {
+              "key": "1671:Ultimate",
+              "name": "Ultimate",
+              "ids": [
+                1671018
+              ],
+              "teamShare": 0.31959407091260517
+            },
+            {
+              "key": "1671:custom:Special Attack",
+              "name": "Special Attack",
+              "ids": [
+                1671010
+              ],
+              "teamShare": 0.13633598885088555
+            },
+            {
+              "key": "1671:custom:Basic Attack",
+              "name": "Basic Attack",
+              "ids": [
+                1671001,
+                1671002,
+                1671003,
+                1671004,
+                1671005
+              ],
+              "teamShare": 0.008766253157663028
+            },
+            {
+              "key": "1671:Chain Attack",
+              "name": "Chain Attack",
+              "ids": [
+                1671017
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dash Attack",
+              "name": "Dash Attack",
+              "ids": [
+                1671015
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Dodge Counter",
+              "name": "Dodge Counter",
+              "ids": [
+                1671016
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Quick Assist",
+              "name": "Quick Assist",
+              "ids": [
+                1671019
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Defensive Assist",
+              "name": "Defensive Assist",
+              "ids": [
+                1671020,
+                1671021,
+                1671022
+              ],
+              "teamShare": 0.0
+            },
+            {
+              "key": "1671:custom:Assist Follow-Up",
+              "name": "Assist Follow-Up",
+              "ids": [
+                1671023
+              ],
+              "teamShare": 0.0
+            }
+          ],
+          "selected": [],
+          "unidentifiedSkillShares": {
+            "1671013": 3.4876583779825046
+          }
+        }
+      ]
+    }
+  ],
+  "gameVerification": {
+    "client": "CNBetaWin3.5.1",
+    "effectiveRevision": "21085242",
+    "tables": {
+      "AvatarSkillTemplateTb": {
+        "sha256": "54065d9cc0ac2279e88db0fe309e9427a634c396c1229b545ba6c66eec03fd99",
+        "bytes": 115680
+      },
+      "AvatarSkillLevelTemplateTb": {
+        "sha256": "0bd04fd5457c76d88e86e08ccdd31f62c590a2fbc8a2791b1a8cd86efb22896f",
+        "bytes": 226708
+      },
+      "EnglishLocalization": {
+        "sha256": "d30e9b4115519c9fca1a6a32fdf19ea6332850ce1cdcc7611b74feaeb1c14888",
+        "bytes": 57093080
+      }
+    },
+    "localized_titles_match_wiki": true,
+    "missing1671013": "Native EX-type skill row exists, but no verified title mapping. Gachabase explicitly lists it in unmapped_skill_data. No name or input mode guessed."
+  },
+  "gachabase": [
+    {
+      "url": "https://zzz.gachabase.net/agents/1671/1671/beta",
+      "sha256": "c88059e407549a29934a6206f6c7d192b397ef4f6299d98b71e41c1b2c26e80e",
+      "designRevision": "21085242",
+      "unmapped1671013": true
+    },
+    {
+      "url": "https://zzz.gachabase.net/agents/1691/1691/beta",
+      "sha256": "e98251a306623b8f0f8a1a08b8ac4de21b3f67895e60fa626fd4a19d8f9a2a1d",
+      "designRevision": "21085242",
+      "unmapped1671013": false
+    }
+  ]
+}

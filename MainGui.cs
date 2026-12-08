@@ -14,6 +14,8 @@ sealed partial class MainForm
     readonly Pill ctlPrimary=new("Apply · level 60"){Primary=true};
     readonly Field battleSearch=new("Search by team or enemy");
     readonly GuiSwitch pinSwitch=new("Pin on top"),overlaySwitch=new("Buff Overlay"),overlayV2Switch=new("Overlay V2");
+    readonly Pill overlaySettings=new("Overlay settings"){GuiPlain=true,GuiPlainSize=12,GuiPlainColor=GuiTheme.Accent};
+    void ShowOverlaySettings(){foreach(var module in Enum.GetValues<OverlayModule>())_=new OverlayWindowState(this,overlayPreferences,module,Screen.FromControl(this).Bounds);using var pane=new OverlaySettingsPane(overlayPreferences,()=>engine);pane.ShowDialog(this);}
     readonly GuiScrollHost ctlViewport=new(){BorderStyle=BorderStyle.None};
     readonly Pill checkUpdates=new("Check for updates"){Enabled=false};
     readonly Pill restartUpdate=new("Restart now to apply"){GuiPlain=true,GuiPlainSize=11,GuiPlainColor=GuiTheme.Accent,Visible=false};
@@ -61,6 +63,7 @@ sealed partial class MainForm
     public void SetGuiModalOpen(bool value){guiModalOpen=value;LayoutAll();Invalidate(true);}
     void InitializeGui(){
         Controls.Add(sidebarAnimation);Controls.Add(cloneInventory);
+        Controls.Add(overlaySettings);GuiTheme.Apply(overlaySettings);overlaySettings.Click+=(_,_)=>ShowOverlaySettings();
         footer.Controls.Add(restartUpdate);GuiTheme.Apply(restartUpdate);restartUpdate.AccessibleName="Install downloaded update and restart LiveMeter";
         Controls.Add(checkUpdates);GuiTheme.Apply(checkUpdates);checkUpdates.AccessibleName="Check for updates";
         foreach(Control c in new Control[]{navigation,guiSummary,guiDamage,overviewButton,detailsButton,battleSearch,battleOpen,ctlPrimary,guiMinimize,guiMaximize,guiClose,pinSwitch,overlaySwitch,overlayV2Switch,ctlViewport})Controls.Add(c);
@@ -122,7 +125,8 @@ sealed partial class MainForm
         foreach(var c in new[]{pin,overlayBtn,overlayV2Btn})c.Visible=false;
         reset.Visible=wide;reset.Text=wide?"Reset live data":"Reset data";reset.GuiBackColor=checkUpdates.GuiBackColor=wide?GuiTheme.Sidebar:GuiTheme.Bg;if(wide)B(reset,25,735,174,38);
         pinSwitch.Checked=TopMost;overlaySwitch.Checked=overlay!=null;overlayV2Switch.Checked=overlayV2!=null;
-        if(wide){B(pinSwitch,25,559,174,32);B(overlaySwitch,25,604,174,32);B(overlayV2Switch,25,649,174,32);}
+        overlaySettings.Visible=wide;
+        if(wide){B(pinSwitch,25,559,174,32);B(overlaySwitch,25,604,174,32);B(overlayV2Switch,25,649,174,32);B(overlaySettings,25,688,174,32);}
         battleOpen.GuiBackColor=wide?GuiTheme.Surface:GuiTheme.Bg;battles.GuiAutoHideScrollbars=!wide;bool historical=viewing!=null||loadingView;backToLive.Visible=wide&&historical;
         backToLive.Primary=true;if(backToLive.Visible)B(backToLive,logicalW-420,61,194,38);
         footer.Visible=wide;if(wide)B(footer,left,logicalH-44,contentW,44);

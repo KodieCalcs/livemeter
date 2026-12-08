@@ -223,6 +223,28 @@ if(hughieRows.Count!=3 || hughieRows.Single(r=>r.Key==hughieEx.Key).Stacks!=2 ||
 if(OverlayCatalog.Skills[1691004].Name!="EX Special Attack: Aerial ALT Attack" || !OverlayCatalog.Skills[1691007].Hold)
     throw new Exception("Combining counters changed action-input detail");
 Console.WriteLine("PASS Hughie combined EX counter: all eight IDs, activation/target dedup, independent uses and separate Chain/Ultimate; input details preserved");
+var customBasic=OverlayCatalog.AvailableCounters.Values.Single(m=>m.Key.StartsWith("1691:custom:")&&m.Name=="Basic Attack");
+var customHud=new CombatHud();customHud.Event("elapsed_ms\towner\ttrigger\tname");customHud.Event("1000\th\t1\tHugie_Normal");
+customHud.Hit("Hughie","h","boss","",1691001,"",1.1,"custom-basic-1");customHud.Hit("Hughie","h","other","",1691002,"",1.2,"custom-basic-2");
+if(customHud.Effects(t=>t,2,_=>"").Any(r=>r.Key==customBasic.Key))throw new Exception("Unselected extra skill leaked into defaults");
+customHud.ConfigureCounters(new[]{customBasic.Key});
+if(customHud.Effects(t=>t,2,_=>"").Single(r=>r.Key==customBasic.Key).Stacks!=1)throw new Exception("User-selected basic counter lost activation/AoE dedup");
+customHud.ConfigureCounters(Array.Empty<string>());
+if(customHud.Effects(t=>t,2,_=>"").Any(r=>r.Key==customBasic.Key))throw new Exception("Removed extra skill still appears");
+var parryCounter=OverlayCatalog.AvailableCounters.Values.Single(m=>m.Ids.Contains(1691019)&&m.Name=="Defensive Assist");
+var extraParryHud=new CombatHud();extraParryHud.ConfigureCounters(new[]{parryCounter.Key});
+extraParryHud.State(new[]{"500","identity_live","h","0","","1691","","","","","",""});
+extraParryHud.State(new[]{"1000","parry_live","h","other","","50","","","","","","switchtype=0"});
+if(extraParryHud.Effects(t=>t,2,_=>"").Single(r=>r.Key==parryCounter.Key).Stacks!=1)throw new Exception("Explicit nondamaging assist counter was not counted");
+var historyHud=new CombatHud();historyHud.State(new[]{"1000","action_live","h","0","","-1","","","","","","Hugie_Normal"});
+historyHud.State(new[]{"3000","action_live","h","0","","-1","","","","","","Hugie_ExSp"});
+if(historyHud.Actions(t=>t,5.5).Count!=1||historyHud.Actions(t=>t,5.5,20,10).Count!=2||historyHud.Actions(t=>t,5.5,1,10).Count!=1)
+    throw new Exception("Action history settings changed defaults or failed to cap/extend history");
+var ceceKeys=OverlayCatalog.MovesForTeam(new[]{1061,1481,1671});
+if(!ceceKeys.Contains("1671:Synergy Basic Attack")||ceceKeys.Contains("1671:EX Special Attack 01"))throw new Exception("Cecilia exact-team damage ranking not used");
+if(OverlayCatalog.MovesForTeam(new[]{1621,1631,1671}).Any(k=>k.StartsWith("1671:")))throw new Exception("Cecilia support damage below5% was promoted to a default");
+if(OverlayCatalog.Skills.ContainsKey(1671013))throw new Exception("Unidentified Cecilia callback was guessed");
+Console.WriteLine("PASS opt-in individual skill counters, deselection/cache invalidation, activation dedup and 3.5.1 Cecilia exact-team ranking with unknown ID left unmapped");
 foreach(var profile in OverlayCatalog.Agents.Values)
 foreach(var move in profile.Major.Where(m=>m.Ids.Any(OverlayCatalog.Skills.ContainsKey)))
 {

@@ -14,6 +14,7 @@ static class OverlayCatalog
     public static readonly Dictionary<string, int> Properties = new(StringComparer.Ordinal);
     static readonly Dictionary<string, Dictionary<string,int>> ClientProperties = new(StringComparer.Ordinal);
     public static readonly Dictionary<int, Move> MajorById = new();
+    public static readonly Dictionary<string,Move> AvailableCounters = new();
     public static readonly Dictionary<int,HashSet<string>> DefaultMoves = new();
     public static readonly Dictionary<string,HashSet<string>> TeamMoves = new();
     static OverlayCatalog()
@@ -38,6 +39,15 @@ static class OverlayCatalog
                 foreach(var alias in aliases.EnumerateArray())AnimatorAliases.Add(alias.GetString(),profile.Id);
             DefaultMoves[profile.Id] = p.TryGetProperty("defaultMajorKeys",out var defaults) ? defaults.EnumerateArray().Select(x=>x.GetString()).ToHashSet() : moves.Select(m=>m.Key).ToHashSet();
             foreach (var move in moves) foreach (int id in move.Ids) MajorById[id] = move;
+        }
+        foreach(var profile in Agents.Values){
+            foreach(var move in profile.Major)AvailableCounters[move.Key]=move;
+            foreach(var group in Skills.Where(p=>p.Key/1000==profile.Id).GroupBy(p=>p.Value.Name)){
+                var ids=group.Select(p=>p.Key).Order().ToArray();
+                if(profile.Major.Any(m=>m.Name==group.Key&&m.Ids.Order().SequenceEqual(ids)))continue;
+                string key=profile.Id+":custom:"+group.Key;
+                AvailableCounters[key]=new(key,group.Key,group.Key,group.First().Value.Icon,ids);
+            }
         }
     }
     public static HashSet<string> MovesForTeam(IEnumerable<int> team)

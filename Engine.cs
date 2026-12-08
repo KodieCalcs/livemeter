@@ -323,14 +323,15 @@ sealed class Engine
         }
     }
 
-    public (List<OverlayFeed.Row> actions, List<OverlayFeed.Row> effects) Hud()
+    public (List<OverlayFeed.Row> actions, List<OverlayFeed.Row> effects) Hud(int actionRows=4,double historySeconds=3,IEnumerable<string> extraCounters=null)
     {
         lock (Gate)
         {
             if(!hudCaptureActive) return (new(),new());
             double now = Now();
             string Holder(string ptr) => Enemies.TryGetValue(ptr, out var enemy) ? enemy.Name : HolderName(ptr);
-            return (hud.Actions(clock.Map, now), hud.Effects(clock.Map, now, Holder));
+            hud.ConfigureCounters(extraCounters);
+            return (hud.Actions(clock.Map, now,actionRows,historySeconds), hud.Effects(clock.Map, now, Holder));
         }
     }
 

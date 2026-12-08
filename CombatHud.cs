@@ -27,6 +27,13 @@ sealed class CombatHud
     long revision, built = -1;
     List<(Entry entry, string agent, OverlayCatalog.Skill skill, int id)> casts = new();
     List<OverlayFeed.Row> counters = new();
+    HashSet<string> extraCounters=new();
+    public void ConfigureCounters(IEnumerable<string> keys)
+    {
+        keys??=Array.Empty<string>();if(extraCounters.SetEquals(keys))return;
+        var next=keys.Where(OverlayCatalog.AvailableCounters.ContainsKey).ToHashSet();
+        if(!extraCounters.SetEquals(next)){extraCounters=next;revision++;}
+    }
     public void Clear() { control.Clear(); entries.Clear(); ownerAgents.Clear(); hits.Clear(); hints.Clear(); hintColumns=null; hitKeys.Clear(); anchors.Clear(); casts.Clear(); counters.Clear(); eventColumns = null; revision++; built = -1; }
     static bool Number(string s, out double n) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out n) && double.IsFinite(n);
 
@@ -197,6 +204,9 @@ sealed class CombatHud
         }
         var activeTeam=hits.Select(h=>h.Skill/1000).Concat(hits.Select(h=>OverlayCatalog.Agents.Values.FirstOrDefault(a=>a.Name.Equals(h.Agent,StringComparison.OrdinalIgnoreCase))?.Id ?? 0));
         var allowedMoves=OverlayCatalog.MovesForTeam(activeTeam);
+        allowedMoves=allowedMoves.Concat(extraCounters).ToHashSet();
+        var counterById=allowedMoves.Where(OverlayCatalog.AvailableCounters.ContainsKey).Select(k=>OverlayCatalog.AvailableCounters[k])
+            .SelectMany(m=>m.Ids.Select(id=>(id,move:m))).GroupBy(p=>p.id).ToDictionary(g=>g.Key,g=>g.Select(p=>p.move).ToArray());
         var count = new Dictionary<string,(string agent,OverlayCatalog.Move move,int n)>();
         var countedMoves=new HashSet<(string key,string owner,double start)>();
         var pyroisSequences=new Dictionary<string,Entry>();
@@ -220,7 +230,7 @@ sealed class CombatHud
                 foreach(var pair in entry.Hits.Where(p=>OverlayCatalog.Skills.TryGetValue(p.Key,out var s) && s.InputMode=="direct"))
                     action.skills[pair.Key]=action.skills.GetValueOrDefault(pair.Key)+pair.Value;
             }
-            foreach (var move in entry.Hits.Keys.Where(id=>entry.Name!="@ConfigInputStart").Where(OverlayCatalog.MajorById.ContainsKey).Select(id=>OverlayCatalog.MajorById[id]).DistinctBy(m=>m.Key).Where(m=>allowedMoves.Contains(m.Key)))
+            foreach (var move in entry.Hits.Keys.Where(id=>entry.Name!="@ConfigInputStart").Where(counterById.ContainsKey).SelectMany(id=>counterById[id]).DistinctBy(m=>m.Key))
             {
                 // Internal gameplay notifications split hit attribution, not player activations.
                 bool internalCallback=entry.Name.EndsWith("_BulletTypeDispatcher",StringComparison.Ordinal) || entry.Name.EndsWith("_ApplyMod",StringComparison.Ordinal);
@@ -274,6 +284,16 @@ sealed class CombatHud
             else if(skill.Name.StartsWith("Defensive Assist:",StringComparison.Ordinal))skill=skill with {Icon="DefensiveAssist"};
             else if(skill.Name.StartsWith("Evasive Assist:",StringComparison.Ordinal))skill=skill with {Icon="EvasiveAssist"};
             casts.Add((action.entry,skill.Agent,skill,id));
+        }
+        // Explicitly added counters can include nondamaging inputs such as an
+        // assist. Count the same native activation once, with or without a hit.
+        foreach(var key in extraCounters){
+            var move=OverlayCatalog.AvailableCounters[key];
+            foreach(var cast in casts.Where(c=>c.agent==OverlayCatalog.Agents.GetValueOrDefault(move.Ids[0]/1000)?.Name&&
+                (move.Ids.Contains(c.id)||(c.id==0&&c.skill.Name==move.Name)))){
+                if(!countedMoves.Add((key,cast.entry.Owner,cast.entry.T)))continue;
+                var old=count.GetValueOrDefault(key,(cast.agent,move,0));count[key]=(old.agent,move,old.Item3+1);
+            }
         }
         foreach (var pair in count.Values.Where(p=>p.n>0)) counters.Add(new(pair.move.Key,pair.agent,pair.move.Label,pair.n,null,null,0,pair.move.Icon));
 
@@ -348,7 +368,7 @@ sealed class CombatHud
         "Normal" or "Hold" => "Basic Attack", "EX" => "EX Special Attack", "Special" => "Special Attack",
         "Ultimate" => "Ultimate", "Chain" => "Chain Attack", "Switch" => "Switch",
         "DefensiveAssist" => "Defensive Assist", "EvasiveAssist" => "Evasive Assist", "Dash" => "Dash", "Dodge" => "Dodge", _ => "" };
-    public List<OverlayFeed.Row> Actions(Func<double,double> map,double now)
+    public List<OverlayFeed.Row> Actions(Func<double,double> map,double now,int maxRows=4,double historySeconds=3)
     {
         Rebuild();
         var rows = new List<OverlayFeed.Row>();
@@ -367,7 +387,7 @@ sealed class CombatHud
                 c.agent,InputLabel(c.skill.Icon),1,null,null,Math.Max(0,now-time),c.skill.Icon,c.skill.Hold));
             owner=c.entry.Owner; previousInput=input; previousHeld=c.skill.Hold; last=time;
         }
-        return rows.Where(r=>r.Age<3 && r.Label.Length>0).Reverse().Take(4).ToList();
+        return rows.Where(r=>r.Age<historySeconds && r.Label.Length>0).Reverse().Take(Math.Clamp(maxRows,1,20)).ToList();
     }
     public List<OverlayFeed.Row> Effects(Func<double,double> map,double now,Func<string,string> holder) { Rebuild(); return counters.ToList(); }
     public object Evidence()
