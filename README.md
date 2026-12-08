@@ -57,24 +57,30 @@ The **Battles** list shows each team's portraits beside the battle name, and eac
 
 Open **Overlay settings** below **Overlay V2** in the sidebar. The existing
 layout, four-action history, scale, opacity and joined panels remain the defaults.
-Settings are saved per Windows user, including positions after dragging.
+Settings are saved per Windows user, including positions after dragging, and
+survive restarts and updates.
 
-- Keep the existing panels together, or separate action history, skill counters,
-  anomaly procs, disc buffs and the team summary into independent windows.
+The left side lists the five modules (action history, skill counters, anomaly
+procs, disc buffs, team summary) with whether each is shown. Each module's page
+only shows the settings that apply to it; changes reach open overlays at once.
+
+- Give anomaly procs or the team summary their own window, or keep them inside
+  the skill counters and disc buffs windows.
 - Set each window's monitor, anchor, position, size, opacity, row limit, position
-  lock and click-through mode. Anchors stay fixed as rows change; excess rows stop
-  at the screen edge instead of pushing the window upward. A row limit of zero
-  uses all available rows; one shows only the latest action in action history.
+  lock and click-through mode. Anchors stay fixed as rows change. A row limit of
+  zero uses all available rows; one shows only the latest action in action history.
+- Drag any window anywhere. Its rows snap flush against monitor edges and corners
+  (the window's transparent margin may hang off-screen; the rows never do).
 - Choose the action-history duration, reserve a fixed window height for OBS,
   hide portraits/counts, filter proc types, or show only active buffs. Buffs can
-  use one or two columns. Dragging snaps to monitor edges, including corners.
-- In **Skill counters**, choose an agent and **Add selected skill** to include a
-  specific skill beyond the damage-ranked recommendations. Uncheck a skill to
-  hide it. Select a row, enter a name and press **Set row name** to rename it;
-  **Use original name** restores the catalog label. These names affect the
-  overlay only, not reports, native skill IDs or input classification.
-- **Reset this module** restores that module's settings. Open the settings pane
-  to unlock a position or disable click-through; locked windows cannot be moved.
+  use one or two columns.
+- In **Skill counters**, pick an agent and **Add** a specific skill beyond the
+  damage-ranked recommendations. Click a row's checkbox to hide it; click its name
+  to select it, then type a name and press **Rename** (**Reset** restores the
+  catalog label). Names affect the overlay only.
+- **Reset** restores the open module's settings. Locked or click-through windows
+  ignore the mouse; close them with the sidebar switch or change them here. The ×
+  or a right-click on an overlay closes it, as before.
 
 Hughie and Cecilia's current recommendations use matching 3.5.1 run breakdowns
 from ZZZ Analytics, with the existing 5% team-damage threshold and up to three
