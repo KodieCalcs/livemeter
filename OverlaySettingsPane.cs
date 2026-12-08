@@ -20,7 +20,9 @@ sealed class OverlaySettingsPane : Form
     readonly float s;
     readonly ModuleRail rail;
     readonly PageHeader header;
-    readonly MeshPanel body=new(GuiTheme.Bg){Dock=DockStyle.Fill,AutoScroll=true};
+    readonly MeshPanel body=new(GuiTheme.Bg){Dock=DockStyle.Fill};
+    int scrollY,contentHeight;bool draggingThumb;int dragOffset;
+    readonly WheelFilter wheel;
     readonly List<Card> cards=new();
     readonly List<Action> loaders=new();
     readonly TextLabel status=new(GuiTheme.Surface){Px=13,Ink=GuiTheme.Dim};
@@ -65,7 +67,13 @@ sealed class OverlaySettingsPane : Form
         reset.Click+=(_,_)=>ResetModule();
         saveTimer.Tick+=(_,_)=>Flush();
         FormClosing+=(_,_)=>Flush();
-        body.Resize+=(_,_)=>ArrangeCards();Shown+=(_,_)=>ArrangeCards();DpiChanged+=(_,_)=>ArrangeCards();body.Scroll+=(_,_)=>body.Invalidate(true);body.MouseWheel+=(_,_)=>body.Invalidate(true);
+        body.Resize+=(_,_)=>ArrangeCards();Shown+=(_,_)=>ArrangeCards();DpiChanged+=(_,_)=>ArrangeCards();body.Paint+=(_,e)=>PaintThumb(e.Graphics);
+        body.MouseDown+=(_,e)=>{var t=Thumb();if(e.Button==MouseButtons.Left&&!t.IsEmpty){if(t.Contains(e.Location))dragOffset=e.Y-t.Y;else{dragOffset=t.Height/2;DragThumb(e.Y);}draggingThumb=true;body.Capture=true;}};
+        body.MouseMove+=(_,e)=>{if(draggingThumb)DragThumb(e.Y);};
+        body.MouseUp+=(_,_)=>{draggingThumb=false;body.Capture=false;};
+        // The page scrolls itself: native scrolling copied old glass pixels around and left torn
+        // backgrounds, and wheel input went to whatever field was under the cursor.
+        wheel=new WheelFilter(this);Application.AddMessageFilter(wheel);FormClosed+=(_,_)=>Application.RemoveMessageFilter(wheel);
 
         // ---- Visibility
         var visibility=AddCard("VISIBILITY");
@@ -143,7 +151,7 @@ sealed class OverlaySettingsPane : Form
     int Filter=>agentIds.GetValueOrDefault(agentPick.Selected??"");
     static string Pretty(Screen screen)=>(screen.Primary?"Main display":screen.DeviceName.TrimStart('\\','.'));
 
-    internal void SelectModule(OverlayModule module){Flush();current=module;rail.Current=module;ShowPage();body.AutoScrollPosition=Point.Empty;}
+    internal void SelectModule(OverlayModule module){Flush();current=module;rail.Current=module;scrollY=0;ShowPage();}
 
     void ShowPage()
     {
@@ -185,19 +193,70 @@ sealed class OverlaySettingsPane : Form
     void ArrangeCards()
     {
         if(arranging||body.ClientSize.Width<=0)return;
-        arranging=true;body.SuspendLayout();
-        // A second pass absorbs the vertical scrollbar appearing or disappearing.
-        for(int pass=0;pass<2;pass++){
-            int pad=P(24),gap=P(16),y=P(4),width=Math.Max(P(360),body.ClientSize.Width-pad*2);
-            foreach(var card in cards){
-                card.Visible=card.Arrange(width,out int height);
-                if(!card.Visible)continue;
-                card.SetBounds(pad,y+body.AutoScrollPosition.Y,width,height);y+=height+gap;
-            }
-            body.AutoScrollMinSize=new Size(0,y+P(8));
+        arranging=true;Freeze(true);
+        int pad=P(24),gap=P(16),y=P(4),width=Math.Max(P(360),body.ClientSize.Width-pad*2);
+        foreach(var card in cards){
+            card.Visible=card.Arrange(width,out int height);
+            if(!card.Visible)continue;
+            card.Tag=new Rectangle(pad,y,width,height);y+=height+gap;
         }
-        body.ResumeLayout();body.Invalidate(true);arranging=false;
+        contentHeight=y+P(8);
+        PlaceCards();Freeze(false);arranging=false;
     }
+    int MaxScroll=>Math.Max(0,contentHeight-body.ClientSize.Height);
+    void PlaceCards()
+    {
+        scrollY=Math.Clamp(scrollY,0,MaxScroll);
+        foreach(var card in cards)if(card.Visible&&card.Tag is Rectangle r)card.SetBounds(r.X,r.Y-scrollY,r.Width,r.Height);
+    }
+    internal void ScrollTo(int y)
+    {
+        int next=Math.Clamp(y,0,MaxScroll);if(next==scrollY)return;
+        scrollY=next;Freeze(true);PlaceCards();Freeze(false);
+    }
+    // Moves happen with drawing switched off, then the page repaints once, so nothing tears mid-scroll.
+    void Freeze(bool on)
+    {
+        if(!body.IsHandleCreated){if(!on)body.Invalidate(true);return;}
+        SendMessage(body.Handle,0x000B,on?IntPtr.Zero:(IntPtr)1,IntPtr.Zero);
+        if(!on)RedrawWindow(body.Handle,IntPtr.Zero,IntPtr.Zero,0x0001|0x0004|0x0080|0x0100|0x0400);
+    }
+    Rectangle Thumb()
+    {
+        int h=body.ClientSize.Height;if(contentHeight<=h||h<=0)return Rectangle.Empty;
+        int track=h-P(16),size=Math.Max(P(40),track*h/contentHeight),top=P(8)+(int)((track-size)*(scrollY/(double)MaxScroll));
+        return new Rectangle(body.ClientSize.Width-P(14),top,P(6),size);
+    }
+    void DragThumb(int mouseY)
+    {
+        int h=body.ClientSize.Height,track=h-P(16),size=Thumb().Height;if(size==0||track<=size)return;
+        ScrollTo((int)((mouseY-dragOffset-P(8))/(double)(track-size)*MaxScroll));
+    }
+    void PaintThumb(Graphics g)
+    {
+        var t=Thumb();if(t.IsEmpty)return;g.SmoothingMode=SmoothingMode.AntiAlias;
+        using var path=new GraphicsPath();float d=t.Width;
+        path.AddArc(t.X,t.Y,d,d,180,180);path.AddArc(t.X,t.Bottom-d,d,d,0,180);path.CloseFigure();
+        using var fill=new SolidBrush(Color.FromArgb(draggingThumb?110:70,GuiTheme.Text));g.FillPath(fill,path);
+    }
+    // Wheel anywhere over the page scrolls the page; a long content list scrolls first, then hands over.
+    sealed class WheelFilter : IMessageFilter
+    {
+        readonly OverlaySettingsPane pane;public WheelFilter(OverlaySettingsPane pane)=>this.pane=pane;
+        public bool PreFilterMessage(ref Message m)
+        {
+            if(m.Msg!=0x020A||!pane.Visible||!pane.body.IsHandleCreated||Form.ActiveForm!=pane)return false;
+            var at=Cursor.Position;if(!pane.body.RectangleToScreen(pane.body.ClientRectangle).Contains(at))return false;
+            int delta=(short)((long)m.WParam>>16);
+            if(Control.FromHandle(m.HWnd) is CheckList list&&list.RectangleToScreen(list.ClientRectangle).Contains(at)){
+                int visible=Math.Max(1,list.ClientSize.Height/list.ItemHeight);
+                if(delta>0?list.TopIndex>0:list.TopIndex+visible<list.Items.Count)return false;
+            }
+            pane.ScrollTo(pane.scrollY-Math.Sign(delta)*Math.Max(1,Math.Abs(delta)/120)*pane.P(64));return true;
+        }
+    }
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
+    [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h,IntPtr rect,IntPtr region,uint flags);
     void Changed(bool now)
     {
         if(loading)return;
@@ -395,7 +454,7 @@ sealed class OverlaySettingsPane : Form
         });
     }
 
-    /// <summary>A number field in the app's glass style: − and + buttons (hold to repeat), typing, and the mouse wheel.</summary>
+    /// <summary>A number field in the app's glass style: − and + buttons (hold to repeat) or typing. The wheel is left to page scrolling.</summary>
     internal sealed class Stepper : Control
     {
         readonly Pill minus=new("−"){Modern=true,GuiBackColor=GuiTheme.Surface},plus=new("+"){Modern=true,GuiBackColor=GuiTheme.Surface};
@@ -418,7 +477,6 @@ sealed class OverlaySettingsPane : Form
                 else if(e.KeyCode is Keys.Up or Keys.Down){Value=current+(e.KeyCode==Keys.Up?step:-step);e.SuppressKeyPress=true;}
             };
             field.Box.Leave+=(_,_)=>Commit();
-            field.Box.MouseWheel+=(_,e)=>Value=current+Math.Sign(e.Delta)*step;
             ShowValue();
         }
         void Nudge()=>Value=current+direction*step;
