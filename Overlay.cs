@@ -69,7 +69,7 @@ sealed class Overlay : Form
         base.OnShown(e);Tick();timer.Start();
     }
     protected override void WndProc(ref Message m){if(m.Msg==0x21){m.Result=(IntPtr)3;return;}base.WndProc(ref m);}
-    public void RefreshSettings(){Text=SummaryOnly?"LiveMeter — team summary":IncludeSummary?"LiveMeter — damage and buff overlay":"LiveMeter — buff overlay";lastFrameKey=null;Tick();}
+    public void RefreshSettings(){Text=SummaryOnly?"LiveMeter â€” team summary":IncludeSummary?"LiveMeter â€” damage and buff overlay":"LiveMeter â€” buff overlay";lastFrameKey=null;Tick();}
     void Tick(bool present=true)
     {
         if(!EnabledModule)return;
@@ -114,13 +114,13 @@ sealed class Overlay : Form
         for(int i=scroll*columns;buffs&&i<Math.Min(sets.Count,(scroll+visibleRows)*columns);i++){
             var buff=sets[i];float x=(i%columns)*304,y=rowTop+(i/columns-scroll)*RowHeight;Card(new(x,y,296,40));
             if(portraits)Portrait(g,buff.Agent,new(x+6,y+6,28,28));
-            Label(buff.Agent+" · "+buff.Set,8,dim,new(x+42,y+1,192,16),display:false);
+            Label(buff.Agent+" Â· "+buff.Set,8,dim,new(x+42,y+1,192,16),display:false);
             // Timers get their own stable position instead of lengthening the effect description.
             Label(BuffEffect(buff.Part),10,buff.Active?cyan:dim,new(x+42,y+16,buff.Peak>1?196:246,23));
             if(buff.Active && buff.Remaining is double remaining)
                 Label(remaining.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+"s",10,cyan,new(x+239,y,49,21),true);
             else {using var dot=new SolidBrush(buff.Active?Color.FromArgb(103,232,190):Color.FromArgb(100,105,115));g.FillEllipse(dot,x+279,y+6,5,5);}
-            if(stacks&&buff.Peak>1)Label($"×{buff.Stacks}/{buff.Peak}",12,buff.Active?cyan:dim,new(x+242,y+17,46,21),true);
+            if(stacks&&buff.Peak>1)Label($"Ã—{buff.Stacks}/{buff.Peak}",12,buff.Active?cyan:dim,new(x+242,y+17,46,21),true);
         }
         return bitmap;
     }
@@ -138,7 +138,7 @@ sealed class Overlay : Form
     static string N(double value)=>value>=1e6?(value/1e6).ToString("0.00")+"M":value>=1e4?(value/1e3).ToString("0.0")+"K":value.ToString("N0");
     protected override void OnMouseEnter(EventArgs e){hover=true;Tick();base.OnMouseEnter(e);}
     protected override void OnMouseLeave(EventArgs e){if(!dragging)hover=false;Tick();base.OnMouseLeave(e);}
-    protected override void OnMouseDown(MouseEventArgs e){if(Options.Locked||Options.ClickThrough)return;if(e.Button==MouseButtons.Right||(e.Button==MouseButtons.Left&&e.Y<23*HudScale&&e.X>(LogicalWidth-32)*HudScale)){if(Modular){Options.Enabled=false;placement.Save();}else Close();return;}if(e.Button==MouseButtons.Left){dragging=true;dragFrom=e.Location;Capture=true;}}
+    protected override void OnMouseDown(MouseEventArgs e){if(Options.Locked||Options.ClickThrough)return;if(e.Button==MouseButtons.Right||(e.Button==MouseButtons.Left&&e.Y<23*HudScale&&e.X>(LogicalWidth-32)*HudScale)){Close();return;}if(e.Button==MouseButtons.Left){dragging=true;dragFrom=e.Location;Capture=true;}}
     protected override void OnMouseMove(MouseEventArgs e){if(dragging&&e.Location!=dragFrom){moved=true;var point=new Point(Left+e.X-dragFrom.X,Top+e.Y-dragFrom.Y);if(Modular)placement.Drag(point);else Location=point;}base.OnMouseMove(e);}
     protected override void OnMouseUp(MouseEventArgs e){bool save=dragging;dragging=false;Capture=false;if(save)placement?.Save();base.OnMouseUp(e);}
     protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture&&dragging){dragging=false;placement?.Save();}base.OnMouseCaptureChanged(e);}

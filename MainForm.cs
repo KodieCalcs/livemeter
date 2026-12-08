@@ -175,15 +175,17 @@ sealed partial class MainForm : Form, IBackdrop
         if (overlayV2 != null) { overlayV2.Dispose(); return; }
         // Always follows live combat, even when the main app is browsing an older report.
         overlayV2 = new OverlayV2(() => feedPath==latestCapturePath ? engine : earlyHud, Screen.FromControl(this).Bounds,overlayPreferences);
-        overlayV2.Closed += () => { overlayV2 = null; overlayV2Btn.Checked = false; overlayV2Btn.Invalidate(); };
+        overlayV2.Closed += () => { overlayV2 = null; overlayV2Btn.Checked = false; overlayV2Btn.Invalidate(); RefreshOverlaySwitches(); };
         overlayV2Btn.Checked = true; overlayV2Btn.Invalidate(); overlayV2.Show();
     }
+    // Closing an overlay from its own × leaves the sidebar switch stale until the next layout.
+    void RefreshOverlaySwitches(){if(IsHandleCreated&&!IsDisposed&&!Disposing)BeginInvoke(new Action(LayoutAll));}
     void ToggleOverlay()
     {
         if (overlay != null) { overlay.Close(); return; }
         var wa = Screen.FromControl(this).WorkingArea;
         overlay = new BuffOverlay(() => engine,wa,overlayPreferences);
-        overlay.Closed2 += () => overlay = null;
+        overlay.Closed2 += () => { overlay = null; RefreshOverlaySwitches(); };
         overlay.Show();
     }
 

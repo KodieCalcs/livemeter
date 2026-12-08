@@ -15,7 +15,7 @@ sealed partial class MainForm
     readonly Field battleSearch=new("Search by team or enemy");
     readonly GuiSwitch pinSwitch=new("Pin on top"),overlaySwitch=new("Buff Overlay"),overlayV2Switch=new("Overlay V2");
     readonly Pill overlaySettings=new("Overlay settings"){GuiPlain=true,GuiPlainSize=12,GuiPlainColor=GuiTheme.Accent};
-    void ShowOverlaySettings(){foreach(var module in Enum.GetValues<OverlayModule>())_=new OverlayWindowState(this,overlayPreferences,module,Screen.FromControl(this).Bounds);using var pane=new OverlaySettingsPane(overlayPreferences,()=>engine);pane.ShowDialog(this);}
+    void ShowOverlaySettings(){OverlayWindowState.PlaceUnpositioned(overlayPreferences,Screen.FromControl(this).Bounds);using var pane=new OverlaySettingsPane(overlayPreferences,()=>engine,DeviceDpi/96f);pane.ShowDialog(this);}
     readonly GuiScrollHost ctlViewport=new(){BorderStyle=BorderStyle.None};
     readonly Pill checkUpdates=new("Check for updates"){Enabled=false};
     readonly Pill restartUpdate=new("Restart now to apply"){GuiPlain=true,GuiPlainSize=11,GuiPlainColor=GuiTheme.Accent,Visible=false};

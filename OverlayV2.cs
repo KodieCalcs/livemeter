@@ -237,17 +237,26 @@ sealed class OverlayV2 : IDisposable
                 _=>Color.FromArgb(108,202,255) };
         }
         static Color Alpha(Color c, double a) => Color.FromArgb((int)Math.Clamp(a * 255, 0, 255), c);
+        static Font counterFont;static readonly Dictionary<(string,int),(int cut,float size)> counterLayouts=new();
         static void DrawCounterLabel(Graphics g,string text,Color color,RectangleF box)
         {
-            using var font=new Font(OverlayFont.Family,22,FontStyle.Regular,GraphicsUnit.Pixel);
-            float Width(string s)=>g.MeasureString(s.ToUpperInvariant(),font,PointF.Empty,StringFormat.GenericTypographic).Width;
-            if(Width(text)<=box.Width-4){DrawLabel(g,text,16.5f,color,box);return;}
-            int cut=-1;float best=float.MaxValue;
-            for(int i=1;i<text.Length-1;i++)if(char.IsWhiteSpace(text[i])){
-                float width=Math.Max(Width(text[..i]),Width(text[(i+1)..]));if(width<best){best=width;cut=i;}
+            // Runs for every row on every frame: measure each label once per width, not per frame.
+            var key=(text,(int)box.Width);
+            if(!counterLayouts.TryGetValue(key,out var layout)){
+                counterFont??=new Font(OverlayFont.Family,22,FontStyle.Regular,GraphicsUnit.Pixel);
+                float Width(string s)=>g.MeasureString(s.ToUpperInvariant(),counterFont,PointF.Empty,StringFormat.GenericTypographic).Width;
+                if(Width(text)<=box.Width-4)layout=(-1,16.5f);
+                else{
+                    int found=-1;float best=float.MaxValue;
+                    for(int i=1;i<text.Length-1;i++)if(char.IsWhiteSpace(text[i])){
+                        float width=Math.Max(Width(text[..i]),Width(text[(i+1)..]));if(width<best){best=width;found=i;}
+                    }
+                    layout=found<0?(-1,11.5f):(found,Math.Clamp(16.5f*(box.Width-4)/best,11.5f,16.5f));
+                }
+                if(counterLayouts.Count>512)counterLayouts.Clear();counterLayouts[key]=layout;
             }
-            if(cut<0){DrawLabel(g,text,11.5f,color,box);return;}
-            float size=Math.Clamp(16.5f*(box.Width-4)/best,11.5f,16.5f);
+            if(layout.cut<0){DrawLabel(g,text,layout.size,color,box);return;}
+            int cut=layout.cut;float size=layout.size;
             DrawLabel(g,text[..cut],size,color,new(box.X,box.Y,box.Width,box.Height/2));
             DrawLabel(g,text[(cut+1)..],size,color,new(box.X,box.Y+box.Height/2,box.Width,box.Height/2));
         }
@@ -328,7 +337,7 @@ sealed class OverlayV2 : IDisposable
             if(Options.Locked||Options.ClickThrough)return;
             if (placement==null && e.Button == MouseButtons.Left && ResetButton.Contains(e.X / HudScale, e.Y / HudScale))
             { dragging=false; Capture=false; ResetRequested?.Invoke(); return; }
-            if (e.Button == MouseButtons.Right || e.Y < 24 * HudScale && e.X > (BaseWidth-30) * HudScale) { if(placement!=null){Options.Enabled=false;placement.Save();}else Close();return; }
+            if (e.Button == MouseButtons.Right || e.Y < 24 * HudScale && e.X > (BaseWidth-30) * HudScale) { Close(); return; }
             if (e.Button == MouseButtons.Left) { dragging = true; drag = e.Location; Capture = true; }
         }
         protected override void OnMouseMove(MouseEventArgs e) { if (dragging) {var point=new Point(Location.X+e.X-drag.X,Location.Y+e.Y-drag.Y);if(placement!=null)placement.Drag(point);else Location=point;} }

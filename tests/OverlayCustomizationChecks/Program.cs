@@ -39,12 +39,17 @@ static class Checks
         // The settings pane is rendered to a bitmap without showing a window.
         using(var pane=new OverlaySettingsPane(loaded,()=>engine)){
             pane.StartPosition=FormStartPosition.Manual;pane.Location=new(-30000,-30000);pane.Show();Application.DoEvents();pane.PerformLayout();
-            var selector=Field<ComboBox>(pane,"module");var rowLimit=Field<NumericUpDown>(pane,"rows");
-            selector.SelectedIndex=(int)OverlayModule.Actions;rowLimit.Value=4;
+            void Select(OverlayModule m)=>typeof(OverlaySettingsPane).GetMethod("SelectModule",Private).Invoke(pane,new object[]{m});
+            void Flush()=>typeof(OverlaySettingsPane).GetMethod("Flush",Private).Invoke(pane,null);
+            var cards=((System.Collections.IEnumerable)typeof(OverlaySettingsPane).GetField("cards",Private).GetValue(pane)).Cast<Control>().ToList();
+            var rowLimit=Field<NumericUpDown>(pane,"rows");
+            Select(OverlayModule.Actions);rowLimit.Value=3;Flush();rowLimit.Value=4;Flush();
             Need(OverlayPreferences.Load(path)[OverlayModule.Actions].MaxRows==4,"Pane did not save row changes");
-            selector.SelectedIndex=(int)OverlayModule.Procs;var list=Field<CheckedListBox>(pane,"content");
+            Select(OverlayModule.Procs);
+            Need(!cards[1].Visible&&!cards[2].Visible,"Joined procs page should hide placement and size cards");
+            var list=Field<CheckedListBox>(pane,"content");
             list.SetItemChecked(0,false);Need(OverlayPreferences.Load(path)[OverlayModule.Procs].Hidden.Contains("proc:Burn"),"Proc checkbox did not persist");
-            selector.SelectedIndex=(int)OverlayModule.Skills;
+            Select(OverlayModule.Skills);Need(cards[1].Visible&&cards[2].Visible,"Skill counters page should show placement and size cards");
             var agentPick=Field<ComboBox>(pane,"agentPick");agentPick.SelectedIndex=Enumerable.Range(0,agentPick.Items.Count).First(i=>agentPick.Items[i].ToString()=="Hughie");
             var skillPick=Field<ComboBox>(pane,"skillPick");skillPick.SelectedIndex=Enumerable.Range(0,skillPick.Items.Count).First(i=>skillPick.Items[i].ToString()=="Basic Attack");
             Field<Button>(pane,"addSkill").PerformClick();
@@ -53,7 +58,9 @@ static class Checks
             Field<TextBox>(pane,"rowName").Text="My basic combo";Field<Button>(pane,"rename").PerformClick();
             Need(OverlayPreferences.Load(path)[OverlayModule.Skills].Labels.GetValueOrDefault(customKey)=="My basic combo","Custom name did not persist");
             Field<Button>(pane,"originalName").PerformClick();Need(!OverlayPreferences.Load(path)[OverlayModule.Skills].Labels.ContainsKey(customKey),"Original name not restored");
-            selector.SelectedIndex=(int)OverlayModule.Actions;
+            void Shot(string name){using var image=new Bitmap(pane.Width,pane.Height);pane.DrawToBitmap(image,new Rectangle(Point.Empty,pane.Size));image.Save(Path.Combine(output,name));}
+            Shot("settings-pane-skills.png");Select(OverlayModule.Procs);Shot("settings-pane-procs.png");Select(OverlayModule.Buffs);Shot("settings-pane-buffs.png");
+            Select(OverlayModule.Actions);
             using var shot=new Bitmap(pane.Width,pane.Height);pane.DrawToBitmap(shot,new Rectangle(Point.Empty,pane.Size));shot.Save(Path.Combine(output,"settings-pane.png"));pane.Close();
         }
         // Never Show the overlay windows: test their actual native bounds, options,

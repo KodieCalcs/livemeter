@@ -33,8 +33,9 @@ sealed class OverlayWindowState
     {
         InitializePosition();
         form.Bounds=OverlayLayout.Bounds(Options,Area,size);
-        if(form.IsHandleCreated){long style=GetWindowLongPtr(form.Handle,-20).ToInt64();
-            SetWindowLongPtr(form.Handle,-20,(IntPtr)(Options.ClickThrough?style|0x20:style&~0x20));}
+        // Apply runs every frame; only touch the window style when click-through actually changes.
+        if(form.IsHandleCreated){long style=GetWindowLongPtr(form.Handle,-20).ToInt64(),next=Options.ClickThrough?style|0x20:style&~0x20;
+            if(next!=style)SetWindowLongPtr(form.Handle,-20,(IntPtr)next);}
     }
     public void Drag(Point location)
     {
@@ -50,6 +51,9 @@ sealed class OverlayWindowState
         OverlayLayout.Remember(Options,area,form.Bounds);
     }
     public void Save()=>prefs.Save();
+    // Gives every module that has never been placed its legacy default position, without a window.
+    public static void PlaceUnpositioned(OverlayPreferences prefs,Rectangle area)
+    {foreach(var module in Enum.GetValues<OverlayModule>())if(!prefs[module].Positioned)_=new OverlayWindowState(null,prefs,module,area);}
     [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")]static extern IntPtr GetWindowLongPtr(IntPtr h,int n);
     [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")]static extern IntPtr SetWindowLongPtr(IntPtr h,int n,IntPtr v);
 }

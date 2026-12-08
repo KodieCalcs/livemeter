@@ -67,14 +67,14 @@ sealed class GuiNavigation : Control
 
 sealed class GuiSwitch : GlassControl
 {
-    public bool Checked;public event Action Toggled;
+    public bool Checked,DimWhenOff=true;public event Action Toggled;
     protected override void OnKeyDown(KeyEventArgs e){base.OnKeyDown(e);if(e.KeyCode is Keys.Space or Keys.Enter){Toggled?.Invoke();e.Handled=true;}}
     public GuiSwitch(string text){Text=text;Modern=true;GuiBackColor=GuiTheme.Sidebar;Cursor=Cursors.Hand;}
     protected override void OnMouseClick(MouseEventArgs e){base.OnMouseClick(e);if(e.Button==MouseButtons.Left)Toggled?.Invoke();}
     // Glass switch: a glass capsule track (accent glass when on) and a bright glass knob with its own rim.
     protected override void Paint2(Graphics g){
         float tx=(float)Math.Floor(Width/S)-44;
-        GuiTheme.Label(g,Text,14,Checked?GuiTheme.Text:GuiTheme.Dim,new(0,0,(tx-4)*S,32*S),DeviceDpi);
+        GuiTheme.Label(g,Text,14,Checked||!DimWhenOff?GuiTheme.Text:GuiTheme.Dim,new(0,0,(tx-4)*S,32*S),DeviceDpi);
         var track=new RectangleF(tx*S,5*S,42*S,22*S);
         if(Checked)GuiGlass.Branded(g,track,11*S);else GuiGlass.Panel(g,track,GuiTheme.Control,11*S);
         var knob=new RectangleF((tx+(Checked?22:3))*S,8*S,16*S,16*S);
