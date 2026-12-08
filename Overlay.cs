@@ -54,7 +54,8 @@ sealed class Overlay : Form
     public Overlay(Func<Engine> source,Rectangle? area=null,OverlayPreferences prefs=null,OverlayModule module=OverlayModule.Buffs)
     {
         this.source=source;initialArea=area??Screen.PrimaryScreen.WorkingArea;this.module=module;preferences=prefs;
-        if(prefs!=null)placement=new(this,prefs,module,initialArea);
+        // Content starts under the 24 px hover bar; buff rows leave 4 px under the last card.
+        if(prefs!=null)placement=new(this,prefs,module,initialArea,()=>{float k=HudScale;return new Padding(0,(int)(24*k),0,(int)((SummaryOnly?0:4)*k));});
         FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;
         Text="LiveMeter — damage and buff overlay";
         timer.Tick+=(_,_)=>Tick();

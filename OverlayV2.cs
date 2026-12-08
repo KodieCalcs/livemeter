@@ -77,7 +77,8 @@ sealed class OverlayV2 : IDisposable
         public HudPanel(Func<List<OverlayFeed.Row>> source, bool effects,OverlayPreferences prefs=null,OverlayModule module=OverlayModule.Skills,Rectangle area=default)
         {
             this.source = source; this.effects = effects;Module=module;
-            if(prefs!=null)placement=new(this,prefs,module,area);
+            // Rows are drawn 12 px in from each side, below a 27 px hover header, with 11 px under the last row.
+            if(prefs!=null)placement=new(this,prefs,module,area,()=>{float k=HudScale;return new Padding((int)(12*k),(int)(27*k),(int)(12*k),(int)(11*k));});
             timer=new UiPulse(this,8);
             Text = module==OverlayModule.Procs?"Overlay V2 — anomaly procs":effects?"Overlay V2 — major moves and anomaly procs":"Overlay V2 — action inputs";
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true;

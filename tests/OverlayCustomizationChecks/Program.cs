@@ -32,6 +32,18 @@ static class Checks
             if(anchor=="Left")Need(large.Left==screen.Left,"Left screen edge unreachable");
             OverlayLayout.Remember(o,screen,large);Need(OverlayLayout.Bounds(o,screen,large.Size)==large,"Drag/restore round trip moved the module");layouts++;
         }
+        // Rows hug edges and corners: the transparent margin may hang off-screen, the visible part may not.
+        var margin=new Padding(12,27,12,11);
+        foreach(var screen in new[]{new Rectangle(0,0,1920,1080),new Rectangle(-2560,0,2560,1440)})
+        foreach(var anchor in new[]{"Left","Right"})foreach(bool growUp in new[]{false,true}){
+            var o=new OverlayOptions{X=anchor=="Left"?0:1,Y=growUp?1:0,GrowUp=growUp,Align=anchor};
+            var window=OverlayLayout.Bounds(o,screen,new Size(410,300),margin);
+            var visible=new Rectangle(window.Left+12,window.Top+27,410-24,300-38);
+            Need(anchor=="Left"?visible.Left==screen.Left:visible.Right==screen.Right,"Rows cannot reach the side edge");
+            Need(growUp?visible.Bottom==screen.Bottom:visible.Top==screen.Top,"Rows cannot reach the top/bottom edge");
+            Need(screen.Contains(visible),"Visible rows left the monitor");
+            OverlayLayout.Remember(o,screen,window,margin);Need(OverlayLayout.Bounds(o,screen,window.Size,margin)==window,"Edge round trip moved the module");
+        }
         File.WriteAllText(Path.Combine(output,"bad.json"),"not json");Need(OverlayPreferences.Load(Path.Combine(output,"bad.json")).Modules.Count==5,"Corrupt file fallback failed");
         File.WriteAllText(Path.Combine(output,"partial.json"),"{\"Modules\":{\"0\":{\"Scale\":100,\"MaxRows\":-8}}}");
         var partial=OverlayPreferences.Load(Path.Combine(output,"partial.json"));Need(partial[OverlayModule.Actions].Scale==2&&partial[OverlayModule.Actions].MaxRows==0&&partial.Modules.Count==5,"Version tolerant defaults/range validation failed");

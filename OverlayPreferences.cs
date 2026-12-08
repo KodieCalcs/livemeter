@@ -16,6 +16,9 @@ sealed class OverlayOptions
     public bool GrowUp { get; set; }
     public bool Positioned { get; set; }
     public bool MostRecentFirst { get; set; }
+    // True once X/Y describe the visible rows rather than the window, whose transparent margin
+    // kept rows off the screen edge. Older files are converted once on first placement.
+    public bool ContentAnchored { get; set; }
     public int MaxRows { get; set; } = 5;
     public int Columns { get; set; } = 2;
     public double Scale { get; set; } = 1;
@@ -90,18 +93,23 @@ static class OverlayLayout
 {
     public static int AvailableHeight(OverlayOptions o,Rectangle screen)
         =>Math.Max(1,(int)Math.Round(screen.Height*(o.GrowUp?o.Y:1-o.Y)));
-    public static Rectangle Bounds(OverlayOptions o,Rectangle screen,Size size)
+    // inset: the window's transparent margin. Placement and clamping apply to the visible part,
+    // so rows can sit flush against any screen edge or corner while the margin hangs off-screen.
+    public static Rectangle Bounds(OverlayOptions o,Rectangle screen,Size size,Padding inset=default)
     {
-        int x=screen.Left+(int)Math.Round(o.X*screen.Width)-(o.Align=="Right"?size.Width:o.Align=="Center"?size.Width/2:0);
-        int y=screen.Top+(int)Math.Round(o.Y*screen.Height)-(o.GrowUp?size.Height:0);
-        return new(Math.Clamp(x,screen.Left,Math.Max(screen.Left,screen.Right-size.Width)),
-            Math.Clamp(y,screen.Top,Math.Max(screen.Top,screen.Bottom-size.Height)),size.Width,size.Height);
+        var content=new Size(Math.Max(1,size.Width-inset.Horizontal),Math.Max(1,size.Height-inset.Vertical));
+        int x=screen.Left+(int)Math.Round(o.X*screen.Width)-(o.Align=="Right"?content.Width:o.Align=="Center"?content.Width/2:0);
+        int y=screen.Top+(int)Math.Round(o.Y*screen.Height)-(o.GrowUp?content.Height:0);
+        x=Math.Clamp(x,screen.Left,Math.Max(screen.Left,screen.Right-content.Width));
+        y=Math.Clamp(y,screen.Top,Math.Max(screen.Top,screen.Bottom-content.Height));
+        return new(x-inset.Left,y-inset.Top,size.Width,size.Height);
     }
-    public static void Remember(OverlayOptions o,Rectangle screen,Rectangle window)
+    public static void Remember(OverlayOptions o,Rectangle screen,Rectangle window,Padding inset=default)
     {
+        var c=new Rectangle(window.Left+inset.Left,window.Top+inset.Top,Math.Max(1,window.Width-inset.Horizontal),Math.Max(1,window.Height-inset.Vertical));
         o.Positioned=true;
-        o.X=Math.Clamp((window.Left-screen.Left+(o.Align=="Right"?window.Width:o.Align=="Center"?window.Width/2d:0))/screen.Width,0,1);
-        o.Y=Math.Clamp((window.Top-screen.Top+(o.GrowUp?window.Height:0))/(double)screen.Height,0,1);
+        o.X=Math.Clamp((c.Left-screen.Left+(o.Align=="Right"?c.Width:o.Align=="Center"?c.Width/2d:0))/screen.Width,0,1);
+        o.Y=Math.Clamp((c.Top-screen.Top+(o.GrowUp?c.Height:0))/(double)screen.Height,0,1);
     }
 }
 
