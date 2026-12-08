@@ -27,14 +27,15 @@ sealed class OverlaySettingsPane : Form
     readonly System.Windows.Forms.Timer saveTimer=new(){Interval=300};
     readonly GuiDialogButton reset;
     // Names below are read by tests/OverlayCustomizationChecks.
-    readonly NumericUpDown rows;
-    readonly CheckedListBox content;
-    readonly ComboBox agentPick,skillPick;
+    readonly Stepper rows;
+    readonly CheckList content;
+    readonly Choice agentPick,skillPick;
     readonly GuiDialogButton addSkill,rename,originalName;
-    readonly TextBox rowName;
+    readonly Field rowName;
     readonly List<string> contentKeys=new();
-    sealed record AgentChoice(int Id,string Name){public override string ToString()=>Name;}
-    sealed record SkillChoice(string Key,string Name){public override string ToString()=>Name;}
+    readonly Dictionary<string,int> agentIds=new();
+    readonly Dictionary<string,string> skillKeys=new();
+    bool arranging;
     OverlayModule current=OverlayModule.Actions;
     bool loading;
     OverlayOptions O=>prefs[current];
@@ -64,7 +65,7 @@ sealed class OverlaySettingsPane : Form
         reset.Click+=(_,_)=>ResetModule();
         saveTimer.Tick+=(_,_)=>Flush();
         FormClosing+=(_,_)=>Flush();
-        body.Resize+=(_,_)=>ArrangeCards();body.Scroll+=(_,_)=>body.Invalidate(true);body.MouseWheel+=(_,_)=>body.Invalidate(true);
+        body.Resize+=(_,_)=>ArrangeCards();Shown+=(_,_)=>ArrangeCards();DpiChanged+=(_,_)=>ArrangeCards();body.Scroll+=(_,_)=>body.Invalidate(true);body.MouseWheel+=(_,_)=>body.Invalidate(true);
 
         // ---- Visibility
         var visibility=AddCard("VISIBILITY");
@@ -83,27 +84,27 @@ sealed class OverlaySettingsPane : Form
 
         // ---- Position
         var position=AddCard("POSITION",()=>!Linked);
-        var display=Combo();display.Items.Add("Same monitor as LiveMeter");foreach(var screen in Screen.AllScreens)display.Items.Add($"{Pretty(screen)}  ·  {screen.Bounds.Width} × {screen.Bounds.Height}");
-        loaders.Add(()=>display.SelectedIndex=Math.Max(0,Array.FindIndex(Screen.AllScreens,x=>x.DeviceName==O.Screen)+1));
-        display.SelectedIndexChanged+=(_,_)=>{if(loading)return;O.Screen=display.SelectedIndex>0?Screen.AllScreens[display.SelectedIndex-1].DeviceName:"";O.Positioned=true;Changed(true);};
+        var display=Pick();var monitors=new List<string>{"Same monitor as LiveMeter"};monitors.AddRange(Screen.AllScreens.Select(x=>$"{Pretty(x)}  ·  {x.Bounds.Width} × {x.Bounds.Height}"));display.SetItems(monitors);
+        loaders.Add(()=>display.Selected=monitors[Math.Max(0,Array.FindIndex(Screen.AllScreens,x=>x.DeviceName==O.Screen)+1)]);
+        display.Changed+=()=>{if(loading)return;int i=monitors.IndexOf(display.Selected);O.Screen=i>0?Screen.AllScreens[i-1].DeviceName:"";O.Positioned=true;Changed(true);};
         position.Row("Monitor",display,300);
-        var align=Combo();align.Items.AddRange(new object[]{"Left edge","Center","Right edge"});
-        loaders.Add(()=>align.SelectedIndex=O.Align=="Center"?1:O.Align=="Right"?2:0);
-        align.SelectedIndexChanged+=(_,_)=>{if(loading)return;O.Align=align.SelectedIndex==1?"Center":align.SelectedIndex==2?"Right":"Left";O.Positioned=true;Changed(true);};
+        var align=Pick();align.SetItems(new[]{"Left edge","Center","Right edge"});
+        loaders.Add(()=>align.Selected=O.Align=="Center"?"Center":O.Align=="Right"?"Right edge":"Left edge");
+        align.Changed+=()=>{if(loading)return;O.Align=align.Selected=="Center"?"Center":align.Selected=="Right edge"?"Right":"Left";O.Positioned=true;Changed(true);};
         position.Row("Anchored by its",align,300);
-        position.Row("Across the screen (%)",Number(0,100,1,()=>(decimal)(O.X*100),v=>{O.X=(double)v/100;O.Positioned=true;}),120);
-        position.Row("Down the screen (%)",Number(0,100,1,()=>(decimal)(O.Y*100),v=>{O.Y=(double)v/100;O.Positioned=true;}),120);
+        position.Row("Across the screen (%)",Number(0,100,1,()=>(decimal)(O.X*100),v=>{O.X=(double)v/100;O.Positioned=true;}),160);
+        position.Row("Down the screen (%)",Number(0,100,1,()=>(decimal)(O.Y*100),v=>{O.Y=(double)v/100;O.Positioned=true;}),160);
         position.Wide(Switch(()=>"Grow upward from the anchor",()=>O.GrowUp,v=>{O.GrowUp=v;O.Positioned=true;}),34);
         position.Hint(()=>"Dragging an overlay updates these values. The anchor stays put while rows come and go.");
 
         // ---- Size and layout
         var layout=AddCard("SIZE AND LAYOUT",()=>!Linked);
-        layout.Row("Size (%)",Number(50,200,0,()=>(decimal)(O.Scale*100),v=>O.Scale=(double)v/100),120);
-        layout.Row("Opacity (%)",Number(20,100,0,()=>(decimal)(O.Opacity*100),v=>O.Opacity=(double)v/100),120);
+        layout.Row("Size (%)",Number(50,200,0,()=>(decimal)(O.Scale*100),v=>O.Scale=(double)v/100),160);
+        layout.Row("Opacity (%)",Number(20,100,0,()=>(decimal)(O.Opacity*100),v=>O.Opacity=(double)v/100),160);
         rows=Number(0,20,0,()=>O.MaxRows,v=>O.MaxRows=(int)v);
-        layout.Row("Row limit (0 = no limit)",rows,120,()=>current!=OverlayModule.Summary);
-        layout.Row("Keep inputs for (seconds)",Number(1,30,1,()=>(decimal)O.HistorySeconds,v=>O.HistorySeconds=(double)v),120,()=>current==OverlayModule.Actions);
-        layout.Row("Columns",Number(1,2,0,()=>O.Columns,v=>O.Columns=(int)v),120,()=>current==OverlayModule.Buffs);
+        layout.Row("Row limit (0 = no limit)",rows,160,()=>current!=OverlayModule.Summary);
+        layout.Row("Keep inputs for (seconds)",Number(1,30,1,()=>(decimal)O.HistorySeconds,v=>O.HistorySeconds=(double)v),160,()=>current==OverlayModule.Actions);
+        layout.Row("Columns",Number(1,2,0,()=>O.Columns,v=>O.Columns=(int)v),160,()=>current==OverlayModule.Buffs);
         layout.Wide(Switch(()=>"Keep a fixed height (steady OBS capture)",()=>O.FixedHeight,v=>O.FixedHeight=v),34,()=>current!=OverlayModule.Summary);
         layout.Wide(Switch(()=>"Most recently used first",()=>O.MostRecentFirst,v=>O.MostRecentFirst=v),34,()=>Is(OverlayModule.Skills,OverlayModule.Procs));
 
@@ -115,31 +116,31 @@ sealed class OverlaySettingsPane : Form
 
         // ---- Content
         var list=AddCard("CONTENT",()=>current!=OverlayModule.Summary);
-        agentPick=Combo();agentPick.Items.Add(new AgentChoice(0,"All agents"));
-        foreach(var a in OverlayCatalog.Agents.Values.OrderBy(a=>a.Name))agentPick.Items.Add(new AgentChoice(a.Id,a.Name));agentPick.SelectedIndex=0;
-        agentPick.SelectedIndexChanged+=(_,_)=>{if(!loading)ShowPage();};
+        agentPick=Pick();agentIds["All agents"]=0;foreach(var a in OverlayCatalog.Agents.Values.OrderBy(a=>a.Name))agentIds.TryAdd(a.Name,a.Id);
+        agentPick.SetItems(agentIds.Keys,"All agents");
+        agentPick.Changed+=()=>{if(!loading)ShowPage();};
         list.Row("Agent",agentPick,300,()=>current==OverlayModule.Skills);
-        skillPick=Combo();addSkill=Button("Add");
+        skillPick=Pick();addSkill=Button("Add");
         list.Row("Add a skill",skillPick,220,()=>current==OverlayModule.Skills&&Filter>0,addSkill,80);
         list.Hint(()=>Filter==0?"Pick an agent to add any of their skills as an extra counter.":"Recommended counters follow your team. Added skills always stay listed.",()=>current==OverlayModule.Skills);
-        content=new CheckedListBox{CheckOnClick=true,BorderStyle=BorderStyle.None,IntegralHeight=false,BackColor=GuiTheme.Field,ForeColor=GuiTheme.Text};
+        content=new CheckList(s);
         list.Hint(()=>current switch{OverlayModule.Procs=>"Untick a proc to hide it.",OverlayModule.Buffs=>"Untick an agent or a buff to hide it. Buffs are listed once a fight has data.",_=>"Untick a row to hide it from the overlay."});
         list.Wide(content,240);
-        rowName=new TextBox{MaxLength=80,BorderStyle=BorderStyle.FixedSingle,BackColor=GuiTheme.Field,ForeColor=GuiTheme.Text};
+        rowName=new Field("Custom name"){Modern=true,GuiBackColor=GuiTheme.Surface};rowName.Box.MaxLength=80;
         rename=Button("Rename");originalName=Button("Reset");
         list.Row("Name of selected row",rowName,160,()=>current==OverlayModule.Skills,rename,96,originalName,80);
 
-        content.ItemCheck+=(_,e)=>{if(loading)return;string key=contentKeys[e.Index];if(e.NewValue==CheckState.Checked)O.Hidden.Remove(key);else{O.Hidden.Add(key);O.Added.Remove(key);}Persist();};
-        content.SelectedIndexChanged+=(_,_)=>{int i=content.SelectedIndex;rowName.Text=i<0||current!=OverlayModule.Skills?"":O.Labels.GetValueOrDefault(contentKeys[i],OverlayCatalog.AvailableCounters.TryGetValue(contentKeys[i],out var m)?m.Label:content.Items[i].ToString());};
-        addSkill.Click+=(_,_)=>{if(current!=OverlayModule.Skills||skillPick.SelectedItem is not SkillChoice choice)return;O.Added.Add(choice.Key);O.Hidden.Remove(choice.Key);Persist();ShowPage();content.SelectedIndex=contentKeys.IndexOf(choice.Key);};
+        content.Toggled+=(i,on)=>{if(loading)return;string key=contentKeys[i];if(on)O.Hidden.Remove(key);else{O.Hidden.Add(key);O.Added.Remove(key);}Persist();};
+        content.SelectedIndexChanged+=(_,_)=>{int i=content.SelectedIndex;rowName.Box.Text=i<0||current!=OverlayModule.Skills?"":O.Labels.GetValueOrDefault(contentKeys[i],OverlayCatalog.AvailableCounters.TryGetValue(contentKeys[i],out var m)?m.Label:content.Items[i].ToString());};
+        addSkill.Click+=(_,_)=>{if(current!=OverlayModule.Skills||!skillKeys.TryGetValue(skillPick.Selected,out var key))return;O.Added.Add(key);O.Hidden.Remove(key);Persist();ShowPage();content.SelectedIndex=contentKeys.IndexOf(key);};
         rename.Click+=(_,_)=>Rename(false);originalName.Click+=(_,_)=>Rename(true);
-        rowName.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){Rename(false);e.SuppressKeyPress=true;}};
+        rowName.Box.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){Rename(false);e.SuppressKeyPress=true;}};
 
         foreach(var card in cards)body.Controls.Add(card);
         HandleCreated+=(_,_)=>{int on=1,caption=GuiTheme.Bg.R|GuiTheme.Bg.G<<8|GuiTheme.Bg.B<<16;DwmSetWindowAttribute(Handle,20,ref on,4);DwmSetWindowAttribute(Handle,35,ref caption,4);};
         SelectModule(OverlayModule.Actions);
     }
-    int Filter=>(agentPick.SelectedItem as AgentChoice)?.Id??0;
+    int Filter=>agentIds.GetValueOrDefault(agentPick.Selected??"");
     static string Pretty(Screen screen)=>(screen.Primary?"Main display":screen.DeviceName.TrimStart('\\','.'));
 
     internal void SelectModule(OverlayModule module){Flush();current=module;rail.Current=module;ShowPage();body.AutoScrollPosition=Point.Empty;}
@@ -157,8 +158,8 @@ sealed class OverlaySettingsPane : Form
     }
     void FillContent()
     {
-        contentKeys.Clear();content.BeginUpdate();content.Items.Clear();
-        void Add(string key,string label){contentKeys.Add(key);content.Items.Add(label,!O.Hidden.Contains(key));}
+        contentKeys.Clear();content.BeginUpdate();content.Clear();
+        void Add(string key,string label){contentKeys.Add(key);content.Add(label,!O.Hidden.Contains(key));}
         if(current is OverlayModule.Actions or OverlayModule.Buffs)
             foreach(var agent in OverlayCatalog.Agents.Values.OrderBy(a=>a.Name))Add("agent:"+agent.Name,agent.Name);
         if(current==OverlayModule.Skills){
@@ -168,21 +169,23 @@ sealed class OverlaySettingsPane : Form
                 foreach(var key in O.Added.Where(k=>!agent.Major.Any(m=>m.Key==k)&&OverlayCatalog.AvailableCounters.TryGetValue(k,out var move)&&move.Ids[0]/1000==agent.Id))
                     Add(key,agent.Name+"  ·  "+O.Labels.GetValueOrDefault(key,OverlayCatalog.AvailableCounters[key].Label)+"  (added)");
             }
-            skillPick.Items.Clear();
-            foreach(var m in OverlayCatalog.AvailableCounters.Values.Where(m=>filter>0&&m.Ids[0]/1000==filter).OrderBy(m=>m.Name))skillPick.Items.Add(new SkillChoice(m.Key,m.Name));
-            if(skillPick.Items.Count>0)skillPick.SelectedIndex=0;
+            skillKeys.Clear();
+            foreach(var m in OverlayCatalog.AvailableCounters.Values.Where(m=>filter>0&&m.Ids[0]/1000==filter).OrderBy(m=>m.Name)){
+                string name=m.Name;for(int n=2;skillKeys.ContainsKey(name);n++)name=$"{m.Name} ({n})";skillKeys[name]=m.Key;
+            }
+            skillPick.SetItems(skillKeys.Keys);
         }
         // Common labels are listed even before a fight so the page is useful when idle.
         if(current==OverlayModule.Procs)
             foreach(var name in new[]{"Burn","Shock","Shatter","Assault","Corruption","Disorder","Polarity Disorder","Vortex","Abloom","Luminize","Frostburn"})Add("proc:"+name,name);
         if(current==OverlayModule.Buffs)
             foreach(var b in engine().SetUptimes().DistinctBy(b=>b.Agent+":"+b.Set+":"+b.Part))Add(b.Agent+":"+b.Set+":"+b.Part,b.Agent+"  ·  "+b.Set+"  ·  "+b.Part);
-        content.EndUpdate();rowName.Text="";
+        content.EndUpdate();rowName.Box.Text="";
     }
     void ArrangeCards()
     {
-        if(body.ClientSize.Width<=0)return;
-        body.SuspendLayout();
+        if(arranging||body.ClientSize.Width<=0)return;
+        arranging=true;body.SuspendLayout();
         // A second pass absorbs the vertical scrollbar appearing or disappearing.
         for(int pass=0;pass<2;pass++){
             int pad=P(24),gap=P(16),y=P(4),width=Math.Max(P(360),body.ClientSize.Width-pad*2);
@@ -193,7 +196,7 @@ sealed class OverlaySettingsPane : Form
             }
             body.AutoScrollMinSize=new Size(0,y+P(8));
         }
-        body.ResumeLayout();body.Invalidate(true);
+        body.ResumeLayout();body.Invalidate(true);arranging=false;
     }
     void Changed(bool now)
     {
@@ -215,7 +218,7 @@ sealed class OverlaySettingsPane : Form
     {
         if(current!=OverlayModule.Skills||content.SelectedIndex<0)return;
         string key=contentKeys[content.SelectedIndex];
-        if(original||string.IsNullOrWhiteSpace(rowName.Text))O.Labels.Remove(key);else O.Labels[key]=rowName.Text.Trim();
+        if(original||string.IsNullOrWhiteSpace(rowName.Box.Text))O.Labels.Remove(key);else O.Labels[key]=rowName.Box.Text.Trim();
         Persist();ShowPage();content.SelectedIndex=contentKeys.IndexOf(key);
     }
 
@@ -227,23 +230,14 @@ sealed class OverlaySettingsPane : Form
         sw.Toggled+=()=>{if(loading)return;sw.Checked=!sw.Checked;sw.Invalidate();set(sw.Checked);Persist();ShowPage();};
         return sw;
     }
-    NumericUpDown Number(int min,int max,int decimals,Func<decimal> get,Action<decimal> set)
+    Stepper Number(int min,int max,int decimals,Func<decimal> get,Action<decimal> set)
     {
-        var n=new NumericUpDown{Minimum=min,Maximum=max,DecimalPlaces=decimals,Increment=decimals>0?.5m:1,BorderStyle=BorderStyle.FixedSingle,BackColor=GuiTheme.Field,ForeColor=GuiTheme.Text,TextAlign=HorizontalAlignment.Right};
-        loaders.Add(()=>n.Value=Math.Clamp(Math.Round(get(),decimals),n.Minimum,n.Maximum));
-        n.ValueChanged+=(_,_)=>{if(loading)return;set(n.Value);Changed(false);};
+        var n=new Stepper(min,max,decimals);
+        loaders.Add(()=>n.Value=get());
+        n.ValueChanged+=()=>{if(loading)return;set(n.Value);Changed(false);};
         return n;
     }
-    ComboBox Combo()
-    {
-        var c=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,DrawMode=DrawMode.OwnerDrawFixed,FlatStyle=FlatStyle.Flat,BackColor=GuiTheme.Field,ForeColor=GuiTheme.Text,ItemHeight=P(24),MaxDropDownItems=14};
-        c.DrawItem+=(_,e)=>{
-            bool hot=(e.State&DrawItemState.Selected)!=0&&(e.State&DrawItemState.ComboBoxEdit)==0;
-            using var bg=new SolidBrush(hot?GuiTheme.Selected:GuiTheme.Field);e.Graphics.FillRectangle(bg,e.Bounds);
-            if(e.Index>=0)TextRenderer.DrawText(e.Graphics,c.Items[e.Index].ToString(),c.Font,Rectangle.Inflate(e.Bounds,-P(6),0),hot?GuiTheme.Accent:GuiTheme.Text,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
-        };
-        return c;
-    }
+    Choice Pick()=>new(){Modern=true,GuiBackColor=GuiTheme.Surface};
     GuiDialogButton Button(string text)=>new(text,DeviceDpi,false);
     protected override void Dispose(bool disposing){if(disposing)saveTimer.Dispose();base.Dispose(disposing);}
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
@@ -283,16 +277,15 @@ sealed class OverlaySettingsPane : Form
                     int h=TextLabel.Lines(l.Text,l.Px,inner/s).Count*P(TextLabel.LineHeight);
                     l.SetBounds(pad,y,inner,h);y+=h+P(10);any--;continue;
                 }
-                int rowH=P(r.height);
+                int rowH=r.field is CheckList list?Math.Clamp(list.Items.Count*list.ItemHeight+P(4),P(96),P(300)):P(r.height);
                 if(r.label==null){
-                    int h=r.field is TextBoxBase or NumericUpDown or ComboBox?r.field.Height:rowH;
-                    r.field.SetBounds(pad,y+(rowH-h)/2,inner,r.field is ComboBox?r.field.Height:h);
+                    r.field.SetBounds(pad,y,inner,rowH);
                 }else{
                     r.label.SetBounds(pad,y,labelWidth-P(12),rowH);
                     int extrasWidth=r.extras.Sum(e=>P(e.w)+P(8));
                     int fieldWidth=Math.Max(P(60),Math.Min(P(r.width),inner-labelWidth-extrasWidth));
                     int x=pad+labelWidth;
-                    r.field.SetBounds(x,y+(rowH-r.field.Height)/2,fieldWidth,r.field.Height);x+=fieldWidth+P(8);
+                    r.field.SetBounds(x,y+(rowH-P(32))/2,fieldWidth,P(32));x+=fieldWidth+P(8);
                     foreach(var (c,w) in r.extras){c.SetBounds(x,y+(rowH-P(32))/2,P(w),P(32));x+=P(w)+P(8);}
                 }
                 y+=rowH+P(8);
@@ -369,6 +362,9 @@ sealed class OverlaySettingsPane : Form
     {
         readonly Color token;public bool TopLine;
         public MeshPanel(Color token){this.token=token;DoubleBuffered=true;ResizeRedraw=true;BackColor=token;}
+        [DllImport("uxtheme.dll",CharSet=CharSet.Unicode)] static extern int SetWindowTheme(IntPtr hwnd,string app,string list);
+        // Dark scrollbar, like the app's other scrolling lists.
+        protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);SetWindowTheme(Handle,"DarkMode_Explorer",null);}
         protected override void OnPaintBackground(PaintEventArgs e)=>GuiRaster.WithSurface(e.Graphics,this,token,g=>{
             GuiRaster.ClearSurface(g,token);
             if(TopLine)GuiLines.Draw(g,new[]{(0d,0d),((double)Width/(DeviceDpi/96f),0d)},GuiTheme.Hairline);
@@ -397,5 +393,100 @@ sealed class OverlaySettingsPane : Form
             var lines=Lines(Text,Px,Width/s);
             for(int i=0;i<lines.Count;i++)GuiTheme.Label(g,lines[i],Px,Ink,new RectangleF(0,i*LineHeight*s,Width,LineHeight*s),DeviceDpi);
         });
+    }
+
+    /// <summary>A number field in the app's glass style: − and + buttons (hold to repeat), typing, and the mouse wheel.</summary>
+    internal sealed class Stepper : Control
+    {
+        readonly Pill minus=new("−"){Modern=true,GuiBackColor=GuiTheme.Surface},plus=new("+"){Modern=true,GuiBackColor=GuiTheme.Surface};
+        readonly Field field=new(""){Modern=true,GuiBackColor=GuiTheme.Surface};
+        readonly System.Windows.Forms.Timer repeat=new();
+        readonly decimal min,max,step;readonly int decimals;decimal current;int direction;
+        public event Action ValueChanged;
+        public Stepper(int min,int max,int decimals)
+        {
+            this.min=min;this.max=max;this.decimals=decimals;step=decimals>0?.5m:1;current=min;
+            field.Box.TextAlign=HorizontalAlignment.Center;Controls.AddRange(new Control[]{minus,field,plus});
+            foreach(var (b,d) in new[]{(minus,-1),(plus,1)}){
+                b.MouseDown+=(_,e)=>{if(e.Button!=MouseButtons.Left)return;direction=d;Nudge();repeat.Interval=420;repeat.Start();};
+                b.MouseUp+=(_,_)=>repeat.Stop();b.MouseLeave+=(_,_)=>repeat.Stop();
+            }
+            repeat.Tick+=(_,_)=>{repeat.Interval=55;Nudge();};
+            field.Box.KeyDown+=(_,e)=>{
+                if(e.KeyCode==Keys.Enter){Commit();e.SuppressKeyPress=true;}
+                else if(e.KeyCode==Keys.Escape){ShowValue();e.SuppressKeyPress=true;}
+                else if(e.KeyCode is Keys.Up or Keys.Down){Value=current+(e.KeyCode==Keys.Up?step:-step);e.SuppressKeyPress=true;}
+            };
+            field.Box.Leave+=(_,_)=>Commit();
+            field.Box.MouseWheel+=(_,e)=>Value=current+Math.Sign(e.Delta)*step;
+            ShowValue();
+        }
+        void Nudge()=>Value=current+direction*step;
+        void Commit(){if(decimal.TryParse(field.Box.Text.Trim().TrimEnd('%'),out var typed))Value=typed;else ShowValue();}
+        void ShowValue()=>field.Box.Text=current.ToString(decimals>0?"0.0":"0");
+        public decimal Value
+        {
+            get=>current;
+            set{var next=Math.Clamp(Math.Round(value,decimals),min,max);if(next==current){ShowValue();return;}current=next;ShowValue();ValueChanged?.Invoke();}
+        }
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            int h=Height,gap=(int)(6*DeviceDpi/96f);
+            minus.SetBounds(0,0,h,h);plus.SetBounds(Width-h,0,h,h);field.SetBounds(h+gap,0,Math.Max(10,Width-2*h-2*gap),h);base.OnLayout(e);
+        }
+        protected override void OnPaintBackground(PaintEventArgs e)=>GuiRaster.WithSurface(e.Graphics,this,GuiTheme.Surface,g=>GuiRaster.ClearSurface(g,GuiTheme.Surface));
+        protected override void Dispose(bool disposing){if(disposing)repeat.Dispose();base.Dispose(disposing);}
+    }
+
+    /// <summary>Rows with their own checkbox. Clicking the box toggles it; clicking the text only selects the row.</summary>
+    internal sealed class CheckList : ListBox
+    {
+        readonly float s;readonly List<bool> checks=new();int hover=-1;
+        public event Action<int,bool> Toggled;
+        [DllImport("uxtheme.dll",CharSet=CharSet.Unicode)] static extern int SetWindowTheme(IntPtr hwnd,string app,string list);
+        public CheckList(float s)
+        {
+            this.s=s;DrawMode=DrawMode.OwnerDrawFixed;ItemHeight=(int)(30*s);BorderStyle=BorderStyle.None;IntegralHeight=false;
+            BackColor=GuiTheme.Field;ForeColor=GuiTheme.Text;SetStyle(ControlStyles.OptimizedDoubleBuffer,true);
+        }
+        protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);SetWindowTheme(Handle,"DarkMode_Explorer",null);}
+        public void Add(string text,bool on){Items.Add(text);checks.Add(on);}
+        public void Clear(){Items.Clear();checks.Clear();hover=-1;}
+        public bool GetItemChecked(int i)=>checks[i];
+        public void SetItemChecked(int i,bool on){if(checks[i]==on)return;checks[i]=on;Invalidate(GetItemRectangle(i));Toggled?.Invoke(i,on);}
+        Rectangle Box(Rectangle row){int size=(int)(16*s);return new Rectangle(row.X+(int)(12*s),row.Y+(row.Height-size)/2,size,size);}
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            int i=IndexFromPoint(e.Location);
+            if(e.Button==MouseButtons.Left&&i>=0&&i<checks.Count){
+                var box=Box(GetItemRectangle(i));box.Inflate((int)(8*s),(int)(6*s));
+                if(box.Contains(e.Location)){SetItemChecked(i,!checks[i]);return;}
+            }
+            base.OnMouseDown(e);
+        }
+        protected override void OnMouseMove(MouseEventArgs e){int i=IndexFromPoint(e.Location);if(i!=hover){hover=i;Invalidate();}base.OnMouseMove(e);}
+        protected override void OnMouseLeave(EventArgs e){hover=-1;Invalidate();base.OnMouseLeave(e);}
+        protected override void OnKeyDown(KeyEventArgs e){if(e.KeyCode==Keys.Space&&SelectedIndex>=0){SetItemChecked(SelectedIndex,!checks[SelectedIndex]);e.Handled=true;return;}base.OnKeyDown(e);}
+        protected override void OnDrawItem(DrawItemEventArgs e)
+        {
+            if(e.Index<0||e.Index>=Items.Count){using var empty=new SolidBrush(GuiTheme.Field);e.Graphics.FillRectangle(empty,e.Bounds);return;}
+            var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;bool selected=(e.State&DrawItemState.Selected)!=0,on=checks[e.Index];
+            using(var bg=new SolidBrush(selected?GuiTheme.Selected:e.Index==hover?GuiTheme.Hover:GuiTheme.Field))g.FillRectangle(bg,e.Bounds);
+            if(selected){using var bar=new SolidBrush(GuiTheme.Accent);g.FillRectangle(bar,e.Bounds.X,e.Bounds.Y+(int)(6*s),(int)(3*s),e.Bounds.Height-(int)(12*s));}
+            var box=Box(e.Bounds);
+            using(var path=Round(box,4*s)){
+                if(on){using var fill=new SolidBrush(GuiTheme.Accent);g.FillPath(fill,path);
+                    using var tick=new Pen(GuiTheme.Bg,2*s){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round};
+                    g.DrawLines(tick,new[]{new PointF(box.X+box.Width*.24f,box.Y+box.Height*.52f),new PointF(box.X+box.Width*.43f,box.Y+box.Height*.7f),new PointF(box.X+box.Width*.77f,box.Y+box.Height*.32f)});}
+                else{using var rim=new Pen(Color.FromArgb(120,GuiTheme.Dim),1.4f*s);g.DrawPath(rim,path);}
+            }
+            var text=new Rectangle(box.Right+(int)(12*s),e.Bounds.Y,e.Bounds.Width-box.Right-(int)(20*s),e.Bounds.Height);
+            TextRenderer.DrawText(g,Items[e.Index].ToString(),Font,text,selected?GuiTheme.Accent:on?GuiTheme.Text:GuiTheme.Dim,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+        }
+        static GraphicsPath Round(RectangleF r,float radius)
+        {
+            var p=new GraphicsPath();float d=radius*2;
+            p.AddArc(r.X,r.Y,d,d,180,90);p.AddArc(r.Right-d,r.Y,d,d,270,90);p.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);p.AddArc(r.X,r.Bottom-d,d,d,90,90);p.CloseFigure();return p;
+        }
     }
 }
